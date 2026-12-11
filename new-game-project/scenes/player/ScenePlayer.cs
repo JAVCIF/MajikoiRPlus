@@ -72,8 +72,28 @@ public partial class ScenePlayer : Control, INexasHost
     {
         OpenDebugRun();
         BuildUi();
+        // Two games: Majikoi S and the original Majikoi. With both installed, ask which.
+        string? sDirectory = GameData.FindSDirectory();
+        string? originalDirectory = GameData.FindOriginalDirectory();
+        if (sDirectory != null && originalDirectory != null && !FileAccess.FileExists(RunFile) && !FileAccess.FileExists(ResumeFile))
+        {
+            ShowGamePicker(sDirectory, originalDirectory);
+        }
+        else
+        {
+            BeginGame(sDirectory ?? originalDirectory);
+        }
+    }
+
+    private string? _gameDirectory;
+
+    /// <summary>After the game is chosen: its own settings and saves, then (S only) the language.</summary>
+    private void BeginGame(string? directory)
+    {
+        _gameDirectory = directory;
+        _originalGame = directory != null && GameData.IsOriginalGame(directory);
         LoadSystemData();
-        if (_system.Language is LanguagePacks.English or LanguagePacks.Japanese)
+        if (_originalGame || _system.Language is LanguagePacks.English or LanguagePacks.Japanese)
         {
             StartGame();
         }
@@ -86,10 +106,10 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void StartGame()
     {
-        _game = GameData.Open(_system.Language);
+        _game = GameData.Open(_system.Language, _gameDirectory);
         if (_game == null)
         {
-            Log("No Majikoi S folder: set Project Settings → maji/paths/game_directory.");
+            Log("No game folder: set Project Settings → maji/paths/game_directory (Majikoi S) or maji/paths/original_directory.");
             return;
         }
 
@@ -141,6 +161,13 @@ public partial class ScenePlayer : Control, INexasHost
             }
         }
 
+        if (_originalGame && start.Equals(BootScript, StringComparison.OrdinalIgnoreCase))
+        {
+            // The original's title menu is not translated yet: a chapter list to test with.
+            ShowOriginalLauncher();
+            return;
+        }
+
         LoadScript(start, start.Equals(BootScript, StringComparison.OrdinalIgnoreCase) ? 0 : -1);
     }
 
@@ -158,7 +185,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     // --- Running ---------------------------------------------------------------------------
 
-    private void LoadScript(string name, int label = -1)
+    private void LoadScript(string name, int label = -1, bool keepScreen = false)
     {
         if (_game == null || _vm == null)
         {
@@ -180,7 +207,13 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         _game.Preload(script);
-        ResetScreen();
+        // The original Majikoi's script jumps and calls keep what is on screen (Majikoi.exe
+        // sub_43C080 only loads the file); Majikoi S scripts start from a clean screen.
+        if (!keepScreen && !script.Legacy)
+        {
+            ResetScreen();
+        }
+
         _vm.Load(script, file, label);
     }
 
@@ -413,6 +446,13 @@ public partial class ScenePlayer : Control, INexasHost
     // --- Built-ins ---------------------------------------------------------------------------
 
     public BuiltinResult Call(NexasVm vm, int id, IReadOnlyList<ScriptValue> a)
+    {
+        // The original Majikoi's scripts number their built-ins differently: they are
+        // translated to the Majikoi S ones in ScenePlayer.Original.cs.
+        return vm.Legacy ? CallOriginal(vm, id, a) : CallS(vm, id, a);
+    }
+
+    private BuiltinResult CallS(NexasVm vm, int id, IReadOnlyList<ScriptValue> a)
     {
         Trace($"{vm.ScriptName}:{vm.InstructionPointer} {Builtins.NameOf(id)}({string.Join(", ", a)})");
         switch (id)

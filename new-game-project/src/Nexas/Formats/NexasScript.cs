@@ -79,7 +79,11 @@ public sealed class NexasScript
     public sealed record Function(int Id, int[] Code, List<string> Strings, int IntLocals, int StringLocals);
 
     /// <summary>A label (op 27) record: its number and the variables its arguments go into.</summary>
-    public sealed record Label(int Id, int[] Parameters);
+    /// <summary>
+    /// A label's parameters: the variables its arguments go into, and (original Majikoi
+    /// only) the value each gets when the caller passes the 99999 placeholder.
+    /// </summary>
+    public sealed record Label(int Id, int[] Parameters, int[]? Defaults = null);
 
     public List<Label> Labels { get; } = new();
 
@@ -158,7 +162,30 @@ public sealed class NexasScript
 
         Strings = ReadStrings();
         IntVars = ReadStrings();
-        RecordCount = (int)Math.Min(U32(), int.MaxValue);
+        // Original Majikoi (Majikoi.exe): then u32 n and n × 68-byte label records, as in S
+        // (label id, 8 parameter variables or -1, 8 default values for the 99999 placeholder).
+        long records = U32();
+        RecordCount = (int)Math.Min(records, int.MaxValue);
+        for (long r = 0; r < records && _p + 68 <= _bytes.Length; r++)
+        {
+            int id = (int)U32();
+            var parameters = new int[8];
+            var defaults = new int[8];
+            for (int k = 0; k < 8; k++)
+            {
+                parameters[k] = (int)U32();
+            }
+
+            for (int k = 0; k < 8; k++)
+            {
+                defaults[k] = (int)U32();
+            }
+
+            int count = Array.IndexOf(parameters, -1);
+            count = count < 0 ? 8 : count;
+            Labels.Add(new Label(id, parameters[..count], defaults[..count]));
+        }
+
         return true;
     }
 

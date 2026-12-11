@@ -47,8 +47,11 @@ public partial class ScenePlayer
         public string Language { get; set; } = "";
     }
 
-    private const string SystemFile = "user://system.json";
-    private const string SaveDir = "user://save";
+    /// <summary>True while playing the original Majikoi: it keeps its own settings and saves.</summary>
+    private static bool _originalGame;
+
+    private static string SystemFile => _originalGame ? "user://original/system.json" : "user://system.json";
+    private static string SaveDir => _originalGame ? "user://original/save" : "user://save";
     private SystemData _system = new();
     private bool _systemDirty;
     private double _systemSaveTimer;
@@ -90,6 +93,7 @@ public partial class ScenePlayer
             _system.GlobalStrings = new Dictionary<uint, string>(_vm.GlobalStrings);
         }
 
+        DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(SystemFile.GetBaseDir()));
         using var file = FileAccess.Open(SystemFile, FileAccess.ModeFlags.Write);
         file?.StoreString(JsonSerializer.Serialize(_system));
         _systemDirty = false;

@@ -102,12 +102,30 @@ public sealed class NexasVm
     public void SetLabelArguments(int label, IReadOnlyList<ScriptValue> args, int firstArgument)
     {
         int[] parameters = LabelParameters(label);
+        int[]? defaults = null;
+        if (Legacy && _script != null)
+        {
+            foreach (NexasScript.Label record in _script.Labels)
+            {
+                if (record.Id == label)
+                {
+                    defaults = record.Defaults;
+                    break;
+                }
+            }
+        }
+
         for (int i = 0; i < parameters.Length && firstArgument + i < args.Count; i++)
         {
             ScriptValue value = args[firstArgument + i];
             if (!value.IsString && value.Int != 99999)
             {
                 SetInt(parameters[i], value.Int);
+            }
+            else if (!value.IsString && defaults != null && i < defaults.Length)
+            {
+                // Majikoi.exe sub_51F6B0: the placeholder takes the label's default.
+                SetInt(parameters[i], defaults[i]);
             }
         }
     }
@@ -238,10 +256,14 @@ public sealed class NexasVm
         _r[0] = _r[1] = 0;
         _paused = false;
 
+        Legacy = script.Legacy;
         _code = script.InitCode;
         _ip = 0;
         Finished = false;
-        Run(2_000_000, ignoreWaits: true);
+        if (!Legacy)
+        {
+            Run(2_000_000, ignoreWaits: true);
+        }
 
         _code = script.Code;
         _ip = 0;
@@ -376,8 +398,20 @@ public sealed class NexasVm
         return steps;
     }
 
+    /// <summary>
+    /// True for the original Majikoi's scripts (Majikoi.exe): a different op set, see
+    /// <see cref="StepLegacy"/>. Majikoi S scripts never take that path.
+    /// </summary>
+    public bool Legacy { get; private set; }
+
     private void Step(bool ignoreWaits)
     {
+        if (Legacy)
+        {
+            StepLegacy(ignoreWaits);
+            return;
+        }
+
         int op = _code[_ip * 2];
         int arg = _code[_ip * 2 + 1];
         int[] r = _r;
@@ -435,6 +469,181 @@ public sealed class NexasVm
         }
 
         _ip++;
+    }
+
+    /// <summary>
+    /// One op of the original Majikoi's VM (Majikoi.exe sub_51FA10; r0 = +504, r1 = +508).
+    /// Arithmetic, compares, ARG / PUSH / POP / CALL work as in S. Differences:
+    ///   8  GETVAR r[a] = vars[r[a]]        14 / 47-56 vars[a] (op)= r0
+    ///   29 MSG id: a checkpoint (read flags, returns from calls)   44 LINE: ignored
+    ///   Jumps go to marker ops found by value, not to addresses:
+    ///   1 GOTO / 2 JZ m -> op 3 (searched backwards, then forwards; m | 0xFFFF lands after it)
+    ///   31 -> op 30, 37 -> op 36, 42 -> op 41 (searched from the top)
+    ///   33 JZ -> op 32, 58 -> op 57, 59 GOTO / 39 JZ -> op 38 (searched forwards)
+    ///   27 LABEL (targets of script jumps / calls), 28 WAIT.
+    /// </summary>
+    private void StepLegacy(bool ignoreWaits)
+    {
+        int op = _code[_ip * 2];
+        int arg = _code[_ip * 2 + 1];
+        int[] r = _r;
+        switch (op)
+        {
+            case 0: r[0] = arg; break;
+            case 4: _stack.Push(r[arg & 1]); break;
+            case 5: _args.Add(arg != 0 ? ScriptValue.Of(StringAt(r[0])) : ScriptValue.Of(r[0])); break;
+            case 6: r[arg & 1] = _stack.Count > 0 ? _stack.Pop() : 0; break;
+            case 7:
+                Call(arg, ignoreWaits);
+                break;
+            case 8: r[arg & 1] = GetInt(r[arg & 1]); break;
+            case 9: r[0] = r[0] + r[1]; break;
+            case 10: r[0] = r[1] - r[0]; break;
+            case 11: r[0] = r[0] * r[1]; break;
+            case 12: r[0] = r[0] != 0 ? r[1] / r[0] : r[0]; break;
+            case 13: r[0] = r[0] != 0 ? r[1] % r[0] : r[0]; break;
+            case 14: SetInt(arg, r[0]); break;
+            case 15: r[0] = r[0] != 0 || r[1] != 0 ? 1 : 0; break;
+            case 16: r[0] = r[0] != 0 && r[1] != 0 ? 1 : 0; break;
+            case 17: r[0] |= r[1]; break;
+            case 18: r[0] &= r[1]; break;
+            case 19: r[0] ^= r[1]; break;
+            case 20: r[0] = ~r[0]; break;
+            case 21: r[0] = r[0] <= r[1] ? 1 : 0; break;
+            case 22: r[0] = r[0] >= r[1] ? 1 : 0; break;
+            case 23: r[0] = r[0] < r[1] ? 1 : 0; break;
+            case 24: r[0] = r[0] > r[1] ? 1 : 0; break;
+            case 25: r[0] = r[0] == r[1] ? 1 : 0; break;
+            case 26: r[0] = r[0] != r[1] ? 1 : 0; break;
+            case 28: if (!ignoreWaits) { _paused = true; } break;
+            case 29: LastCheckpoint = arg; break;
+            case 34: SetInt(arg, GetInt(arg) + 1); break;
+            case 35: SetInt(arg, GetInt(arg) - 1); break;
+            case 43: r[0] = r[0] == 0 ? 1 : 0; break;
+            case 45: r[0] = r[1] >> (r[0] & 31); break;
+            case 46: r[0] = r[1] << (r[0] & 31); break;
+            case >= 47 and <= 56:
+            {
+                int now = GetInt(arg);
+                int v = r[0];
+                SetInt(arg, op switch
+                {
+                    47 => now + v,
+                    48 => now - v,
+                    49 => now * v,
+                    50 => v != 0 ? now / v : now,
+                    51 => v != 0 ? now % v : now,
+                    52 => now | v,
+                    53 => now & v,
+                    54 => now ^ v,
+                    55 => now >> (v & 31),
+                    _ => now << (v & 31),
+                });
+                break;
+            }
+
+            case 1: LegacyBlockJump(arg); break;
+            case 2: if (r[0] == 0) { LegacyBlockJump(arg); } break;
+            case 31: LegacyJumpFromTop(30, arg); break;
+            case 33: if (r[0] == 0) { LegacyJumpForward(32, arg); } break;
+            case 37: LegacyJumpFromTop(36, arg); break;
+            case 39: if (r[0] == 0) { LegacyJumpForward(38, arg); } break;
+            case 42: LegacyJumpFromTop(41, arg); break;
+            case 58: LegacyJumpForward(57, arg); break;
+            case 59: LegacyJumpForward(38, arg); break;
+            default: break; // 3, 27, 30, 32, 36, 38, 40, 41, 44, 57: markers and line numbers.
+        }
+
+        _ip++;
+    }
+
+    /// <summary>The last op 29 checkpoint passed (original Majikoi).</summary>
+    public int LastCheckpoint { get; private set; } = -1;
+
+    /// <summary>Majikoi.exe sub_51F040: ops 1 / 2 to an op 3 marker.</summary>
+    private void LegacyBlockJump(int target)
+    {
+        int n = _code.Length / 2;
+        for (int i = _ip - 1; i >= 0; i--)
+        {
+            if (_code[i * 2] != 3)
+            {
+                continue;
+            }
+
+            int value = _code[i * 2 + 1];
+            if (value == target)
+            {
+                _ip = i - 1; // lands on the marker
+                return;
+            }
+
+            if (value == (target & unchecked((int)0xFFFF0000)))
+            {
+                break;
+            }
+        }
+
+        for (int i = _ip + 1; i < n; i++)
+        {
+            if (_code[i * 2] != 3)
+            {
+                continue;
+            }
+
+            int value = _code[i * 2 + 1];
+            if (value == target)
+            {
+                _ip = i - 1;
+                return;
+            }
+
+            if (value == (target | 0xFFFF))
+            {
+                _ip = i; // lands just after the block end
+                return;
+            }
+        }
+    }
+
+    private void LegacyJumpFromTop(int marker, int target)
+    {
+        int n = _code.Length / 2;
+        for (int i = 0; i < n; i++)
+        {
+            if (_code[i * 2] == marker && _code[i * 2 + 1] == target)
+            {
+                _ip = i - 1;
+                return;
+            }
+        }
+    }
+
+    private void LegacyJumpForward(int marker, int target)
+    {
+        int n = _code.Length / 2;
+        for (int i = _ip + 1; i < n; i++)
+        {
+            if (_code[i * 2] == marker && _code[i * 2 + 1] == target)
+            {
+                _ip = i - 1;
+                return;
+            }
+        }
+    }
+
+    /// <summary>Original Majikoi: the instruction of the op 29 checkpoint with this id, or -1.</summary>
+    public int FindCheckpoint(int id)
+    {
+        for (int i = 0; i + 1 < _code.Length; i += 2)
+        {
+            if (_code[i] == 29 && _code[i + 1] == id)
+            {
+                return i / 2;
+            }
+        }
+
+        return -1;
     }
 
     private void Call(int arg, bool ignoreWaits)

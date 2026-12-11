@@ -179,8 +179,67 @@ public sealed class GameData : IDisposable
     public DatTable? Bgm { get; }
 
     /// <summary>Mounts the folder from Project Settings (maji/paths/game_directory) or a standard install.</summary>
-    public static GameData? Open(string? language = null)
+    /// <summary>True when the mounted folder is the original Majikoi! Love Me Seriously.</summary>
+    public static bool IsOriginal { get; private set; }
+
+    /// <summary>The original game ships Majikoi.exe; Majikoi S ships MajikoiS(.exe / _EN.exe).</summary>
+    public static bool IsOriginalGame(string directory) =>
+        System.IO.File.Exists(System.IO.Path.Combine(directory, "Majikoi.exe")) &&
+        System.IO.Directory.GetFiles(directory, "MajikoiS*.exe").Length == 0;
+
+    /// <summary>Where Majikoi S is: Project Settings, beside the exe, or the usual install folders.</summary>
+    public static string? FindSDirectory()
     {
+        string configured = ProjectSettings.GetSetting("maji/paths/game_directory", "").AsString().Trim();
+        string? directory = configured.Length > 0 && PacFileSystem.HasArchives(configured) && !IsOriginalGame(configured) ? configured : null;
+        if (directory == null && !OS.HasFeature("editor"))
+        {
+            string beside = OS.GetExecutablePath().GetBaseDir();
+            directory = PacFileSystem.HasArchives(beside) && !IsOriginalGame(beside) ? beside : null;
+        }
+
+        return directory ?? PacFileSystem.AutoDetect(ProjectSettings.GlobalizePath("res://").PathJoin("..").SimplifyPath());
+    }
+
+    /// <summary>
+    /// Where the original Majikoi is: Project Settings (maji/paths/original_directory, or
+    /// game_directory if that points at it), beside the exe, or the usual folders.
+    /// </summary>
+    public static string? FindOriginalDirectory()
+    {
+        var candidates = new List<string>
+        {
+            ProjectSettings.GetSetting("maji/paths/original_directory", "").AsString().Trim(),
+            ProjectSettings.GetSetting("maji/paths/game_directory", "").AsString().Trim(),
+        };
+        if (!OS.HasFeature("editor"))
+        {
+            candidates.Add(OS.GetExecutablePath().GetBaseDir());
+        }
+
+        string documents = OS.GetSystemDir(OS.SystemDir.Documents);
+        candidates.Add(documents.PathJoin("majikoi/Majikoi.Love.Me.Seriously/Majikoi.Love.Me.Seriously/Majikoi.Love.Me.Seriously"));
+        candidates.Add(documents.PathJoin("majikoi/Majikoi.Love.Me.Seriously"));
+        candidates.Add(@"C:\Program Files (x86)\Steam\steamapps\common\Majikoi Love Me Seriously");
+        candidates.Add(@"C:\Program Files (x86)\MangaGamer\Majikoi");
+        foreach (string candidate in candidates)
+        {
+            if (candidate.Length > 0 && System.IO.Directory.Exists(candidate) && IsOriginalGame(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    public static GameData? Open(string? language = null, string? directoryOverride = null)
+    {
+        if (directoryOverride != null)
+        {
+            return OpenDirectory(directoryOverride, language);
+        }
+
         // An exported game looks next to its own .exe first, then the usual places.
         string configured = ProjectSettings.GetSetting("maji/paths/game_directory", "").AsString().Trim();
         string? directory = configured.Length > 0 && PacFileSystem.HasArchives(configured) ? configured : null;
@@ -196,10 +255,26 @@ public sealed class GameData : IDisposable
             return null;
         }
 
+        return OpenDirectory(directory, language);
+    }
+
+    private static GameData? OpenDirectory(string directory, string? language)
+    {
         // With a language chosen, the English patch archives in the game folder are never used
         // directly: English mounts the copies shipped in res://lang/en, Japanese leaves them out.
         // (If the shipped English copies are missing, the game folder's own are used instead.)
-        LanguagePacks.StoreEnglish(directory);
+        // The original Majikoi (Majikoi.exe) is English only and has its own files: the S
+        // language packs are never mixed into it.
+        IsOriginal = IsOriginalGame(directory);
+        if (IsOriginal)
+        {
+            language = null;
+        }
+        else
+        {
+            LanguagePacks.StoreEnglish(directory);
+        }
+
         PacFileSystem files;
         if (language == null)
         {
