@@ -67,7 +67,13 @@ public sealed class PacFileSystem : IDisposable
 
     public IReadOnlyList<string> Warnings { get; }
 
-    public static PacFileSystem Mount(string gameDirectory)
+    public static PacFileSystem Mount(string gameDirectory) => Mount(gameDirectory, null, null);
+
+    /// <summary>
+    /// Mounts the game folder's archives, leaving out any named in <paramref name="skip"/>, plus
+    /// extra archive files from elsewhere (language packs shipped with the project).
+    /// </summary>
+    public static PacFileSystem Mount(string gameDirectory, IEnumerable<string>? extra, ICollection<string>? skip)
     {
         var archives = new List<PacArchive>();
         var warnings = new List<string>();
@@ -78,7 +84,31 @@ public sealed class PacFileSystem : IDisposable
             return new PacFileSystem(gameDirectory, archives, warnings);
         }
 
+        var paths = new List<string>();
         foreach (string path in FindPacFiles(gameDirectory, warnings))
+        {
+            string name = Path.GetFileNameWithoutExtension(path);
+            bool skipped = false;
+            if (skip != null)
+            {
+                foreach (string skipName in skip)
+                {
+                    skipped |= string.Equals(skipName, name, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+
+            if (!skipped)
+            {
+                paths.Add(path);
+            }
+        }
+
+        if (extra != null)
+        {
+            paths.AddRange(extra);
+        }
+
+        foreach (string path in paths)
         {
             try
             {

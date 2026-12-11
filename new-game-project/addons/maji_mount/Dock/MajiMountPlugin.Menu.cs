@@ -5,171 +5,229 @@ using Nexas.Pac;
 
 namespace MajiRemake.Editor;
 
+/// <summary>Double-click, single click and the right-click menu on game:// items.</summary>
 public partial class MajiMountPlugin
 {
-    private const int MenuExtract = 0;
-    private const int MenuExtractArchive = 1;
-    private const int MenuCopyPath = 2;
-    private const int MenuInfo = 3;
-    private const int MenuRemount = 4;
-    private const int MenuPlay = 5;
-    private const int MenuStop = 6;
-    private const int MenuOpen = 7;
-
-    private void InstallBridge(Tree tree)
+    private enum MenuId
     {
-        var script = GD.Load<GDScript>("res://addons/maji_mount/maji_signal_bridge.gd");
-        if (script is null)
-        {
-            GD.PushWarning("[maji_mount] signal bridge script missing");
-            return;
-        }
-
-        _bridge = (GodotObject)script.New();
-        _bridge.Call(
-            "install",
-            tree,
-            Callable.From<TreeItem, bool>(IsOurs),
-            Callable.From<TreeItem>(OnActivated),
-            Callable.From<TreeItem, Vector2, long>(OnMouseSelected),
-            Callable.From<TreeItem>(OnSelected));
+        Extract, ExtractArchive, CopyPath, Info, Remount, Play, Stop, Open, OpenTable, ExportCsv,
+        PlayNmv, ExportNmv, PlayMpeg, OpenScript, ExportDialogue, OpenSpm, ExportSpm, RunScript,
     }
 
-    private bool IsOurs(TreeItem item)
+    private PopupMenu? _menu;
+
+    private bool IsOurs(TreeItem? item)
     {
-        if (item is null || !GodotObject.IsInstanceValid(item))
+        if (item == null || !GodotObject.IsInstanceValid(item))
         {
             return false;
         }
 
-        string meta = item.GetMetadata(0).AsString();
-        return meta == PlaceholderMeta ||
-               meta == GameRootMeta ||
-               meta.StartsWith(ArchivePrefix, StringComparison.Ordinal) ||
-               IsEntryMeta(meta);
+        string meta = Meta(item);
+        return meta == PlaceholderMeta || meta == GameRootMeta ||
+               meta.StartsWith(ArchivePrefix, StringComparison.Ordinal) || EntryFor(meta) != null;
+    }
+
+    private PacEntry? EntryFor(string meta)
+    {
+        if (_fs == null || !meta.StartsWith(PacFileSystem.Scheme, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return _fs.TryGetFile(meta, out PacEntry entry) ? entry : null;
     }
 
     /// <summary>Double-click or Enter.</summary>
     private void OnActivated(TreeItem item)
     {
-        string meta = item.GetMetadata(0).AsString();
-
-        if (!TryGetEntryMeta(meta, out PacEntry entry))
+        PacEntry? entry = EntryFor(Meta(item));
+        if (entry == null)
         {
             EnsurePopulated(item);
             item.Collapsed = !item.Collapsed;
             return;
         }
 
-        if (IsAudio(entry.Name))
+        string name = entry.Name;
+        if (IsAudio(name))
         {
             PlayPreview(entry);
-            return;
         }
-
-        if (IsImage(entry.Name))
+        else if (IsImage(name))
         {
-            OpenImage(entry);
-            return;
+            OpenEntry(entry);
         }
-
-        ExtractEntry(entry);
+        else if (IsTable(name))
+        {
+            OpenTable(entry);
+        }
+        else if (IsNmv(name))
+        {
+            PlayNmv(entry);
+        }
+        else if (IsMpeg(name))
+        {
+            PlayMpeg(entry);
+        }
+        else if (IsScript(name))
+        {
+            OpenScript(entry);
+        }
+        else if (IsSpm(name))
+        {
+            OpenSpm(entry);
+        }
+        else
+        {
+            ExtractEntry(entry);
+        }
     }
 
-    private void OnMouseSelected(TreeItem item, Vector2 position, long button)
+    /// <summary>Single click: show images and audio in the Inspector.</summary>
+    private void OnSelected(TreeItem item)
     {
-        if (button != (long)MouseButton.Right)
+        PacEntry? entry = EntryFor(Meta(item));
+        if (entry != null && (IsImage(entry.Name) || IsAudio(entry.Name)))
+        {
+            OpenEntry(entry);
+        }
+    }
+
+    private void OnMouseSelected(TreeItem item, MouseButton button)
+    {
+        if (button != MouseButton.Right)
         {
             return;
         }
 
-        string meta = item.GetMetadata(0).AsString();
-        bool isEntry = IsEntryMeta(meta);
-
+        string meta = Meta(item);
         PopupMenu menu = EnsureMenu();
         menu.Clear();
 
-        if (isEntry)
+        PacEntry? entry = EntryFor(meta);
+        if (entry != null)
         {
-            string name = item.GetText(0);
+            string name = entry.Name;
             if (IsAudio(name))
             {
-                menu.AddItem("Play", MenuPlay);
-                menu.AddItem("Stop", MenuStop);
+                Add(menu, "Play", MenuId.Play);
+                Add(menu, "Stop", MenuId.Stop);
                 menu.AddSeparator();
             }
             else if (IsImage(name))
             {
-                menu.AddItem("Open in Inspector", MenuOpen);
+                Add(menu, "Open in Inspector", MenuId.Open);
+                menu.AddSeparator();
+            }
+            else if (IsTable(name))
+            {
+                Add(menu, "Open table", MenuId.OpenTable);
+                Add(menu, "Export as CSV", MenuId.ExportCsv);
+                menu.AddSeparator();
+            }
+            else if (IsNmv(name))
+            {
+                Add(menu, "Play", MenuId.PlayNmv);
+                Add(menu, "Export frames", MenuId.ExportNmv);
+                menu.AddSeparator();
+            }
+            else if (IsMpeg(name))
+            {
+                Add(menu, "Play", MenuId.PlayMpeg);
+                menu.AddSeparator();
+            }
+            else if (IsSpm(name))
+            {
+                Add(menu, "Open sprites", MenuId.OpenSpm);
+                Add(menu, "Export sprites as PNG", MenuId.ExportSpm);
+                menu.AddSeparator();
+            }
+            else if (IsScript(name))
+            {
+                Add(menu, "Open script", MenuId.OpenScript);
+                Add(menu, "Export dialogue", MenuId.ExportDialogue);
+                Add(menu, "Run in player", MenuId.RunScript);
                 menu.AddSeparator();
             }
 
-            menu.AddItem("Extract", MenuExtract);
+            Add(menu, "Extract", MenuId.Extract);
         }
         else if (meta.StartsWith(ArchivePrefix, StringComparison.Ordinal))
         {
-            menu.AddItem("Extract whole archive…", MenuExtractArchive);
+            Add(menu, "Extract whole archive…", MenuId.ExtractArchive);
         }
 
-        menu.AddItem("Copy path", MenuCopyPath);
-        menu.AddItem("Print info", MenuInfo);
+        Add(menu, "Copy path", MenuId.CopyPath);
+        Add(menu, "Print info", MenuId.Info);
         menu.AddSeparator();
-        menu.AddItem("Remount archives", MenuRemount);
+        Add(menu, "Remount archives", MenuId.Remount);
 
         menu.ResetSize();
         menu.Position = DisplayServer.MouseGetPosition();
         menu.Popup();
     }
 
-    private void OnMenuPressed(long id)
-    {
-        Tree? tree = ResolveTree();
-        TreeItem? item = tree?.GetSelected();
+    private static void Add(PopupMenu menu, string label, MenuId id) => menu.AddItem(label, (int)id);
 
-        if (id == MenuRemount)
+    private void OnMenuPressed(long rawId)
+    {
+        var id = (MenuId)rawId;
+        if (id == MenuId.Remount)
         {
             Remount();
             return;
         }
 
-        if (id == MenuStop)
+        if (id == MenuId.Stop)
         {
             StopPreview();
             return;
         }
 
-        if (item is null || !GodotObject.IsInstanceValid(item) || _filesystem is null)
+        TreeItem? item = ResolveTree()?.GetSelected();
+        if (item == null || _fs == null)
         {
             return;
         }
 
-        string meta = item.GetMetadata(0).AsString();
-
-        if (id == MenuCopyPath)
+        string meta = Meta(item);
+        if (id == MenuId.CopyPath)
         {
-            string path = meta == GameRootMeta ? PacFileSystem.Scheme
-                : meta.StartsWith(ArchivePrefix, StringComparison.Ordinal)
-                    ? PacFileSystem.Scheme + meta[ArchivePrefix.Length..] + "/"
-                    : meta;
+            string path = meta;
+            if (meta == GameRootMeta)
+            {
+                path = PacFileSystem.Scheme;
+            }
+            else if (meta.StartsWith(ArchivePrefix, StringComparison.Ordinal))
+            {
+                path = PacFileSystem.Scheme + meta[ArchivePrefix.Length..] + "/";
+            }
+
             DisplayServer.ClipboardSet(path);
             GD.Print("[maji_mount] copied " + path);
             return;
         }
 
-        if (TryGetEntryMeta(meta, out PacEntry entry))
+        PacEntry? entry = EntryFor(meta);
+        if (entry != null)
         {
             switch (id)
             {
-                case MenuPlay:
-                    PlayPreview(entry);
-                    break;
-                case MenuOpen:
-                    OpenImage(entry);
-                    break;
-                case MenuExtract:
-                    ExtractEntry(entry);
-                    break;
-                case MenuInfo:
+                case MenuId.Play: PlayPreview(entry); break;
+                case MenuId.Open: OpenEntry(entry); break;
+                case MenuId.OpenTable: OpenTable(entry); break;
+                case MenuId.ExportCsv: ExportCsv(entry); break;
+                case MenuId.PlayNmv: PlayNmv(entry); break;
+                case MenuId.ExportNmv: ExportNmv(entry); break;
+                case MenuId.PlayMpeg: PlayMpeg(entry); break;
+                case MenuId.OpenScript: OpenScript(entry); break;
+                case MenuId.ExportDialogue: ExportDialogue(entry); break;
+                case MenuId.RunScript: RunInPlayer(entry); break;
+                case MenuId.OpenSpm: OpenSpm(entry); break;
+                case MenuId.ExportSpm: ExportSpm(entry); break;
+                case MenuId.Extract: ExtractEntry(entry); break;
+                case MenuId.Info:
                     GD.Print("[maji_mount] " + Describe(entry).Replace("\n", "\n    "));
                     break;
             }
@@ -179,44 +237,33 @@ public partial class MajiMountPlugin
 
         if (meta == GameRootMeta)
         {
-            if (id == MenuInfo)
+            if (id == MenuId.Info)
             {
-                GD.Print("[maji_mount] " + PacFileSystem.Scheme + " — " + _filesystem.GameDirectory +
-                    "\n    " + _filesystem.Archives.Count + " archive(s)");
+                GD.Print($"[maji_mount] game:// — {_fs.GameDirectory}\n    {_fs.Archives.Count} archive(s)");
             }
 
             return;
         }
 
-        if (!meta.StartsWith(ArchivePrefix, StringComparison.Ordinal) ||
-            !_filesystem.TryGetArchive(meta[ArchivePrefix.Length..], out PacArchive archive))
+        if (meta.StartsWith(ArchivePrefix, StringComparison.Ordinal) &&
+            _fs.TryGetArchive(meta[ArchivePrefix.Length..], out PacArchive archive))
         {
-            return;
+            if (id == MenuId.ExtractArchive)
+            {
+                ConfirmExtractArchive(archive);
+            }
+            else if (id == MenuId.Info)
+            {
+                GD.Print($"[maji_mount] game://{archive.Name} — {archive.FilePath}\n    " +
+                         $"{archive.Entries.Count} files, pack type {archive.PackType}, " +
+                         HumanSize(archive.Length));
+            }
         }
-
-        if (id == MenuExtractArchive)
-        {
-            ConfirmExtractArchive(archive);
-        }
-        else if (id == MenuInfo)
-        {
-            GD.Print("[maji_mount] " + PacFileSystem.Scheme + archive.Name + " — " + archive.FilePath + "\n    " +
-                archive.Entries.Count + " files, pack type " + archive.PackType + ", " +
-                FormatSize((ulong)archive.Length));
-        }
-    }
-
-    private bool IsEntryMeta(string meta) => TryGetEntryMeta(meta, out _);
-
-    private bool TryGetEntryMeta(string meta, out PacEntry entry)
-    {
-        entry = null!;
-        return _filesystem is not null && _filesystem.TryGetFile(meta, out entry);
     }
 
     private PopupMenu EnsureMenu()
     {
-        if (_menu is not null && GodotObject.IsInstanceValid(_menu))
+        if (_menu != null && GodotObject.IsInstanceValid(_menu))
         {
             return _menu;
         }
@@ -225,6 +272,25 @@ public partial class MajiMountPlugin
         _menu.IdPressed += OnMenuPressed;
         EditorInterface.Singleton.GetBaseControl().AddChild(_menu);
         return _menu;
+    }
+
+    private void FreeMenus()
+    {
+        FreeNode(_menu);
+        _menu = null;
+        FreeNode(_confirm);
+        _confirm = null;
+    }
+
+    /// <summary>Starts the scene player on this script (see scenes/player/ScenePlayer.cs).</summary>
+    private static void RunInPlayer(PacEntry entry)
+    {
+        using (var file = FileAccess.Open("user://maji_run.txt", FileAccess.ModeFlags.Write))
+        {
+            file?.StoreString(entry.Name);
+        }
+
+        EditorInterface.Singleton.PlayCustomScene("res://scenes/player/ScenePlayer.tscn");
     }
 }
 #endif

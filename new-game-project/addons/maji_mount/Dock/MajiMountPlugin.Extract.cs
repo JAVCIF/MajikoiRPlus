@@ -6,18 +6,32 @@ using Nexas.Pac;
 
 namespace MajiRemake.Editor;
 
+/// <summary>Extracting files to res://extracted/&lt;Archive&gt;/ (or the folder in Project Settings).</summary>
 public partial class MajiMountPlugin
 {
-    private void ExtractEntry(PacEntry entry)
+    private ConfirmationDialog? _confirm;
+    private Action? _confirmed;
+
+    /// <summary>Reads an entry, logging failures; null when it could not be read.</summary>
+    private static byte[]? ReadEntry(PacEntry entry)
     {
         try
         {
-            string destination = Write(entry);
-            GD.Print("[maji_mount] " + entry.QualifiedPath + " -> " + destination);
+            return entry.ReadAllBytes();
         }
         catch (Exception exception)
         {
-            GD.PushError("[maji_mount] " + entry.QualifiedPath + ": " + exception.Message);
+            GD.PushError($"[maji_mount] {entry.QualifiedPath}: {exception.Message}");
+            return null;
+        }
+    }
+
+    private void ExtractEntry(PacEntry entry)
+    {
+        string? destination = Write(entry);
+        if (destination != null)
+        {
+            GD.Print($"[maji_mount] {entry.QualifiedPath} -> {destination}");
         }
     }
 
@@ -25,90 +39,117 @@ public partial class MajiMountPlugin
     {
         if (archive.Entries.Count == 0)
         {
-            GD.Print("[maji_mount] " + archive.Name + ".pac holds no files");
+            GD.Print($"[maji_mount] {archive.Name}.pac holds no files");
             return;
         }
 
-        ulong bytes = 0;
+        long total = 0;
         foreach (PacEntry entry in archive.Entries)
         {
-            bytes += entry.Size;
+            total += entry.Size;
         }
 
-        ConfirmationDialog dialog = EnsureConfirm();
-        dialog.DialogText =
-            "Extract " + PacFileSystem.Scheme + archive.Name + "\n\n" +
-            archive.Entries.Count.ToString("N0") + " files, " + FormatSize(bytes) + " unpacked\n" +
-            "into " + Path.Combine(ExtractRoot(), archive.Name);
-        dialog.OkButtonText = "Extract";
+        if (_confirm == null || !GodotObject.IsInstanceValid(_confirm))
+        {
+            _confirm = new ConfirmationDialog { Title = "Extract from archive" };
+            _confirm.Confirmed += () =>
+            {
+                Action? action = _confirmed;
+                _confirmed = null;
+                action?.Invoke();
+            };
+            EditorInterface.Singleton.GetBaseControl().AddChild(_confirm);
+        }
+
+        _confirm.DialogText = $"Extract game://{archive.Name}\n\n{archive.Entries.Count} files, " +
+                              $"{HumanSize(total)} unpacked\ninto {ExtractRoot().PathJoin(archive.Name)}";
+        _confirm.OkButtonText = "Extract";
         _confirmed = () => ExtractArchive(archive);
-        dialog.ResetSize();
-        dialog.PopupCentered();
+        _confirm.ResetSize();
+        _confirm.PopupCentered();
     }
 
     private void ExtractArchive(PacArchive archive)
     {
         int written = 0;
-        int failed = 0;
-
         foreach (PacEntry entry in archive.Entries)
         {
-            try
+            if (Write(entry) != null)
             {
-                Write(entry);
                 written++;
             }
-            catch (Exception exception)
-            {
-                failed++;
-                if (failed <= 10)
-                {
-                    GD.PushWarning("[maji_mount] " + entry.QualifiedPath + ": " + exception.Message);
-                }
-            }
         }
 
-        GD.Print("[maji_mount] extracted " + written + " of " + archive.Entries.Count +
-            " files from " + PacFileSystem.Scheme + archive.Name + " into " + Path.Combine(ExtractRoot(), archive.Name) +
-            (failed != 0 ? " (" + failed + " failed)" : ""));
+        GD.Print($"[maji_mount] extracted {written} of {archive.Entries.Count} files from " +
+                 $"game://{archive.Name} into {ExtractRoot().PathJoin(archive.Name)}");
     }
 
-    private static string Write(PacEntry entry)
+    private string? Write(PacEntry entry)
     {
-        string root = EnsureExtractRoot();
-        string destination = Path.Combine(root, entry.Archive.Name, SafeFileName(entry.Name));
-
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        File.WriteAllBytes(destination, entry.ReadAllBytes());
-        return destination;
-    }
-
-    private static string SafeFileName(string name)
-    {
-        char[] invalid = Path.GetInvalidFileNameChars();
-        char[] chars = name.ToCharArray();
-        for (int i = 0; i < chars.Length; i++)
+        byte[]? bytes = ReadEntry(entry);
+        if (bytes == null)
         {
-            if (Array.IndexOf(invalid, chars[i]) >= 0)
-            {
-                chars[i] = '_';
-            }
+            return null;
         }
 
-        return new string(chars);
+        string destination = ExtractFolder(entry).PathJoin(entry.Name.SafeFileName());
+        return WriteFile(destination, bytes) ? destination : null;
+    }
+
+    /// <summary>extracted/&lt;Archive&gt;, created on demand.</summary>
+    private string ExtractFolder(PacEntry entry)
+    {
+        string folder = EnsureExtractRoot().PathJoin(entry.Archive.Name);
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    /// <summary>extracted/&lt;Archive&gt;/&lt;file name without extension&gt;, for multi-file exports.</summary>
+    private string ExportFolder(PacEntry entry)
+    {
+        string folder = ExtractFolder(entry).PathJoin(entry.Name.GetBaseName().SafeFileName());
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    private static bool WriteFile(string path, byte[] bytes)
+    {
+        try
+        {
+            File.WriteAllBytes(path, bytes);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            GD.PushError($"[maji_mount] cannot write {path}: {exception.Message}");
+            return false;
+        }
+    }
+
+    private static bool WriteText(string path, string text)
+    {
+        try
+        {
+            File.WriteAllText(path, text);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            GD.PushError($"[maji_mount] cannot write {path}: {exception.Message}");
+            return false;
+        }
     }
 
     private static string ExtractRoot()
     {
-        string configured = ProjectSettings
-            .GetSetting(ExtractDirectorySetting, DefaultExtractDirectory).AsString().Trim();
-
+        string configured = ProjectSettings.GetSetting(ExtractDirectorySetting, DefaultExtractDirectory)
+            .AsString().Trim();
         if (configured.Length == 0)
         {
             configured = DefaultExtractDirectory;
         }
 
-        return Path.GetFullPath(ProjectSettings.GlobalizePath(configured));
+        return ProjectSettings.GlobalizePath(configured);
     }
 
     /// <summary>
@@ -119,46 +160,15 @@ public partial class MajiMountPlugin
     {
         string root = ExtractRoot();
         Directory.CreateDirectory(root);
-
-        string projectRoot = Path.GetFullPath(ProjectSettings.GlobalizePath("res://"));
-        string marker = Path.Combine(root, ".gdignore");
-
-        if (!root.StartsWith(projectRoot, StringComparison.OrdinalIgnoreCase) ||
-            !ProjectSettings.GetSetting(IgnoreExtractedSetting, true).AsBool())
+        string projectRoot = ProjectSettings.GlobalizePath("res://");
+        bool inside = root.StartsWith(projectRoot, StringComparison.OrdinalIgnoreCase);
+        string marker = root.PathJoin(".gdignore");
+        if (inside && ProjectSettings.GetSetting(IgnoreExtractedSetting, true).AsBool() && !File.Exists(marker))
         {
-            if (File.Exists(marker))
-            {
-                File.Delete(marker);
-            }
-
-            return root;
-        }
-
-        if (!File.Exists(marker))
-        {
-            File.WriteAllBytes(marker, Array.Empty<byte>());
+            WriteFile(marker, Array.Empty<byte>());
         }
 
         return root;
-    }
-
-    private ConfirmationDialog EnsureConfirm()
-    {
-        if (_confirm is not null && GodotObject.IsInstanceValid(_confirm))
-        {
-            return _confirm;
-        }
-
-        _confirm = new ConfirmationDialog { Title = "Extract from archive" };
-        _confirm.Confirmed += () =>
-        {
-            Action? action = _confirmed;
-            _confirmed = null;
-            action?.Invoke();
-        };
-
-        EditorInterface.Singleton.GetBaseControl().AddChild(_confirm);
-        return _confirm;
     }
 }
 #endif

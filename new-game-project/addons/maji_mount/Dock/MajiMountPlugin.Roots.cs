@@ -6,40 +6,60 @@ using Nexas.Pac;
 
 namespace MajiRemake.Editor;
 
+/// <summary>The game:// root in the FileSystem dock: injection, lazy folders, signal hand-off.</summary>
 public partial class MajiMountPlugin
 {
+    private const string PlaceholderMeta = "__maji_placeholder__";
+    private const string GameRootMeta = "__maji_game_root__";
+    private const string ArchivePrefix = "pacdir:";
+    private static readonly Color ArchiveColor = new(1.0f, 0.62f, 0.78f);
+
+    private Tree? _tree;
+    private Tree? _hookedTree;
+    private TreeItem? _rootItem;
+    private readonly List<TreeItem> _pending = new();
+    private readonly HashSet<string> _expanded = new();
+
+
+    private Tree? ResolveTree()
+    {
+        if (_tree != null && GodotObject.IsInstanceValid(_tree))
+        {
+            return _tree;
+        }
+
+        FileSystemDock? dock = EditorInterface.Singleton.GetFileSystemDock();
+        _tree = dock != null ? FindByClass(dock, "Tree", 0) as Tree : null;
+        return _tree;
+    }
+
     private void Inject()
     {
-        if (_filesystem is null)
+        if (_fs == null)
         {
             return;
         }
 
         Tree? tree = ResolveTree();
         TreeItem? root = tree?.GetRoot();
-        if (tree is null || root is null)
+        if (tree == null || root == null)
         {
             return;
         }
 
-        if (_hookedTree is null || !GodotObject.IsInstanceValid(_hookedTree) || _hookedTree != tree)
+        if (_hookedTree == null || !GodotObject.IsInstanceValid(_hookedTree) || _hookedTree != tree)
         {
             Unhook();
             _hookedTree = tree;
             tree.ItemCollapsed += OnItemCollapsed;
-            InstallBridge(tree);
+            tree.GuiInput += OnTreeGuiInput;
         }
 
-        RemoveRoots();
+        RemoveRoot();
 
-        if (_filesystem.Archives.Count == 0)
+        if (_fs.Archives.Count == 0)
         {
-            GD.Print("[maji_mount] no .pac archives in " + _filesystem.GameDirectory);
-            foreach (string warning in _filesystem.Warnings)
-            {
-                GD.Print("[maji_mount]   " + warning);
-            }
-
+            GD.Print("[maji_mount] no .pac archives in " + _fs.GameDirectory);
             return;
         }
 
@@ -47,16 +67,15 @@ public partial class MajiMountPlugin
         game.SetText(0, PacFileSystem.Scheme);
         game.SetMetadata(0, GameRootMeta);
         game.SetSelectable(0, false);
-        game.SetIcon(0, GetFolderIcon());
+        game.SetIcon(0, FolderIcon());
         game.SetIconModulate(0, ArchiveColor);
-        game.SetTooltipText(0, _filesystem.GameDirectory + "\n" +
-            _filesystem.Archives.Count + " archive(s)");
+        game.SetTooltipText(0, $"{_fs.GameDirectory}\n{_fs.Archives.Count} archive(s)");
         AddPlaceholder(tree, game);
         game.Collapsed = true;
-        _roots.Add(game);
+        _rootItem = game;
 
         TreeItem? resRoot = FindResRoot(root);
-        if (resRoot is not null)
+        if (resRoot != null)
         {
             game.MoveBefore(resRoot);
         }
@@ -66,51 +85,39 @@ public partial class MajiMountPlugin
 
     private void Unhook()
     {
-        if (_bridge is not null && GodotObject.IsInstanceValid(_bridge))
-        {
-            _bridge.Call("uninstall");
-        }
-
-        _bridge = null;
-
-        if (_hookedTree is not null && GodotObject.IsInstanceValid(_hookedTree))
+        if (_hookedTree != null && GodotObject.IsInstanceValid(_hookedTree))
         {
             _hookedTree.ItemCollapsed -= OnItemCollapsed;
+            _hookedTree.GuiInput -= OnTreeGuiInput;
         }
 
         _hookedTree = null;
     }
 
-    private void RemoveRoots()
+    private void RemoveRoot()
     {
-        foreach (TreeItem item in _roots)
+        if (_rootItem != null && GodotObject.IsInstanceValid(_rootItem))
         {
-            if (!GodotObject.IsInstanceValid(item))
-            {
-                continue;
-            }
-
-            item.GetParent()?.RemoveChild(item);
-            item.Free();
+            _rootItem.GetParent()?.RemoveChild(_rootItem);
+            _rootItem.Free();
         }
 
-        _roots.Clear();
+        _rootItem = null;
         _pending.Clear();
     }
 
     private void RestoreExpansion(TreeItem item)
     {
-        if (!_expanded.Contains(item.GetMetadata(0).AsString()))
+        if (!_expanded.Contains(Meta(item)))
         {
             return;
         }
 
         EnsurePopulated(item);
         item.Collapsed = false;
-
-        for (TreeItem? child = item.GetFirstChild(); child is not null; child = child.GetNext())
+        for (TreeItem? child = item.GetFirstChild(); child != null; child = child.GetNext())
         {
-            if (child.GetMetadata(0).AsString().StartsWith(ArchivePrefix, StringComparison.Ordinal))
+            if (Meta(child).StartsWith(ArchivePrefix, StringComparison.Ordinal))
             {
                 RestoreExpansion(child);
             }
@@ -124,7 +131,7 @@ public partial class MajiMountPlugin
             return;
         }
 
-        string meta = item.GetMetadata(0).AsString();
+        string meta = Meta(item);
         if (item.Collapsed)
         {
             _expanded.Remove(meta);
@@ -134,25 +141,19 @@ public partial class MajiMountPlugin
             _expanded.Add(meta);
         }
 
-        if (item.Collapsed || _filesystem is null || !HasPlaceholder(item))
+        if (item.Collapsed || _fs == null || !HasPlaceholder(item))
         {
             return;
         }
 
         _pending.Add(item);
-        CallDeferred(nameof(FlushPending));
+        Callable.From(FlushPending).CallDeferred();
     }
 
     private void FlushPending()
     {
-        if (_pending.Count == 0)
-        {
-            return;
-        }
-
         var work = new List<TreeItem>(_pending);
         _pending.Clear();
-
         foreach (TreeItem item in work)
         {
             if (GodotObject.IsInstanceValid(item))
@@ -164,7 +165,7 @@ public partial class MajiMountPlugin
 
     private void EnsurePopulated(TreeItem item)
     {
-        if (!HasPlaceholder(item) || _filesystem is null)
+        if (!HasPlaceholder(item) || _fs == null)
         {
             return;
         }
@@ -173,13 +174,13 @@ public partial class MajiMountPlugin
         item.RemoveChild(placeholder);
         placeholder.Free();
 
-        string meta = item.GetMetadata(0).AsString();
+        string meta = Meta(item);
         if (meta == GameRootMeta)
         {
             PopulateGame(item);
         }
         else if (meta.StartsWith(ArchivePrefix, StringComparison.Ordinal) &&
-                 _filesystem.TryGetArchive(meta[ArchivePrefix.Length..], out PacArchive archive))
+                 _fs.TryGetArchive(meta[ArchivePrefix.Length..], out PacArchive archive))
         {
             PopulateArchive(item, archive);
         }
@@ -189,23 +190,20 @@ public partial class MajiMountPlugin
     private void PopulateGame(TreeItem parent)
     {
         Tree? tree = ResolveTree();
-        if (tree is null || _filesystem is null)
+        if (tree == null || _fs == null)
         {
             return;
         }
 
-        Texture2D folder = GetFolderIcon();
-
-        foreach (PacArchive archive in _filesystem.ArchivesByName)
+        foreach (PacArchive archive in _fs.ArchivesByName)
         {
             TreeItem item = tree.CreateItem(parent);
             item.SetText(0, archive.Name);
             item.SetMetadata(0, ArchivePrefix + archive.Name);
-            item.SetIcon(0, folder);
+            item.SetIcon(0, FolderIcon());
             item.SetIconModulate(0, ArchiveColor);
-            item.SetTooltipText(0, archive.FilePath + "\n" +
-                archive.Entries.Count.ToString("N0") + " files · pack type " + archive.PackType +
-                " · " + FormatSize((ulong)archive.Length));
+            item.SetTooltipText(0, $"{archive.FilePath}\n{archive.Entries.Count} files · " +
+                                   $"pack type {archive.PackType} · {HumanSize(archive.Length)}");
             AddPlaceholder(tree, item);
             item.Collapsed = true;
         }
@@ -214,29 +212,32 @@ public partial class MajiMountPlugin
     private void PopulateArchive(TreeItem parent, PacArchive archive)
     {
         Tree? tree = ResolveTree();
-        if (tree is null)
+        if (tree == null)
         {
             return;
         }
 
-        Texture2D file = GetFileIcon();
-
         var entries = new List<PacEntry>(archive.Entries);
-        entries.Sort(static (a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+        entries.Sort((a, b) => NaturalCompare(a.Name, b.Name));
 
+        Texture2D? fileIcon = FileIcon();
         foreach (PacEntry entry in entries)
         {
             TreeItem item = tree.CreateItem(parent);
             item.SetText(0, entry.Name);
             item.SetMetadata(0, entry.QualifiedPath);
-            item.SetIcon(0, IconFor(entry.Name) ?? file);
+            Texture2D? icon = IconFor(entry.Name) ?? fileIcon;
+            if (icon != null)
+            {
+                item.SetIcon(0, icon);
+            }
+
             item.SetTooltipText(0, Describe(entry));
         }
     }
 
     private static bool HasPlaceholder(TreeItem item) =>
-        item.GetChildCount() == 1 &&
-        item.GetChild(0).GetMetadata(0).AsString() == PlaceholderMeta;
+        item.GetChildCount() == 1 && Meta(item.GetChild(0)) == PlaceholderMeta;
 
     private static void AddPlaceholder(Tree tree, TreeItem parent)
     {
@@ -248,7 +249,7 @@ public partial class MajiMountPlugin
 
     private static TreeItem? FindResRoot(TreeItem root)
     {
-        for (TreeItem? child = root.GetFirstChild(); child is not null; child = child.GetNext())
+        for (TreeItem? child = root.GetFirstChild(); child != null; child = child.GetNext())
         {
             if (child.GetText(0).StartsWith("res://", StringComparison.Ordinal))
             {
@@ -257,6 +258,119 @@ public partial class MajiMountPlugin
         }
 
         return null;
+    }
+
+    private static string Meta(TreeItem item) => item.GetMetadata(0).AsString();
+
+    // --- Input on our items ---------------------------------------------------------------
+    //
+    // The dock's handlers for item_activated / item_mouse_selected / multi_selected are
+    // native callables that C# cannot hold, so they cannot be taken over. Instead, clicks
+    // and keys on game:// items are handled here, in the tree's gui_input signal, which
+    // runs before the Tree itself. Accepting the event keeps it from the Tree, so the
+    // dock never sees our items and its res:// items work as before.
+
+    private void OnTreeGuiInput(InputEvent @event)
+    {
+        Tree? tree = _hookedTree;
+        if (tree == null || !GodotObject.IsInstanceValid(tree))
+        {
+            return;
+        }
+
+        if (@event is InputEventMouseButton mouse)
+        {
+            if (mouse.ButtonIndex is not (MouseButton.Left or MouseButton.Right))
+            {
+                return;
+            }
+
+            TreeItem? item = tree.GetItemAtPosition(mouse.Position);
+            if (item == null || !IsOurs(item))
+            {
+                return;
+            }
+
+            // Clicks on the fold arrow still go to the Tree; it only folds, never selects.
+            if (mouse.ButtonIndex == MouseButton.Left && OnFoldArrow(tree, item, mouse.Position))
+            {
+                return;
+            }
+
+            tree.AcceptEvent();
+            if (!mouse.Pressed)
+            {
+                return;
+            }
+
+            tree.GrabFocus();
+            SelectQuietly(tree, item);
+            if (mouse.ButtonIndex == MouseButton.Right)
+            {
+                OnMouseSelected(item, MouseButton.Right);
+            }
+            else if (mouse.DoubleClick)
+            {
+                OnActivated(item);
+            }
+            else
+            {
+                OnSelected(item);
+            }
+
+            return;
+        }
+
+        if (@event is InputEventKey { Pressed: true } key &&
+            key.Keycode is Key.Enter or Key.KpEnter)
+        {
+            TreeItem? selected = tree.GetSelected();
+            if (selected != null && IsOurs(selected))
+            {
+                tree.AcceptEvent();
+                OnActivated(selected);
+            }
+        }
+    }
+
+    /// <summary>Selects one item without the Tree emitting signals the dock would act on.</summary>
+    private static void SelectQuietly(Tree tree, TreeItem item)
+    {
+        if (!item.IsSelectable(0))
+        {
+            return;
+        }
+
+        tree.SetBlockSignals(true);
+        tree.DeselectAll();
+        item.Select(0);
+        tree.SetBlockSignals(false);
+        tree.QueueRedraw();
+    }
+
+    /// <summary>Whether a click lands on the item's fold arrow (Tree folds when x is within one indent).</summary>
+    private static bool OnFoldArrow(Tree tree, TreeItem item, Vector2 position)
+    {
+        if (item.GetFirstChild() == null)
+        {
+            return false;
+        }
+
+        int depth = 0;
+        for (TreeItem? parent = item.GetParent(); parent != null; parent = parent.GetParent())
+        {
+            depth++;
+        }
+
+        if (tree.HideRoot)
+        {
+            depth--;
+        }
+
+        int margin = tree.GetThemeConstant("item_margin");
+        StyleBox panel = tree.GetThemeStylebox("panel");
+        float start = panel.GetMargin(Side.Left) + depth * margin - tree.GetScroll().X;
+        return position.X < start + margin;
     }
 }
 #endif

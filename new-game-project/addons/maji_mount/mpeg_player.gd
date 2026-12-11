@@ -1,13 +1,14 @@
 @tool
 extends AcceptDialog
-## Editor window that plays an MPEG-1 movie decoded in GDScript (pac/mpeg1_video.gd).
+## Editor window that plays an MPEG-1 movie, decoded by src/Nexas/Video/Mpeg1Decoder.cs.
 ##
 ## A background thread decodes frames and keeps each one zstd-packed in memory. The
 ## window steps through them at the movie's frame rate; while the decoder is behind it
 ## shows frames as they arrive (slow motion), and once everything is decoded it loops
 ## at full speed. Picture only: the MP2 audio track is not decoded.
 
-const Mpeg1Video := preload("res://addons/maji_mount/pac/mpeg1_video.gd")
+## Needs the project's C# assembly (Build button in the editor).
+const CSHARP_DECODER := "res://src/Nexas/Video/Mpeg1Decoder.cs"
 
 ## Packed frames kept in memory, at most. Past this the movie is cut short.
 const CACHE_LIMIT := 1024 * 1024 * 1024
@@ -90,7 +91,11 @@ func _init() -> void:
 ## Starts decoding and playing data (the bytes of an .mpg file).
 func play(data: PackedByteArray, label: String) -> void:
 	stop()
-	var video = Mpeg1Video.new()
+	var video = _make_decoder()
+	if video == null:
+		push_error("[maji_mount] %s: the C# MPEG-1 decoder is not available. Build the C# project "
+			% label + "(hammer button, top right), then turn the plugin off and on.")
+		return
 	if not video.open(data):
 		push_warning("[maji_mount] %s: %s" % [label, video.error])
 		return
@@ -120,6 +125,13 @@ func play(data: PackedByteArray, label: String) -> void:
 	_thread.start(_decode.bind(video), Thread.PRIORITY_LOW)
 	set_process(true)
 	popup_centered_ratio(0.6)
+
+
+func _make_decoder():
+	var script = load(CSHARP_DECODER)
+	if script == null or not script.can_instantiate():
+		return null
+	return script.new()
 
 
 func stop() -> void:

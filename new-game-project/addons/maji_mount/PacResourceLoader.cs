@@ -6,93 +6,53 @@ namespace MajiRemake.Editor;
 
 /// <summary>
 /// Lets Godot load files straight out of the mounted archives:
-///   GD.Load&lt;Texture2D&gt;("game://System/movie04.png")
-///   GD.Load&lt;AudioStream&gt;("game://Se/se_455.ogg")
-/// Images come back as ImageTexture, .ogg as AudioStreamOggVorbis.
+///   GD.Load("game://System/movie04.png")  -> ImageTexture
+///   GD.Load("game://Se/se_455.ogg")       -> AudioStreamOggVorbis
 /// </summary>
 [Tool]
 public partial class PacResourceLoader : ResourceFormatLoader
 {
+    public const string Scheme = "game://";
     private static readonly string[] Extensions = { "png", "bmp", "jpg", "jpeg", "ogg" };
 
-    private static Func<string, byte[]?>? _resolver;
+    /// <summary>Reads a game:// path; set by the plugin. Returns null when nothing matches.</summary>
+    public Func<string, byte[]?>? Resolver { get; set; }
 
-    public static void SetResolver(Func<string, byte[]?>? resolver) => _resolver = resolver;
+    public static bool Recognises(string path) =>
+        path.StartsWith(Scheme, StringComparison.Ordinal) &&
+        Array.IndexOf(Extensions, path.GetExtension().ToLowerInvariant()) >= 0;
 
-    public static bool Recognises(string path)
+    /// <summary>Turns file bytes into a texture or an audio stream, chosen by extension; null on failure.</summary>
+    public static Resource? Decode(string path, byte[] bytes)
     {
-        if (!path.StartsWith(Nexas.Pac.PacFileSystem.Scheme, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        foreach (string extension in Extensions)
-        {
-            if (path.EndsWith("." + extension, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Turns file bytes into a texture or audio stream, chosen by extension.</summary>
-    public static Resource? Decode(string path, byte[] bytes, out string error)
-    {
-        error = string.Empty;
-        string lower = path.ToLowerInvariant();
-        string name = NameOf(path);
-
-        if (lower.EndsWith(".ogg", StringComparison.Ordinal))
+        string extension = path.GetExtension().ToLowerInvariant();
+        if (extension == "ogg")
         {
             AudioStreamOggVorbis? stream = AudioStreamOggVorbis.LoadFromBuffer(bytes);
-            if (stream is null)
+            if (stream != null)
             {
-                error = "not a valid Ogg Vorbis stream";
-                return null;
+                stream.ResourceName = path.GetFile();
             }
 
-            stream.ResourceName = name;
             return stream;
         }
 
         var image = new Image();
-        Error result;
-        if (lower.EndsWith(".png", StringComparison.Ordinal))
+        Error error = extension switch
         {
-            result = image.LoadPngFromBuffer(bytes);
-        }
-        else if (lower.EndsWith(".bmp", StringComparison.Ordinal))
+            "png" => image.LoadPngFromBuffer(bytes),
+            "bmp" => image.LoadBmpFromBuffer(bytes),
+            "jpg" or "jpeg" => image.LoadJpgFromBuffer(bytes),
+            _ => Error.FileUnrecognized,
+        };
+        if (error != Error.Ok)
         {
-            result = image.LoadBmpFromBuffer(bytes);
-        }
-        else if (lower.EndsWith(".jpg", StringComparison.Ordinal) ||
-                 lower.EndsWith(".jpeg", StringComparison.Ordinal))
-        {
-            result = image.LoadJpgFromBuffer(bytes);
-        }
-        else
-        {
-            error = "no decoder for this file type";
-            return null;
-        }
-
-        if (result != Error.Ok)
-        {
-            error = "image decode failed (" + result + ")";
             return null;
         }
 
         ImageTexture texture = ImageTexture.CreateFromImage(image);
-        texture.ResourceName = name;
+        texture.ResourceName = path.GetFile();
         return texture;
-    }
-
-    public static string NameOf(string path)
-    {
-        int slash = path.LastIndexOfAny(new[] { '/', '\\' });
-        return slash >= 0 ? path[(slash + 1)..] : path;
     }
 
     public override string[] _GetRecognizedExtensions() => Extensions;
@@ -112,34 +72,31 @@ public partial class PacResourceLoader : ResourceFormatLoader
     {
         if (!Recognises(path))
         {
-            return string.Empty;
+            return "";
         }
 
-        return path.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase)
-            ? "AudioStreamOggVorbis"
-            : "ImageTexture";
+        return path.GetExtension().ToLowerInvariant() == "ogg" ? "AudioStreamOggVorbis" : "ImageTexture";
     }
 
-    public override Variant _Load(
-        string path, string originalPath, bool useSubThreads, int cacheMode)
+    public override Variant _Load(string path, string originalPath, bool useSubThreads, int cacheMode)
     {
         if (!Recognises(path))
         {
-            return Variant.CreateFrom((int)Error.FileUnrecognized);
+            return (int)Error.FileUnrecognized;
         }
 
-        byte[]? bytes = _resolver?.Invoke(path);
-        if (bytes is null)
+        byte[]? bytes = Resolver?.Invoke(path);
+        if (bytes == null || bytes.Length == 0)
         {
             GD.PushWarning("[maji_mount] not found in the mounted archives: " + path);
-            return Variant.CreateFrom((int)Error.FileNotFound);
+            return (int)Error.FileNotFound;
         }
 
-        Resource? resource = Decode(path, bytes, out string error);
-        if (resource is null)
+        Resource? resource = Decode(path, bytes);
+        if (resource == null)
         {
-            GD.PushWarning("[maji_mount] " + path + ": " + error);
-            return Variant.CreateFrom((int)Error.FileCorrupt);
+            GD.PushWarning("[maji_mount] could not decode " + path);
+            return (int)Error.FileCorrupt;
         }
 
         resource.ResourcePath = path;
