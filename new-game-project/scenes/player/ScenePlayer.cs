@@ -210,7 +210,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         UpdateClickIcon(delta);
         UpdateButtons();
-        if (_waitingVoice && (!_voice.Playing || Input.IsKeyPressed(Key.Ctrl)))
+        if (_waitingVoice && (!_voice.Playing || HoldSkip))
         {
             _waitingVoice = false;
             _vm.Resume(ScriptValue.Zero);
@@ -218,7 +218,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         UpdateNmvLayers(delta);
         UpdateShakes(delta);
-        bool skipping = Input.IsKeyPressed(Key.Ctrl) || _skipMode || _skipToChoice;
+        bool skipping = HoldSkip || _skipMode || _skipToChoice;
         if (_waitingEffects)
         {
             _waitTweens.RemoveAll(t => !t.IsValid() || !t.IsRunning());
@@ -259,7 +259,18 @@ public partial class ScenePlayer : Control, INexasHost
 
     public override void _Input(InputEvent @event)
     {
+        if (CaptureBinding(@event))
+        {
+            return;
+        }
+
         if (MovieInput(@event))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (_vm != null && HandleShortcut(@event))
         {
             GetViewport().SetInputAsHandled();
             return;
@@ -303,12 +314,19 @@ public partial class ScenePlayer : Control, INexasHost
 
             if (mouseButton.ButtonIndex == MouseButton.Right && _waitingClick)
             {
-                SetMessageHidden(true);
+                RunFunction(FuncRightClick);
                 GetViewport().SetInputAsHandled();
                 return;
             }
 
-            if (mouseButton.ButtonIndex == MouseButton.Left && _waitingClick && _typing)
+            if (mouseButton.ButtonIndex == MouseButton.Middle && _waitingClick)
+            {
+                RunFunction(FuncMiddleClick);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if (mouseButton.ButtonIndex is MouseButton.Left or MouseButton.WheelDown && _waitingClick && _typing)
             {
                 FinishTyping();
                 GetViewport().SetInputAsHandled();
@@ -316,8 +334,10 @@ public partial class ScenePlayer : Control, INexasHost
             }
         }
 
+        // Advance: left click, the wheel turned towards you, or the A button.
         bool advance = @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } ||
-                       @event is InputEventKey { Pressed: true, Keycode: Key.Enter or Key.Space or Key.KpEnter };
+                       (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } && !_waitingButton) ||
+                       IsButtonA(@event);
         if (advance && _waitingEffects)
         {
             foreach (Tween tween in _waitTweens)
@@ -427,7 +447,7 @@ public partial class ScenePlayer : Control, INexasHost
             case Builtins.LayerFade:
                 return Animate(Layer(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5));
             case Builtins.LayerScale:
-                return Animate(Layer(Int(a, 0)), "scale", new Vector2(Int(a, 2), Int(a, 3)) / 100f, Int(a, 1), Int(a, 5));
+                return LayerScale(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
             case Builtins.LayerRotate:
                 return Animate(Layer(Int(a, 0)), "rotation_degrees", (float)Int(a, 2), Int(a, 1), Int(a, 4));
             case Builtins.LayerClear:
@@ -574,6 +594,44 @@ public partial class ScenePlayer : Control, INexasHost
             case 393: // system sound effect (file, volume, ...)
                 PlaySe(99, Str(a, 0), false);
                 return BuiltinResult.Continue;
+            // Three more persistent int arrays the game keeps in Save\Config.dat:
+            // 78/79 CG seen (by visual.dat row), 80/81 replay scenes, 82/83 general.
+            case 78:
+            case 80:
+            case 82: // (index, value, save)
+                SetScriptArray(id, Int(a, 0), Int(a, 1));
+                if (id == 78)
+                {
+                    MarkVisualSeen(Int(a, 0));
+                }
+
+                return BuiltinResult.Continue;
+            case 79:
+            case 81:
+            case 83: // (index) -> value
+                return BuiltinResult.Return(ScriptArray(id - 1, Int(a, 0)));
+
+            // Screen transitions (time, ...) like 127: 125 cross-fade, 122 through black,
+            // 126 through white, 136 (time, ?, x%, y%, cx, cy, ?) old picture zooms away.
+            case 125:
+                return Transition(Int(a, 0), false);
+            case 122:
+                return Transition(Int(a, 0), false, Colors.Black);
+            case 126:
+                return Transition(Int(a, 0), false, Colors.White);
+            case 136:
+                return Transition(Int(a, 0), false, null,
+                    new Vector2(Int(a, 2), Int(a, 3)) / 100f, new Vector2(Int(a, 4), Int(a, 5)));
+
+            case 293: // LayerLoadVisual (layer, visual.dat row, x, y, mode, ?, r, g, b)
+                LayerLoadImage(Int(a, 0), VisualPrefix + Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4));
+                MarkVisualSeen(Int(a, 1));
+                return BuiltinResult.Continue;
+            case 361: // LayerExists (layer) -> 1 / 0
+                return BuiltinResult.Return(_layerSprites.ContainsKey(Int(a, 0)) ? 1 : 0);
+            case Builtins.BgmVolume: // (volume %, time)
+                SetBgmVolume(Int(a, 0), Int(a, 1));
+                return BuiltinResult.Continue;
             case 109: // ScreenColor (visual.dat row, ...)
                 ScreenColor(Int(a, 0));
                 return BuiltinResult.Continue;
@@ -692,13 +750,13 @@ public partial class ScenePlayer : Control, INexasHost
             return BuiltinResult.Continue;
         }
 
-        if (time <= 0)
+        Tween? tween = EffectTween(node, property, time);
+        if (tween == null)
         {
             node.Set(property, target);
             return BuiltinResult.Continue;
         }
 
-        Tween tween = node.CreateTween();
         tween.TweenProperty(node, property, target, (time & 0xFFFF) / 100.0);
         if (wait != 0)
         {
@@ -708,6 +766,34 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         return BuiltinResult.Continue;
+    }
+
+    private readonly Dictionary<(ulong, string), Tween> _effectTweens = new();
+
+    private bool Skipping => HoldSkip || _skipMode || _skipToChoice;
+
+    /// <summary>
+    /// A new tween for one property of one node, stopping any earlier tween on the same
+    /// property first (otherwise a slow fade started earlier keeps running and overwrites a
+    /// later instant change: the black screens while skipping). Null when the change should
+    /// just happen at once: no time given, or skipping.
+    /// </summary>
+    private Tween? EffectTween(Node node, string property, int time)
+    {
+        var key = (node.GetInstanceId(), property);
+        if (_effectTweens.Remove(key, out Tween? previous) && previous.IsValid())
+        {
+            previous.Kill();
+        }
+
+        if ((time & 0xFFFF) <= 0 || Skipping)
+        {
+            return null;
+        }
+
+        Tween tween = node.CreateTween();
+        _effectTweens[key] = tween;
+        return tween;
     }
 
     private void SetSpeakerName(string name)
@@ -741,14 +827,15 @@ public partial class ScenePlayer : Control, INexasHost
         var scale = new Vector2(Math.Max(sx, 1), Math.Max(sy, 1)) / 100f;
         var center = new Vector2(cx, cy);
         Vector2 position = center - center * scale;
-        if (time <= 0)
+        Tween? tween = EffectTween(_layers, "camera", time);
+        if (tween == null)
         {
             _layers.Scale = scale;
             _layers.Position = position;
             return BuiltinResult.Continue;
         }
 
-        Tween tween = _layers.CreateTween().SetParallel();
+        tween.SetParallel();
         tween.TweenProperty(_layers, "scale", scale, time / 100.0);
         tween.TweenProperty(_layers, "position", position, time / 100.0);
         if (wait != 0)
@@ -830,9 +917,14 @@ public partial class ScenePlayer : Control, INexasHost
     // cross-fading from what was on screen. The engine waits on fn 165 unless its third
     // argument is set; fn 127 does not wait (System.bin waits itself).
 
-    private BuiltinResult Transition(int time, bool wait)
+    /// <summary>
+    /// A transition from the last shown frame to what the script has drawn since: the old frame
+    /// fades out over the new one; with a colour it first fades to that colour, then the colour
+    /// fades away (half the time each); with a zoom it also grows to that scale about center.
+    /// </summary>
+    private BuiltinResult Transition(int time, bool wait, Color? through = null, Vector2? zoom = null, Vector2? center = null)
     {
-        if (time <= 0)
+        if (time <= 0 || Skipping)
         {
             return BuiltinResult.Continue;
         }
@@ -843,18 +935,41 @@ public partial class ScenePlayer : Control, INexasHost
             return BuiltinResult.Continue;
         }
 
+        double seconds = time / 100.0;
+        var holder = new Control { Size = GetViewportRect().Size, ZIndex = 4090, MouseFilter = Control.MouseFilterEnum.Ignore };
+        AddChild(holder);
         var cover = new TextureRect
         {
             Texture = ImageTexture.CreateFromImage(last),
             Size = GetViewportRect().Size,
-            ZIndex = 4090,
             MouseFilter = Control.MouseFilterEnum.Ignore,
             StretchMode = TextureRect.StretchModeEnum.Scale,
         };
-        AddChild(cover);
-        Tween tween = cover.CreateTween();
-        tween.TweenProperty(cover, "modulate:a", 0f, time / 100.0);
-        tween.TweenCallback(Callable.From(cover.QueueFree));
+        holder.AddChild(cover);
+        Tween tween = holder.CreateTween();
+        if (through is Color colour)
+        {
+            var tint = new ColorRect { Size = holder.Size, Color = colour with { A = 0 }, MouseFilter = Control.MouseFilterEnum.Ignore };
+            holder.AddChild(tint);
+            tween.TweenProperty(tint, "color:a", 1f, seconds / 2);
+            tween.TweenCallback(Callable.From(() => cover.Visible = false));
+            tween.TweenProperty(tint, "color:a", 0f, seconds / 2);
+        }
+        else
+        {
+            if (zoom is Vector2 scale && center is Vector2 point)
+            {
+                Vector2 screenScale = holder.Size / Screen;
+                cover.PivotOffset = point * screenScale;
+                tween.SetParallel();
+                tween.TweenProperty(cover, "scale", scale, seconds);
+            }
+
+            tween.TweenProperty(cover, "modulate:a", 0f, seconds);
+            tween.SetParallel(false);
+        }
+
+        tween.TweenCallback(Callable.From(holder.QueueFree));
         if (wait)
         {
             _waitTweens.Add(tween);
@@ -1027,8 +1142,46 @@ public partial class ScenePlayer : Control, INexasHost
 
     private Sprite2D? Layer(int id) => _layerSprites.GetValueOrDefault(id);
 
+    /// <summary>Layer positions name the picture's top-left corner (at its current scale).</summary>
     private Vector2 LayerPoint(Sprite2D sprite, int x, int y) =>
-        new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) / 2;
+        new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) * sprite.Scale / 2;
+
+    /// <summary>
+    /// fn 301 (layer, time, x%, y%, ?, wait): scales a picture about its top-left corner, as the
+    /// game does (a 1333x1000 "_Z" background at 60% fills the 800x600 screen exactly).
+    /// </summary>
+    private BuiltinResult LayerScale(int id, int time, int sx, int sy, int wait)
+    {
+        Sprite2D? sprite = Layer(id);
+        if (sprite == null)
+        {
+            return BuiltinResult.Continue;
+        }
+
+        Vector2 size = sprite.Texture?.GetSize() ?? Vector2.Zero;
+        Vector2 corner = sprite.Position - size * sprite.Scale / 2;
+        var scale = new Vector2(sx, sy) / 100f;
+        Vector2 position = corner + size * scale / 2;
+        Tween? tween = EffectTween(sprite, "scale", time);
+        if (tween == null)
+        {
+            sprite.Scale = scale;
+            sprite.Position = position;
+            return BuiltinResult.Continue;
+        }
+
+        tween.SetParallel();
+        tween.TweenProperty(sprite, "scale", scale, (time & 0xFFFF) / 100.0);
+        tween.TweenProperty(sprite, "position", position, (time & 0xFFFF) / 100.0);
+        if (wait != 0)
+        {
+            _waitTweens.Add(tween);
+            _waitingEffects = true;
+            return BuiltinResult.Wait;
+        }
+
+        return BuiltinResult.Continue;
+    }
 
     private BuiltinResult LayerMove(int id, int time, int x, int y, int wait)
     {
@@ -1036,9 +1189,32 @@ public partial class ScenePlayer : Control, INexasHost
         return sprite == null ? BuiltinResult.Continue : Animate(sprite, "position", LayerPoint(sprite, x, y), time, wait);
     }
 
+    private const string VisualPrefix = "visual:";
+
+    /// <summary>A visual.dat picture: base image with its difference image at its offset.</summary>
+    private Image? VisualImage(int visual)
+    {
+        object[]? row = _game?.VisualRow(visual);
+        if (row == null || row[8] is not string baseName || baseName.Length == 0 || _game!.LoadImage(baseName) is not Image baseImage)
+        {
+            return null;
+        }
+
+        if (row[9] is not string overlayName || overlayName.Length == 0 || _game.LoadImage(overlayName) is not Image overlay)
+        {
+            return baseImage;
+        }
+
+        Image picture = (Image)baseImage.Duplicate();
+        picture.BlendRect(overlay, new Rect2I(Vector2I.Zero, overlay.GetSize()), new Vector2I((int)row[10], (int)row[11]));
+        return picture;
+    }
+
     private void LayerLoadImage(int id, string file, int x, int y, int mode)
     {
-        Image? image = _game?.LoadImage(file);
+        Image? image = file.StartsWith(VisualPrefix, StringComparison.Ordinal) && int.TryParse(file[VisualPrefix.Length..], out int visual)
+            ? VisualImage(visual)
+            : _game?.LoadImage(file);
         if (image == null)
         {
             Log($"missing picture {file}");
@@ -1065,9 +1241,14 @@ public partial class ScenePlayer : Control, INexasHost
         {
             MarkSystemDirty();
         }
+        foreach (string property in new[] { "position", "scale", "modulate:a", "rotation_degrees" })
+        {
+            EffectTween(sprite, property, 0);
+        }
+
+        sprite.Scale = Vector2.One;
         sprite.Position = LayerPoint(sprite, x, y);
         sprite.Modulate = Colors.White;
-        sprite.Scale = Vector2.One;
         sprite.RotationDegrees = 0;
     }
 
@@ -1528,9 +1709,27 @@ public partial class ScenePlayer : Control, INexasHost
 
         stream.Loop = true;
         _bgm.Stream = stream;
+        EffectTween(_bgm, "volume_db", 0);
         _bgm.VolumeDb = 0;
         _bgm.Play();
         Log($"♪ {name}");
+    }
+
+    /// <summary>
+    /// fn 384 BgmVolume (volume %, time): the script's own music level, e.g. 0 before the
+    /// opening movie on the title screen and back up afterwards. Config volume is the bus.
+    /// </summary>
+    private void SetBgmVolume(int volume, int time)
+    {
+        float db = volume <= 0 ? -80f : Mathf.LinearToDb(Math.Min(volume, 100) / 100f);
+        Tween? tween = EffectTween(_bgm, "volume_db", time);
+        if (tween == null)
+        {
+            _bgm.VolumeDb = db;
+            return;
+        }
+
+        tween.TweenProperty(_bgm, "volume_db", db, time / 100.0);
     }
 
     private void PlaySe(int channel, string name, bool loop)
@@ -1549,6 +1748,7 @@ public partial class ScenePlayer : Control, INexasHost
             _se[channel] = player;
         }
 
+        EffectTween(player, "volume_db", 0);
         player.Stream = stream;
         player.VolumeDb = 0;
         player.Play();
@@ -1556,13 +1756,15 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void FadeOut(AudioStreamPlayer player, int time)
     {
-        if (time <= 0)
+        // Shares the volume tween slot with PlayBgm / BgmVolume, so music started right after a
+        // fade-out is not cut off when the old fade finishes.
+        Tween? tween = EffectTween(player, "volume_db", time);
+        if (tween == null)
         {
             player.Stop();
             return;
         }
 
-        Tween tween = player.CreateTween();
         tween.TweenProperty(player, "volume_db", -60.0f, time / 100.0);
         tween.TweenCallback(Callable.From(player.Stop));
     }

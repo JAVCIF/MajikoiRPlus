@@ -40,6 +40,9 @@ public partial class ScenePlayer
         public HashSet<int> HeardBgm { get; set; } = new();
         public Dictionary<int, int> Config { get; set; } = new();
 
+        /// <summary>Script arrays set by fn 78 / 80 / 82 (keyed by that id), index -> value.</summary>
+        public Dictionary<int, Dictionary<int, int>> Arrays { get; set; } = new();
+
         /// <summary>"en" or "ja"; empty until chosen on first launch.</summary>
         public string Language { get; set; } = "";
     }
@@ -108,6 +111,42 @@ public partial class ScenePlayer
     // fn 76 (index, value, ?) sets a system flag; fn 77 (index) reads it. They survive
     // restarts (first-run birthday screen, unlocked title items, character modes).
     private int SystemFlag(int index) => _system.Flags.GetValueOrDefault(index);
+
+    private int ScriptArray(int setter, int index) =>
+        _system.Arrays.TryGetValue(setter, out Dictionary<int, int>? values) ? values.GetValueOrDefault(index) : 0;
+
+    private void SetScriptArray(int setter, int index, int value)
+    {
+        if (!_system.Arrays.TryGetValue(setter, out Dictionary<int, int>? values))
+        {
+            values = new Dictionary<int, int>();
+            _system.Arrays[setter] = values;
+        }
+
+        if (values.GetValueOrDefault(index) != value)
+        {
+            values[index] = value;
+            MarkSystemDirty();
+        }
+    }
+
+    /// <summary>Records a visual.dat picture as seen (its files), which opens it in CG mode.</summary>
+    private void MarkVisualSeen(int visual)
+    {
+        object[]? row = _game?.VisualRow(visual);
+        if (row == null)
+        {
+            return;
+        }
+
+        foreach (object value in new[] { row[8], row[9] })
+        {
+            if (value is string name && name.Length > 0 && _system.SeenImages.Add(name.ToLowerInvariant()))
+            {
+                MarkSystemDirty();
+            }
+        }
+    }
 
     private void SetSystemFlag(int index, int value)
     {
@@ -239,7 +278,7 @@ public partial class ScenePlayer
         }
 
         bool read = _system.Read.Contains(_currentReadKey);
-        if ((_skipMode || _skipToChoice) && (read || !SkipReadOnly || _skipToChoice))
+        if ((_skipMode || _skipToChoice) && (read || !SkipReadOnly || _skipToChoice || _skipAll))
         {
             FinishTyping();
             _autoWait += delta;
@@ -251,7 +290,7 @@ public partial class ScenePlayer
             return;
         }
 
-        if (_skipMode && SkipReadOnly && !read)
+        if (_skipMode && SkipReadOnly && !read && !_skipAll)
         {
             SetSkipMode(false); // the original stops at the first unread line
         }
@@ -289,6 +328,7 @@ public partial class ScenePlayer
         else
         {
             _skipToChoice = false;
+            _skipAll = false;
         }
 
         RefreshModeBars();
@@ -1496,15 +1536,8 @@ public partial class ScenePlayer
         float height = background.Texture?.GetHeight() ?? 525;
         if (_configTab == 0)
         {
-            // Not in the original: language, under the last section of the System tab.
-            page.AddChild(new ColorRect
-            {
-                Position = new Vector2(0, height),
-                Size = new Vector2(770, 120),
-                Color = new Color(0.36f, 0.6f, 0.82f),
-                MouseFilter = MouseFilterEnum.Ignore,
-            });
-            height = AddLanguageRow(page, height + 10) + 30;
+            // Not in the original: a Language row under Display (see ScenePlayer.Language.cs).
+            AddLanguageRow(page);
         }
 
         page.Position = new Vector2(0, -_configScroll);
@@ -1517,6 +1550,12 @@ public partial class ScenePlayer
                 object[] data = ButtonRow(row);
                 if ((int)data[3] < 0 && (int)data[5] < 0)
                 {
+                    continue;
+                }
+
+                if ((int)data[3] < 0 && (int)data[5] >= 0 && row >= RowKeyA && row <= RowConfigKey)
+                {
+                    AddKeySlot(page, row, () => OpenConfig(onClosed));
                     continue;
                 }
 
@@ -1620,7 +1659,7 @@ public partial class ScenePlayer
 
     private void AddRadioGroup(Control page, List<int> group, Action refresh)
     {
-        int chosen = ConfigValue(group[0], group[0]);
+        int chosen = RadioValue(group[0]);
         if (!group.Contains(chosen))
         {
             chosen = group[0];
@@ -1682,6 +1721,19 @@ public partial class ScenePlayer
         }
 
         Callable.From(() => scroll.ScrollVertical = (int)scroll.GetVScrollBar().MaxValue).CallDeferred();
+        // Turning the wheel down past the newest line closes the backlog, back to the story.
+        scroll.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown })
+            {
+                VScrollBar bar = scroll.GetVScrollBar();
+                if (scroll.ScrollVertical >= bar.MaxValue - bar.Page - 1)
+                {
+                    scroll.AcceptEvent();
+                    Callable.From(CloseMenu).CallDeferred();
+                }
+            }
+        };
         AddSystemBar(menu);
     }
 
@@ -2024,7 +2076,7 @@ public partial class ScenePlayer
             }
 
             var visuals = scenes!.Rows[index].OfType<int>().Where(v => v >= 0).ToList();
-            bool open = visuals.Any(VisualSeen);
+            bool open = visuals.Any(VisualSeen) || ScriptArray(80, index) != 0;
             var at = new Vector2(40 + i % 4 * 180, 60 + i / 4 * 160);
             if (!open || visuals.Count == 0)
             {

@@ -62,7 +62,8 @@ public partial class ScenePlayer
             target = _flash.Color with { A = 0 };
         }
 
-        if (time <= 0)
+        Tween? tween = EffectTween(_flash, "color", time);
+        if (tween == null)
         {
             _flash.Color = target;
             return BuiltinResult.Continue;
@@ -73,7 +74,7 @@ public partial class ScenePlayer
             _flash.Color = target with { A = 0 };
         }
 
-        _flash.CreateTween().TweenProperty(_flash, "color", target, time / 100.0);
+        tween.TweenProperty(_flash, "color", target, time / 100.0);
         return BuiltinResult.Continue;
     }
 
