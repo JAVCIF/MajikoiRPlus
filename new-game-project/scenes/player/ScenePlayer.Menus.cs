@@ -163,10 +163,28 @@ public partial class ScenePlayer
     // Values are kept per button.dat row: a radio group under the row of its first option
     // (holding the chosen row), a check box or slider under its own row.
 
-    private int ConfigValue(int row, int fallback) => _system.Config.TryGetValue(row, out int value) ? value : fallback;
+    // The rows below are Majikoi S numbers. The original keeps its own button.dat rows
+    // (ScenePlayer.OriginalUi.cs); OriginalConfigRow translates for it.
+    private int ConfigValue(int row, int fallback)
+    {
+        if (_originalGame)
+        {
+            var (ogRow, toS, _) = OriginalConfigRow(row);
+            return _system.Config.TryGetValue(ogRow, out int ogValue) ? toS(ogValue) : fallback;
+        }
+
+        return _system.Config.TryGetValue(row, out int value) ? value : fallback;
+    }
 
     private void SetConfig(int row, int value)
     {
+        if (_originalGame)
+        {
+            var (ogRow, _, fromS) = OriginalConfigRow(row);
+            row = ogRow;
+            value = fromS(value);
+        }
+
         _system.Config[row] = value;
         MarkSystemDirty();
         ApplyConfig();
@@ -408,6 +426,9 @@ public partial class ScenePlayer
     private string _shownText = "";
 
     private bool CanSave => _vm != null && _waitingClick && !_vm.InFunction && !IsSystemScript(_vm.ScriptName);
+
+    /// <summary>System.bin label that rebuilds the title: 11 in Majikoi S, 30 in the original.</summary>
+    private static int TitleLabel => _originalGame ? 30 : 11;
 
     private static bool IsSystemScript(string name) =>
         name.Equals("System.bin", StringComparison.OrdinalIgnoreCase) ||
@@ -709,7 +730,7 @@ public partial class ScenePlayer
             label.Size = box.Value;
         }
 
-        label.AddThemeFontOverride("font", _font);
+        label.AddThemeFontOverride("font", _originalGame && _originalFont != null ? _originalFont : _font);
         label.AddThemeFontSizeOverride("font_size", size);
         label.AddThemeColorOverride("font_color", Colors.White);
         label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.85f));
@@ -727,7 +748,20 @@ public partial class ScenePlayer
         var menu = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 500 };
         if (dim)
         {
-            menu.AddChild(new ColorRect { Size = Screen, Color = new Color(0.02f, 0.05f, 0.12f, 0.82f), MouseFilter = MouseFilterEnum.Ignore });
+            // The original's CMenuBG: the screen under a half-transparent fill (alpha 128).
+            Color dimColour = _originalGame ? new Color(0, 0, 0, 0.5f) : new Color(0.02f, 0.05f, 0.12f, 0.82f);
+            menu.AddChild(new ColorRect { Size = Screen, Color = dimColour, MouseFilter = MouseFilterEnum.Ignore });
+            if (_originalGame && _game?.LoadImage("Interlace.png") is Image interlace)
+            {
+                // ... with Interlace.png (scan lines) tiled over it.
+                menu.AddChild(new TextureRect
+                {
+                    Texture = ImageTexture.CreateFromImage(interlace),
+                    Size = Screen,
+                    StretchMode = TextureRect.StretchModeEnum.Tile,
+                    MouseFilter = MouseFilterEnum.Ignore,
+                });
+            }
         }
 
         menu.GuiInput += @event =>
@@ -794,14 +828,14 @@ public partial class ScenePlayer
     {
         var bar = new Control { Position = new Vector2(505, 570), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(bar);
-        UiPicture(bar, 48, Vector2.Zero);
+        UiPicture(bar, UiAnim(48), Vector2.Zero);
         if (allowTitle)
         {
-            RowButton(bar, 37, Vector2.Zero, () => Confirm(26, ReturnToTitle));
+            RowButton(bar, UiRow(37), Vector2.Zero, () => Confirm(26, ReturnToTitle));
         }
 
-        RowButton(bar, 38, Vector2.Zero, () => Confirm(27, QuitGame));
-        RowButton(bar, 39, Vector2.Zero, CloseMenu);
+        RowButton(bar, UiRow(38), Vector2.Zero, () => Confirm(27, QuitGame));
+        RowButton(bar, UiRow(39), Vector2.Zero, CloseMenu);
     }
 
     // Confirmation kinds, in the order of the config rows 137-160 (two rows each: ask / don't ask).
@@ -845,11 +879,11 @@ public partial class ScenePlayer
 
         var box = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 900 };
         _ui.AddChild(box);
-        var origin = new Vector2(SystemInt(342, 185), SystemInt(343, 245));
-        UiPicture(box, windowAnimation, origin);
+        var origin = new Vector2(SystemInt(UiField(342), 185), SystemInt(UiField(343), 245));
+        UiPicture(box, UiAnim(windowAnimation), origin);
         bool dontAsk = false;
 
-        RowButton(box, 85, origin, () =>
+        RowButton(box, UiRow(85), origin, () =>
         {
             box.QueueFree();
             if (dontAsk && kind >= 0)
@@ -859,12 +893,12 @@ public partial class ScenePlayer
 
             onYes();
         });
-        RowButton(box, 86, origin, () => box.QueueFree());
+        RowButton(box, UiRow(86), origin, () => box.QueueFree());
 
         if (kind >= 0)
         {
             // Check button: 181 off / 180 on, with the cursor strip (182) under the mouse.
-            object[] check = ButtonRow(87);
+            object[] check = ButtonRow(UiRow(87));
             var at = origin + new Vector2((int)check[0], (int)check[1]);
             TextureRect cursor = UiPicture(box, (int)check[5], at);
             cursor.Visible = false;
@@ -915,7 +949,7 @@ public partial class ScenePlayer
         SetSkipMode(false);
         _extraMode = 0;
         SaveSystemData();
-        Callable.From(() => LoadScript("System.bin", 11)).CallDeferred();
+        Callable.From(() => LoadScript("System.bin", TitleLabel)).CallDeferred();
     }
 
     private void QuitGame()
@@ -940,7 +974,7 @@ public partial class ScenePlayer
         // bottom edge and sliding up when the mouse comes near; buttons are button.dat 3-13.
         _controlBar = new Control { Position = new Vector2(195, 600), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         _ui.AddChild(_controlBar);
-        UiPicture(_controlBar, 46, Vector2.Zero);
+        UiPicture(_controlBar, UiAnim(46), Vector2.Zero);
         _lockButton = RowButton(_controlBar, 3, Vector2.Zero, () =>
         {
             _barLocked = !_barLocked;
@@ -1003,18 +1037,18 @@ public partial class ScenePlayer
             child.QueueFree();
         }
 
-        UiPicture(_quickBar, 47, Vector2.Zero);
+        UiPicture(_quickBar, UiAnim(47), Vector2.Zero);
         RowButton(_quickBar, 14, Vector2.Zero, () =>
         {
             _quickScroll = Math.Max(0, _quickScroll - 10);
             RefreshQuickBar();
         });
-        RowButton(_quickBar, 35, Vector2.Zero, () =>
+        RowButton(_quickBar, UiRow(35), Vector2.Zero, () =>
         {
             _quickScroll = Math.Min(30, _quickScroll + 10);
             RefreshQuickBar();
         });
-        RowButton(_quickBar, 36, Vector2.Zero, () =>
+        RowButton(_quickBar, UiRow(36), Vector2.Zero, () =>
         {
             _quickLocked = !_quickLocked;
             RefreshQuickBar();
@@ -1029,6 +1063,10 @@ public partial class ScenePlayer
             var cell = new Control { Position = at, Size = new Vector2(30, 50), MouseFilter = MouseFilterEnum.Stop };
             _quickBar.AddChild(cell);
 
+            // The cell is the left end of the slot's SaveMenu strip (56, marked 57): its small
+            // number box shows while the rest of the strip is past the screen edge.
+            TextureRect box = QuickBox(cell, false);
+
             // Slot number in the save-number digits (animations 58-67), centred in the cell.
             var number = new Control { MouseFilter = MouseFilterEnum.Ignore };
             cell.AddChild(number);
@@ -1036,23 +1074,25 @@ public partial class ScenePlayer
             float x = 15 - (digits.Length - 1) * 4.5f;
             foreach (char digit in digits)
             {
-                UiPicture(number, 58 + (digit - '0'), new Vector2(x, 25));
+                UiPicture(number, UiAnim(58 + (digit - '0')), new Vector2(x, 25));
                 x += 9;
             }
 
             number.Modulate = used ? Colors.White : new Color(1, 1, 1, 0.4f);
             if (slot == newest)
             {
-                UiPicture(cell, 80, new Vector2(15, 25));
+                UiPicture(cell, UiAnim(80), new Vector2(15, 25));
             }
 
             cell.MouseEntered += () =>
             {
+                box.Texture = QuickBoxTexture(true);
                 number.Modulate = new Color(1.4f, 1.4f, 1.4f);
                 ShowQuickInfo(slot, at.Y);
             };
             cell.MouseExited += () =>
             {
+                box.Texture = QuickBoxTexture(false);
                 number.Modulate = used ? Colors.White : new Color(1, 1, 1, 0.4f);
                 HideQuickInfo();
             };
@@ -1085,6 +1125,32 @@ public partial class ScenePlayer
         }
     }
 
+    private readonly Dictionary<bool, AtlasTexture?> _quickBoxes = new();
+
+    /// <summary>The left 30 x 50 of the SaveMenu strip picture (normal or marked), added to parent.</summary>
+    private TextureRect QuickBox(Control parent, bool marked)
+    {
+        var rect = new TextureRect { Texture = QuickBoxTexture(marked), MouseFilter = MouseFilterEnum.Ignore, StretchMode = TextureRect.StretchModeEnum.Keep };
+        parent.AddChild(rect);
+        return rect;
+    }
+
+    private AtlasTexture? QuickBoxTexture(bool marked)
+    {
+        if (!_quickBoxes.TryGetValue(marked, out AtlasTexture? atlas))
+        {
+            var strip = UiTexture(UiAnim(marked ? 57 : 56));
+            atlas = strip == null ? null : new AtlasTexture
+            {
+                Atlas = strip.Value.Texture,
+                Region = new Rect2(0, 0, 30, Math.Min(50, strip.Value.Texture.GetHeight())),
+            };
+            _quickBoxes[marked] = atlas;
+        }
+
+        return atlas;
+    }
+
     private Control? _quickInfo;
 
     /// <summary>
@@ -1112,10 +1178,10 @@ public partial class ScenePlayer
         }
         else
         {
-            UiPicture(info, 81, Vector2.Zero);
+            UiPicture(info, UiAnim(81), Vector2.Zero);
         }
 
-        UiPicture(info, 83, Vector2.Zero);
+        UiPicture(info, UiAnim(83), Vector2.Zero);
         UiLabel(info, $"QUICK {slot - 199:00}", new Vector2(0, 112), 12);
         if (data != null)
         {
@@ -1243,13 +1309,13 @@ public partial class ScenePlayer
             return;
         }
 
-        UiPicture(_modeBar, _autoMode ? 49 : 50, Vector2.Zero);
-        RowButton(_modeBar, _autoMode ? 41 : 44, Vector2.Zero, () =>
+        UiPicture(_modeBar, UiAnim(_autoMode ? 49 : 50), Vector2.Zero);
+        RowButton(_modeBar, UiRow(_autoMode ? 41 : 44), Vector2.Zero, () =>
         {
             SetAutoMode(false);
             SetSkipMode(false);
         });
-        Slider(_modeBar, _autoMode ? 42 : 45, Vector2.Zero, _autoMode ? RowAutoSpeed : RowSkipSpeed, _autoMode ? 50 : 80);
+        Slider(_modeBar, UiRow(_autoMode ? 42 : 45), Vector2.Zero, _autoMode ? RowAutoSpeed : RowSkipSpeed, _autoMode ? 50 : 80);
     }
 
     private void UpdateBars(double delta)
@@ -1301,7 +1367,7 @@ public partial class ScenePlayer
             TooltipText = (string)data[6],
         };
         parent.AddChild(track);
-        TextureRect knob = UiPicture(parent, 253, start);
+        TextureRect knob = UiPicture(parent, UiAnim(253), start);
         Vector2 knobOrigin = knob.Position - start;
 
         void Place()
@@ -1328,12 +1394,12 @@ public partial class ScenePlayer
                 SetFrom(drag.Position.X);
             }
         };
-        UiButton(parent, 254, start + new Vector2(-16, 0), () =>
+        UiButton(parent, UiAnim(254), start + new Vector2(-16, 0), () =>
         {
             SetConfig(configRow, Math.Max(0, ConfigValue(configRow, fallback) - 5));
             Place();
         });
-        UiButton(parent, 255, start + new Vector2(width + 16, 0), () =>
+        UiButton(parent, UiAnim(255), start + new Vector2(width + 16, 0), () =>
         {
             SetConfig(configRow, Math.Min(100, ConfigValue(configRow, fallback) + 5));
             Place();
@@ -1356,6 +1422,12 @@ public partial class ScenePlayer
         if (save && !CanSave)
         {
             Log("Saving works while a message is waiting for a click.");
+            return;
+        }
+
+        if (_originalGame)
+        {
+            OpenOriginalSaveLoad(save, onClosed);
             return;
         }
 
@@ -1508,6 +1580,12 @@ public partial class ScenePlayer
 
     private void OpenConfig(Action? onClosed)
     {
+        if (_originalGame)
+        {
+            OpenOriginalConfig(onClosed);
+            return;
+        }
+
         Control menu = OpenMenu(onClosed);
         UiPicture(menu, 90, new Vector2(10, 5));
         var tabs = new Control { Position = new Vector2(390, 5), MouseFilter = MouseFilterEnum.Ignore };
@@ -1691,6 +1769,12 @@ public partial class ScenePlayer
             return;
         }
 
+        if (_originalGame)
+        {
+            OpenOriginalBacklog();
+            return;
+        }
+
         Control menu = OpenMenu(null);
         var scroll = new ScrollContainer
         {
@@ -1772,18 +1856,25 @@ public partial class ScenePlayer
             _extraClosed = null;
             closed?.Invoke();
         }, dim: false);
-        menu.AddChild(new ColorRect { Size = Screen, Color = new Color(0.05f, 0.1f, 0.22f, 1), MouseFilter = MouseFilterEnum.Ignore });
+        AddExtraBackground(menu);
         int title = mode switch { 1 => 91, 2 => 92, 4 => 93, _ => 94 };
-        UiPicture(menu, title, new Vector2(10, 5));
+        UiPicture(menu, UiAnim(title), _originalGame ? Vector2.Zero : new Vector2(10, 5));
 
-        var bar = new Control { Position = new Vector2(150, 570), MouseFilter = MouseFilterEnum.Ignore };
+        // The original: ExtraModeBar (F195: 41) at x F196 (448) on the bottom edge; in music
+        // mode the sound bar takes its place.
+        var bar = new Control
+        {
+            Position = _originalGame ? new Vector2(SystemInt(196, 448), 570) : new Vector2(150, 570),
+            MouseFilter = MouseFilterEnum.Ignore,
+            Visible = !(_originalGame && mode == 2),
+        };
         menu.AddChild(bar);
-        UiPicture(bar, 55, Vector2.Zero);
+        UiPicture(bar, UiAnim(55), Vector2.Zero);
         int[] modes = { 1, 2, 4, 8 };
         for (int i = 0; i < 4; i++)
         {
             int target = modes[i];
-            RowButton(bar, 80 + i, Vector2.Zero, () =>
+            RowButton(bar, UiRow(80 + i), Vector2.Zero, () =>
             {
                 _extraPage = 0;
                 ShowExtraMode(target);
@@ -1806,7 +1897,14 @@ public partial class ScenePlayer
                 break;
         }
 
-        AddSystemBar(menu, allowTitle: false);
+        if (_originalGame)
+        {
+            AddOriginalSystemBar(menu, false);
+        }
+        else
+        {
+            AddSystemBar(menu, allowTitle: false);
+        }
     }
 
     private void PageButtons(Control menu, int pages, Action<int> show)
@@ -1816,8 +1914,8 @@ public partial class ScenePlayer
             return;
         }
 
-        UiButton(menu, 128, new Vector2(770, 45), () => show(Math.Max(0, _extraPage - 1)));
-        UiButton(menu, 129, new Vector2(770, 490), () => show(Math.Min(pages - 1, _extraPage + 1)));
+        UiButton(menu, UiAnim(128), _originalGame ? new Vector2(770, 35) : new Vector2(770, 45), () => show(Math.Max(0, _extraPage - 1)));
+        UiButton(menu, UiAnim(129), _originalGame ? new Vector2(770, 510) : new Vector2(770, 490), () => show(Math.Min(pages - 1, _extraPage + 1)));
         UiLabel(menu, $"{_extraPage + 1} / {pages}", new Vector2(690, 12), 16);
         menu.GuiInput += @event =>
         {
@@ -1899,7 +1997,8 @@ public partial class ScenePlayer
     private void BuildCgMode(Control menu)
     {
         int rows = _game?.CgMode?.Rows.Count ?? 0;
-        const int perPage = 12;
+        ExtraGrid grid = ThumbnailGrid(276);
+        int perPage = grid.PerPage;
         int pages = (rows + perPage - 1) / perPage;
         for (int i = 0; i < perPage; i++)
         {
@@ -1909,12 +2008,12 @@ public partial class ScenePlayer
                 break;
             }
 
-            var at = new Vector2(40 + i % 4 * 180, 60 + i / 4 * 160);
+            Vector2 at = grid.At(i, columnFirst: false);
             List<int> variants = CgVariants(index);
             List<int> open = variants.Where(VisualSeen).ToList();
             if (open.Count == 0)
             {
-                UiPicture(menu, 256, at);
+                UiPicture(menu, UiAnim(256), at);
             }
             else
             {
@@ -1934,7 +2033,7 @@ public partial class ScenePlayer
                 };
             }
 
-            UiPicture(menu, 257, at);
+            UiPicture(menu, UiAnim(257), at);
             UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(100, 110), 12);
         }
 
@@ -1954,8 +2053,13 @@ public partial class ScenePlayer
             if (baseImage != null)
             {
                 Image picture = (Image)baseImage.Duplicate();
-                if (row[9] is string overlayName && overlayName.Length > 0 && _game.LoadImage(overlayName) is Image overlay)
+                if (row[9] is string overlayName && overlayName.Length > 0 && VisualOverlay(overlayName) is Image overlay)
                 {
+                    if (picture.GetFormat() != overlay.GetFormat())
+                    {
+                        picture.Convert(overlay.GetFormat());
+                    }
+
                     picture.BlendRect(overlay, new Rect2I(Vector2I.Zero, overlay.GetSize()), new Vector2I((int)row[10], (int)row[11]));
                 }
 
@@ -1989,7 +2093,8 @@ public partial class ScenePlayer
     {
         DatTable? order = _game?.MusicMode;
         int count = order?.Rows.Count ?? 0;
-        const int perPage = 26;
+        ExtraGrid grid = ListGrid(282);
+        int perPage = grid.PerPage;
         int pages = (count + perPage - 1) / perPage;
         for (int i = 0; i < perPage; i++)
         {
@@ -2001,8 +2106,8 @@ public partial class ScenePlayer
 
             int bgm = order!.Rows[index][0] is int value ? value : index;
             bool open = _system.HeardBgm.Contains(bgm);
-            var at = new Vector2(25 + i / 13 * 380, 50 + i % 13 * 39);
-            TextureRect button = UiButton(menu, 260, at, () =>
+            Vector2 at = grid.At(i, columnFirst: true);
+            TextureRect button = UiButton(menu, UiAnim(260), at, () =>
             {
                 if (open)
                 {
@@ -2018,14 +2123,19 @@ public partial class ScenePlayer
             UiLabel(menu, $"{index + 1:00}  {title}", at + new Vector2(14, 7), 16, new Vector2(330, 22));
         }
 
-        var bar = new Control { Position = new Vector2(460, 530), MouseFilter = MouseFilterEnum.Ignore };
+        // The original's SoundBar: F197 (39) at x F198 (480) on the bottom edge.
+        var bar = new Control
+        {
+            Position = _originalGame ? new Vector2(SystemInt(198, 480), 570) : new Vector2(460, 530),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
         menu.AddChild(bar);
-        UiPicture(bar, 53, Vector2.Zero);
-        RowButton(bar, 70, Vector2.Zero, () => StepMusic(-1));
-        RowButton(bar, 71, Vector2.Zero, () => PlayMusicTrack(Math.Max(0, _musicTrack)));
-        RowButton(bar, 72, Vector2.Zero, () => StepMusic(1));
-        RowButton(bar, 73, Vector2.Zero, () => _bgm.Stop());
-        RowButton(bar, 74, Vector2.Zero, CloseMenu);
+        UiPicture(bar, UiAnim(53), Vector2.Zero);
+        RowButton(bar, UiRow(70), Vector2.Zero, () => StepMusic(-1));
+        RowButton(bar, UiRow(71), Vector2.Zero, () => PlayMusicTrack(Math.Max(0, _musicTrack)));
+        RowButton(bar, UiRow(72), Vector2.Zero, () => StepMusic(1));
+        RowButton(bar, UiRow(73), Vector2.Zero, () => _bgm.Stop());
+        RowButton(bar, UiRow(74), Vector2.Zero, CloseMenu);
         PageButtons(menu, pages, ReopenExtra);
     }
 
@@ -2069,7 +2179,8 @@ public partial class ScenePlayer
     {
         DatTable? scenes = _game?.Scenes;
         int count = scenes?.Rows.Count ?? 0;
-        const int perPage = 12;
+        ExtraGrid grid = ThumbnailGrid(288);
+        int perPage = grid.PerPage;
         int pages = (count + perPage - 1) / perPage;
         for (int i = 0; i < perPage; i++)
         {
@@ -2081,10 +2192,10 @@ public partial class ScenePlayer
 
             var visuals = scenes!.Rows[index].OfType<int>().Where(v => v >= 0).ToList();
             bool open = visuals.Any(VisualSeen) || ScriptArray(80, index) != 0;
-            var at = new Vector2(40 + i % 4 * 180, 60 + i / 4 * 160);
+            Vector2 at = grid.At(i, columnFirst: false);
             if (!open || visuals.Count == 0)
             {
-                UiPicture(menu, 258, at);
+                UiPicture(menu, UiAnim(258), at);
             }
             else
             {
@@ -2110,7 +2221,7 @@ public partial class ScenePlayer
                 };
             }
 
-            UiPicture(menu, 259, at);
+            UiPicture(menu, UiAnim(259), at);
         }
 
         PageButtons(menu, pages, ReopenExtra);
@@ -2124,7 +2235,8 @@ public partial class ScenePlayer
     {
         DatTable? events = _game?.Events;
         int count = events?.Rows.Count ?? 0;
-        const int perPage = 26;
+        ExtraGrid grid = ListGrid(294);
+        int perPage = grid.PerPage;
         int pages = (count + perPage - 1) / perPage;
         for (int i = 0; i < perPage; i++)
         {
@@ -2137,9 +2249,9 @@ public partial class ScenePlayer
             object[] row = events!.Rows[index];
             string script = row[4] as string ?? "";
             bool open = _system.PlayedScripts.Contains(script.ToLowerInvariant());
-            var at = new Vector2(25 + i / 13 * 380, 50 + i % 13 * 39);
+            Vector2 at = grid.At(i, columnFirst: true);
             int chosen = index;
-            TextureRect button = UiButton(menu, 261, at, () =>
+            TextureRect button = UiButton(menu, UiAnim(261), at, () =>
             {
                 if (open)
                 {

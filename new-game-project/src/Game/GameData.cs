@@ -161,7 +161,9 @@ public sealed class GameData : IDisposable
 
         foreach (object[] row in FontColors.Rows)
         {
-            if (row[0] as string == name && row[2] is int r && row[3] is int g && row[4] is int b)
+            // S: name, ?, r, g, b. The original: name, r, g, b.
+            int c = row.Length >= 5 ? 2 : 1;
+            if (row.Length >= c + 3 && row[0] as string == name && row[c] is int r && row[c + 1] is int g && row[c + 2] is int b)
             {
                 return new Color(Math.Min(r * 16, 255) / 255f, Math.Min(g * 16, 255) / 255f, Math.Min(b * 16, 255) / 255f);
             }
@@ -336,6 +338,41 @@ public sealed class GameData : IDisposable
     }
 
     /// <summary>A picture by file name (png, bmp or jpg), cached. Null when missing.</summary>
+    private readonly ConcurrentDictionary<string, (Image Image, Vector2I Origin)?> _spmFrames = new();
+
+    /// <summary>
+    /// The first picture of an animation in any .spm (the original Majikoi's menus are spm
+    /// layers), with the offset of its top-left corner from the anchor point.
+    /// </summary>
+    public (Image Image, Vector2I Origin)? RenderSpm(string file, int animation)
+    {
+        string key = file.ToLowerInvariant() + ":" + animation;
+        if (_spmFrames.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        (Image, Vector2I)? result = null;
+        SpmFile? spm = LoadSpm(file);
+        if (spm != null && animation >= 0 && animation < spm.Animations.Count && spm.Animations[animation].Frames.Count > 0)
+        {
+            int pattern = spm.Animations[animation].Frames[0].Patterns.Length > 0 ? spm.Animations[animation].Frames[0].Patterns[0] : -1;
+            if (pattern >= 0 && pattern < spm.Patterns.Count)
+            {
+                var sources = new List<Image?>();
+                foreach (string imageName in spm.Images)
+                {
+                    sources.Add(LoadImage(imageName));
+                }
+
+                result = (spm.Render(pattern, sources), spm.Patterns[pattern].Bounds.Position);
+            }
+        }
+
+        _spmFrames[key] = result;
+        return result;
+    }
+
     public Image? LoadImage(string name)
     {
         if (_images.TryGetValue(name, out Image? cached))

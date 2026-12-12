@@ -114,6 +114,11 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         LoadInterface();
+        if (_originalGame)
+        {
+            ApplyOriginalLayout();
+        }
+
         _vm = new NexasVm(this) { Log = Log };
         LoadSystemData();
         BuildBars();
@@ -142,7 +147,7 @@ public partial class ScenePlayer : Control, INexasHost
             }
             else
             {
-                LoadScript(BootScript, 11);
+                LoadScript(BootScript, TitleLabel);
             }
 
             return;
@@ -161,9 +166,10 @@ public partial class ScenePlayer : Control, INexasHost
             }
         }
 
-        if (_originalGame && start.Equals(BootScript, StringComparison.OrdinalIgnoreCase))
+        if (_originalGame && start.Equals(BootScript, StringComparison.OrdinalIgnoreCase) &&
+            ProjectSettings.GetSetting("maji/debug/original_chapter_list", false).AsBool())
         {
-            // The original's title menu is not translated yet: a chapter list to test with.
+            // Debug: a list of the original's scripts instead of its title.
             ShowOriginalLauncher();
             return;
         }
@@ -242,6 +248,8 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         UpdateClickIcon(delta);
+        UpdateOriginalFace();
+        RunPendingAutosave();
         UpdateButtons();
         if (_waitingVoice && (!_voice.Playing || HoldSkip))
         {
@@ -1230,6 +1238,13 @@ public partial class ScenePlayer : Control, INexasHost
     }
 
     private const string VisualPrefix = "visual:";
+    private const string SpmPrefix = "spm:";
+
+    private (Image Image, Vector2I Origin)? SpmFrame(string key)
+    {
+        string[] parts = key.Split(':');
+        return parts.Length == 3 && int.TryParse(parts[2], out int animation) ? _game?.RenderSpm(parts[1], animation) : null;
+    }
 
     /// <summary>A visual.dat picture: base image with its difference image at its offset.</summary>
     private Image? VisualImage(int visual)
@@ -1240,21 +1255,84 @@ public partial class ScenePlayer : Control, INexasHost
             return null;
         }
 
-        if (row[9] is not string overlayName || overlayName.Length == 0 || _game.LoadImage(overlayName) is not Image overlay)
+        if (row[9] is not string overlayName || overlayName.Length == 0 || VisualOverlay(overlayName) is not Image overlay)
         {
             return baseImage;
         }
 
         Image picture = (Image)baseImage.Duplicate();
+        if (picture.GetFormat() != overlay.GetFormat())
+        {
+            picture.Convert(overlay.GetFormat());
+        }
+
         picture.BlendRect(overlay, new Rect2I(Vector2I.Zero, overlay.GetSize()), new Vector2I((int)row[10], (int)row[11]));
         return picture;
     }
 
+    private readonly Dictionary<string, Image> _keyedOverlays = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A visual.dat difference picture. Majikoi S ships them as PNGs with transparency; the
+    /// original as 24-bit BMPs where pure black marks the unchanged pixels, so black is made
+    /// transparent before it goes over the base picture.
+    /// </summary>
+    private Image? VisualOverlay(string name)
+    {
+        if (_game?.LoadImage(name) is not Image overlay)
+        {
+            return null;
+        }
+
+        if (!name.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
+        {
+            return overlay;
+        }
+
+        if (_keyedOverlays.TryGetValue(name, out Image? keyed))
+        {
+            return keyed;
+        }
+
+        Image copy = (Image)overlay.Duplicate();
+        copy.Convert(Image.Format.Rgba8);
+        byte[] data = copy.GetData();
+        for (int i = 0; i < data.Length; i += 4)
+        {
+            if (data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 0)
+            {
+                data[i + 3] = 0;
+            }
+        }
+
+        keyed = Image.CreateFromData(copy.GetWidth(), copy.GetHeight(), false, Image.Format.Rgba8, data);
+        if (_keyedOverlays.Count > 16)
+        {
+            _keyedOverlays.Clear();
+        }
+
+        _keyedOverlays[name] = keyed;
+        return keyed;
+    }
+
     private void LayerLoadImage(int id, string file, int x, int y, int mode)
     {
-        Image? image = file.StartsWith(VisualPrefix, StringComparison.Ordinal) && int.TryParse(file[VisualPrefix.Length..], out int visual)
-            ? VisualImage(visual)
-            : _game?.LoadImage(file);
+        Image? image;
+        if (file.StartsWith(VisualPrefix, StringComparison.Ordinal) && int.TryParse(file[VisualPrefix.Length..], out int visual))
+        {
+            image = VisualImage(visual);
+        }
+        else if (file.StartsWith(SpmPrefix, StringComparison.Ordinal) && SpmFrame(file) is { } frame)
+        {
+            // "spm:file:animation" (original Majikoi spm layers): x, y name the anchor point.
+            image = frame.Image;
+            x += frame.Origin.X;
+            y += frame.Origin.Y;
+        }
+        else
+        {
+            image = _game?.LoadImage(file);
+        }
         if (image == null)
         {
             Log($"missing picture {file}");
@@ -1678,8 +1756,8 @@ public partial class ScenePlayer : Control, INexasHost
         {
             int picked = i;
             var choice = new Control { CustomMinimumSize = new Vector2(560, 47), MouseFilter = MouseFilterEnum.Stop };
-            Control normal = ChoicePlate(96, 47);
-            Control lit = ChoicePlate(99, 40);
+            Control normal = ChoicePlate(UiAnim(96), 47);
+            Control lit = ChoicePlate(UiAnim(99), 40);
             lit.Position = new Vector2(0, 3);
             lit.Visible = false;
             choice.AddChild(normal);
@@ -1721,7 +1799,17 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
-        AudioStreamOggVorbis? stream = _game?.LoadOgg(id);
+        AudioStreamOggVorbis? stream;
+        try
+        {
+            stream = _game?.LoadOgg(id);
+        }
+        catch (Exception e)
+        {
+            Log($"voice {id} could not be read: {e.Message}");
+            return;
+        }
+
         if (stream == null)
         {
             return;
@@ -1910,7 +1998,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         _clickFrames.Clear();
         _clickTextures.Clear();
-        foreach (var frame in _game?.InterfaceAnimation(10) ?? new())
+        foreach (var frame in _game?.InterfaceAnimation(UiAnim(10)) ?? new())
         {
             var pattern = _game?.InterfacePattern(frame.Pattern);
             if (pattern == null)

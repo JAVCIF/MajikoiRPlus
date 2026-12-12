@@ -71,10 +71,11 @@ public partial class ScenePlayer
     private int _bindingRow = -1;
     private Action? _bindingRefresh;
 
-    private void AddKeySlot(Control page, int row, Action refresh)
+    private void AddKeySlot(Control page, int row, Action refresh, Vector2? position = null, int cursorAnimation = -1, string? tooltip = null)
     {
-        object[] data = ButtonRow(row);
-        var at = new Vector2((int)data[0], (int)data[1]);
+        // The original passes its own place, cursor picture and tooltip (its rows differ).
+        object[] data = position == null ? ButtonRow(row) : new object[] { 0, 0, -1, -1, -1, cursorAnimation, tooltip ?? "" };
+        Vector2 at = position ?? new Vector2((int)data[0], (int)data[1]);
         TextureRect cursor = UiPicture(page, (int)data[5], at);
         cursor.Visible = _bindingRow == row;
 

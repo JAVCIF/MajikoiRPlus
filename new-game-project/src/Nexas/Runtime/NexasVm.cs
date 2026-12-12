@@ -674,7 +674,19 @@ public sealed class NexasVm
             return;
         }
 
-        BuiltinResult result = _host.Call(this, function, args);
+        BuiltinResult result;
+        try
+        {
+            result = _host.Call(this, function, args);
+        }
+        catch (Exception e)
+        {
+            // A failing built-in must not stop the instruction pointer moving on: the step
+            // would run again next frame with its arguments already used up.
+            Log?.Invoke($"{ScriptName}:{_ip} built-in {function} failed: {e}");
+            result = BuiltinResult.Continue;
+        }
+
         _r[0] = result.Value.IsString ? NewTemp(result.Value.Text) : result.Value.Int;
         if (result.Pause && !ignoreWaits)
         {
