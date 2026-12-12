@@ -127,6 +127,7 @@ public partial class ScenePlayer : Control, INexasHost
         string? a3Directory = GameData.FindA3Directory();
         string? a4Directory = GameData.FindA4Directory();
         string? a5Directory = GameData.FindA5Directory();
+        string? plusDirectory = GameData.FindPlusDirectory();
         var games = new List<(string Name, string Directory)>();
         if (sDirectory != null)
         {
@@ -163,6 +164,11 @@ public partial class ScenePlayer : Control, INexasHost
             games.Add(("Majikoi! A-5", a5Directory));
         }
 
+        if (plusDirectory != null)
+        {
+            games.Add(("Majikoi! Plus", plusDirectory));
+        }
+
         string? launch = LaunchDirectory;
         LaunchDirectory = null;
         string? last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : null;
@@ -181,7 +187,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
         else
         {
-            BeginGame(sDirectory ?? originalDirectory ?? a1Directory ?? a2Directory ?? a3Directory ?? a4Directory ?? a5Directory);
+            BeginGame(sDirectory ?? originalDirectory ?? a1Directory ?? a2Directory ?? a3Directory ?? a4Directory ?? a5Directory ?? plusDirectory);
         }
     }
 
@@ -201,7 +207,10 @@ public partial class ScenePlayer : Control, INexasHost
         // does applies to it too (_a3Game), with its own differences under _a4Game.
         // A-5 is likewise A-4's engine with two more built-ins: _a4Game covers it, _a5Game
         // its differences.
-        _a5Game = !_originalGame && directory != null && GameData.IsA5Game(directory);
+        // The Plus disc runs on A-5's engine (same built-ins and ops) with its own button table
+        // (voice rows as A-4's) and saves: _a5Game covers it, _plusGame its differences.
+        _plusGame = !_originalGame && directory != null && GameData.IsPlusGame(directory);
+        _a5Game = !_originalGame && directory != null && (GameData.IsA5Game(directory) || _plusGame);
         _a4Game = !_originalGame && directory != null && (GameData.IsA4Game(directory) || _a5Game);
         _a3Game = !_originalGame && directory != null && (GameData.IsA3Game(directory) || _a4Game);
         _a2Game = !_originalGame && directory != null && GameData.IsA2Game(directory);
@@ -236,9 +245,10 @@ public partial class ScenePlayer : Control, INexasHost
     private void StartGame()
     {
         _game = GameData.Open(_system.Language, _gameDirectory);
+        Trace("## mount: " + GameData.LastMount);
         if (_game == null)
         {
-            Log("No game folder: set Project Settings → maji/paths/game_directory (Majikoi S) or maji/paths/original_directory.");
+            Log("No game folder: choose the game's folder in the launcher's settings (the cog, top right).");
             return;
         }
 

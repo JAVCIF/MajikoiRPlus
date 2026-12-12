@@ -25,12 +25,19 @@ public static class LanguagePacks
     /// <summary>A-4's English translation: Update4.pac alone.</summary>
     private static readonly string[] A4EnglishArchives = { "Update4" };
 
+    /// <summary>The Plus disc's English translation (Daybreak Translations): Update.pac and Update1.pac.</summary>
+    private static readonly string[] PlusEnglishArchives = { "Update", "Update1" };
+
+    /// <summary>A script Daybreak's Plus patch translates.</summary>
+    private const string PlusProbe = "o1_0200_0.bin";
+
     /// <summary>A-5's English translation: Update.pac and Update5.pac.</summary>
     private static readonly string[] A5EnglishArchives = { "Update", "Update5" };
 
     /// <summary>The archives that make up a game's English translation.</summary>
     public static string[] EnglishArchivesFor(string? gameDirectory) =>
-        gameDirectory != null && GameData.IsA5Game(gameDirectory) ? A5EnglishArchives
+        gameDirectory != null && GameData.IsPlusGame(gameDirectory) ? PlusEnglishArchives
+        : gameDirectory != null && GameData.IsA5Game(gameDirectory) ? A5EnglishArchives
         : gameDirectory != null && GameData.IsA4Game(gameDirectory) ? A4EnglishArchives
         : EnglishArchives;
 
@@ -43,6 +50,7 @@ public static class LanguagePacks
     /// <summary>Project folder (under res://lang) holding a game's English archives.</summary>
     public static string Folder(string? gameDirectory) =>
         gameDirectory == null ? "en"
+        : GameData.IsPlusGame(gameDirectory) ? "plus/en"
         : GameData.IsA5Game(gameDirectory) ? "a5/en"
         : GameData.IsA4Game(gameDirectory) ? "a4/en"
         : GameData.IsA3Game(gameDirectory) ? "a3/en"
@@ -74,10 +82,10 @@ public static class LanguagePacks
             return;
         }
 
-        if (GameData.IsA5Game(gameDirectory))
+        if (GameData.IsA5Game(gameDirectory) || GameData.IsPlusGame(gameDirectory))
         {
-            // A-5: the project's copy was cut from MajiTL's all-games patch; the game folder
-            // holds no copy of it to take.
+            // A-5: the project's copy was cut from MajiTL's all-games patch. Plus: Daybreak's
+            // patch, copied in from its own folder. The game folders hold no copy to take.
             return;
         }
 
@@ -252,6 +260,16 @@ public static class LanguagePacks
     /// </summary>
     public static ICollection<string>? Skipped(string language, string gameDirectory)
     {
+        if (GameData.IsPlusGame(gameDirectory))
+        {
+            // Plus: the disc has no updates of its own; an Update / Update1 in its folder is
+            // Daybreak's patch copied over it, which the project's copy replaces (English) or
+            // which is left out (Japanese).
+            return language == English || IsEnglishScripts(Path.Combine(gameDirectory, "Update1.pac"), PlusProbe)
+                ? PlusEnglishArchives
+                : null;
+        }
+
         if (GameData.IsA5Game(gameDirectory))
         {
             // A-5: a game folder's Update5.pac is an English patch when it has English scripts

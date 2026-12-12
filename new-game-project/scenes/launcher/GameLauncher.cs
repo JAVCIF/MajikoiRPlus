@@ -52,6 +52,12 @@ public partial class GameLauncher : Control
 
         /// <summary>Which game the panel is (Unknown for Plus), and how its folder is looked for.</summary>
         public GameId Game { get; init; } = GameId.Unknown;
+
+        /// <summary>False while the game is not ported yet (Plus): its folder and art work, PLAY does not.</summary>
+        public bool Playable { get; init; } = true;
+
+        /// <summary>A folder is set and the game can be started.</summary>
+        public bool CanStart => Directory != null && Playable;
         public Func<string?>? Find { get; init; }
 
         /// <summary>Archive (in the game's folder, without .pac) and file of the panel's art.</summary>
@@ -152,7 +158,7 @@ public partial class GameLauncher : Control
                 ClipContents = true,
                 TextureFilter = TextureFilterEnum.LinearWithMipmaps,
                 MouseFilter = MouseFilterEnum.Stop,
-                MouseDefaultCursorShape = entry.Directory != null ? CursorShape.PointingHand : CursorShape.Arrow,
+                MouseDefaultCursorShape = entry.CanStart ? CursorShape.PointingHand : CursorShape.Arrow,
             };
             panel.Draw += () => DrawPanel(entry);
             panel.MouseEntered += () => _selected = index;
@@ -206,7 +212,7 @@ public partial class GameLauncher : Control
         }
 
         GameIdentity.Result found = GameIdentity.Identify(directory);
-        return found.Game == game ? found.Directory : null;
+        return found.Game == game && found.Problem == null ? found.Directory : null;
     }
 
     private void AddEntries()
@@ -256,9 +262,11 @@ public partial class GameLauncher : Control
         // Plus is not ported yet: always shown, never startable.
         _entries.Add(new Entry
         {
-            Title = "Majikoi! Plus", TitleJa = "まじこい！Plus", Subtitle = "", Mark = "+",
+            Title = "Majikoi! Plus", TitleJa = "まじこい！Plus", Subtitle = "真剣で私に恋しなさい！Ａ プラスディスク", Mark = "+",
+            Game = GameId.Plus, Find = GameData.FindPlusDirectory,
+            ArtArchive = "System", ArtFile = "chara61.png", FaceX = 690,
             Deep = new Color("#33333f"), Light = new Color("#8b8ba3"),
-            Directory = null, Missing = "Coming soon", MissingJa = "近日対応",
+            Directory = Verified(GameId.Plus, GameData.FindPlusDirectory()),
         });
     }
 
@@ -292,7 +300,7 @@ public partial class GameLauncher : Control
                 entry.ArtFade = Mathf.MoveToward(entry.ArtFade, 1f, (float)delta * 2.5f);
             }
 
-            bool hover = entry.PlayHover && i == _selected && entry.Directory != null;
+            bool hover = entry.PlayHover && i == _selected && entry.CanStart;
             entry.PlayHoverEase = Mathf.MoveToward(entry.PlayHoverEase, hover ? 1f : 0f, (float)delta * 8f);
         }
 
@@ -479,7 +487,8 @@ public partial class GameLauncher : Control
             if (_jp)
             {
                 // Japanese first: the full title, the English one under it.
-                Shadowed(panel, _japaneseFont, new Vector2(left, 72), entry.Subtitle.Length > 0 ? entry.Subtitle : entry.TitleJa, HorizontalAlignment.Left, width, entry.Subtitle.Length > 0 ? 23 : 34, white);
+                string main = entry.Subtitle.Length > 0 ? entry.Subtitle : entry.TitleJa;
+                Shadowed(panel, _japaneseFont, new Vector2(left, 72), main, HorizontalAlignment.Left, width, FitSize(_japaneseFont, main, width, entry.Subtitle.Length > 0 ? 23 : 34), white);
                 Shadowed(panel, _latin, new Vector2(left, 104), entry.Title, HorizontalAlignment.Left, width, 18, new Color(1, 1, 1, 0.85f * alpha));
             }
             else
@@ -487,7 +496,7 @@ public partial class GameLauncher : Control
                 Shadowed(panel, _latin, new Vector2(left, 72), entry.Title, HorizontalAlignment.Left, width, 38, white);
                 if (entry.Subtitle.Length > 0)
                 {
-                    Shadowed(panel, _japaneseFont, new Vector2(left, 104), entry.Subtitle, HorizontalAlignment.Left, width, 18, new Color(1, 1, 1, 0.85f * alpha));
+                    Shadowed(panel, _japaneseFont, new Vector2(left, 104), entry.Subtitle, HorizontalAlignment.Left, width, FitSize(_japaneseFont, entry.Subtitle, width, 18), new Color(1, 1, 1, 0.85f * alpha));
                 }
             }
 
@@ -495,7 +504,7 @@ public partial class GameLauncher : Control
 
             var button = PlayRect(size);
             bool running = _gameWindow != null && _gameWindow.Title == entry.Title;
-            if (installed)
+            if (entry.CanStart)
             {
                 // Hover: grows a little, turns pure white with a ring in the game's colour.
                 // Press: sinks in and flashes the game's colour, then springs back.
@@ -527,6 +536,18 @@ public partial class GameLauncher : Control
         {
             panel.DrawRect(new Rect2(Vector2.Zero, size), new Color(0, 0, 0, 0.25f));
         }
+    }
+
+    /// <summary>The largest font size up to max at which text fits the width.</summary>
+    private static int FitSize(Font font, string text, float width, int max)
+    {
+        int size = max;
+        while (size > 10 && font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X > width)
+        {
+            size--;
+        }
+
+        return size;
     }
 
     /// <summary>Where an open panel's PLAY button is.</summary>
@@ -1184,6 +1205,15 @@ public partial class GameLauncher : Control
     private void FolderChosen(Entry entry, string path)
     {
         GameIdentity.Result found = GameIdentity.Identify(path);
+        if (found.Game == entry.Game && found.Problem != null)
+        {
+            PlaySound(_denySound);
+            SettingsMessage(T(
+                "This " + entry.Title + " folder has another game's Script.pac and Config.pac (the original Majikoi's). Copy Majikoi S's own into it, or reinstall it.",
+                "この" + entry.TitleJa + "のフォルダーには、別のゲーム（初代まじこい）のScript.pacとConfig.pacが入っています。まじこいＳのものを入れ直すか、再インストールしてください。"));
+            return;
+        }
+
         if (found.Game != entry.Game)
         {
             PlaySound(_denySound);
@@ -1215,7 +1245,7 @@ public partial class GameLauncher : Control
         entry.Directory = directory;
         entry.Art = null;
         entry.ArtFade = 0;
-        entry.Panel.MouseDefaultCursorShape = directory != null ? CursorShape.PointingHand : CursorShape.Arrow;
+        entry.Panel.MouseDefaultCursorShape = entry.CanStart ? CursorShape.PointingHand : CursorShape.Arrow;
         if (directory != null)
         {
             LoadArtInBackground(new[] { entry });
@@ -1268,7 +1298,7 @@ public partial class GameLauncher : Control
 
     private void Start(Entry entry)
     {
-        if (entry.Directory == null)
+        if (!entry.CanStart)
         {
             PlaySound(_denySound);
             return;

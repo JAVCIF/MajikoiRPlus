@@ -18,6 +18,7 @@ public enum GameId
     A3,
     A4,
     A5,
+    Plus,
 }
 
 /// <summary>
@@ -36,16 +37,23 @@ public static class GameIdentity
     {
         (GameId.Original, "Majikoi.exe", 1566208, "5cbc0f205cb66ae09df2d2249e1e22b8d497c44026f91fa662d262cdbed4f35d"),
         (GameId.S, "MajikoiS.exe", 5794816, "71ef40540d3a7dc6dbc94cdda9b85f32922fd1d2676fb3af2d86734249e87593"),
+        (GameId.S, "MajikoiS.exe", 5798400, "15283c87914a8cff1413584e6c28939aaf86ddc323b6cf6c85933e1075bf0223"),
+        (GameId.S, "MajikoiS.exe", 5262336, "603a72e1aad833b92a6ef7edac65849c3d899b4b7eaac399abf2f6d2cbb4b1e7"),
+        (GameId.S, "まじこいＳ.exe", 5262336, "603a72e1aad833b92a6ef7edac65849c3d899b4b7eaac399abf2f6d2cbb4b1e7"),
         (GameId.A1, "main.bin", 2630144, "8557c1f3b8609d08e1f474b36a6b778ad58ca37c696011d810177d3bd7b0e15a"),
         (GameId.A1, "majikoiA1.exe", 2630144, "b8c60f4835e6bca568bc5c3fea09dab17ca3ddbf7541173caf3349195a2af5b8"),
         (GameId.A2, "main.bin", 2645504, "fc77f650ca19c3519ea279691a5e82b5b05dec77be20a2b8d84c46633c1d8dae"),
         (GameId.A3, "main.bin", 2841600, "124cb7ce44c041b97f6f6bcdc968449900de364b78fe2b562d03fa4976fb2c5e"),
         (GameId.A4, "main.bin", 2854400, "5f48909e2e6d713d938ef7d28fb6a6073275b183fd00fc42a1637c3332e0de4b"),
         (GameId.A5, "main.bin", 2861056, "35a30a98e8a35957b865c688dc30b4b657e84b9bacd2ba97fbbd33e75032bcb1"),
+        (GameId.Plus, "まじこいＡ－Ｐ.exe", 4959232, "963f94db44b7fdb4ac661e86c455cd03b8b4206e87c8e04be6568a425e10298c"),
     };
 
-    /// <summary>What <see cref="Identify"/> found: the game, the folder it is in, and whether a known hash proved it.</summary>
-    public readonly record struct Result(GameId Game, string Directory, bool ByHash);
+    /// <summary>
+    /// What <see cref="Identify"/> found: the game, the folder it is in, whether a known hash
+    /// proved it, and (when set) why the folder cannot be used even so.
+    /// </summary>
+    public readonly record struct Result(GameId Game, string Directory, bool ByHash, string? Problem = null);
 
     public static string Name(GameId game) => game switch
     {
@@ -56,6 +64,7 @@ public static class GameIdentity
         GameId.A3 => "Majikoi! A-3",
         GameId.A4 => "Majikoi! A-4",
         GameId.A5 => "Majikoi! A-5",
+        GameId.Plus => "Majikoi! Plus",
         _ => "an unknown game",
     };
 
@@ -102,12 +111,13 @@ public static class GameIdentity
             string path = Path.Combine(directory, known.File);
             if (File.Exists(path) && new FileInfo(path).Length == known.Size && Sha256(path) == known.Sha256)
             {
-                return new Result(known.Game, directory, true);
+                return Checked(new Result(known.Game, directory, true));
             }
         }
 
         // Not a version in the table: the games' own files tell them apart.
-        GameId game = GameData.IsOriginalGame(directory) ? GameId.Original
+        GameId game = GameData.IsPlusGame(directory) ? GameId.Plus
+            : GameData.IsOriginalGame(directory) ? GameId.Original
             : GameData.IsA5Game(directory) ? GameId.A5
             : GameData.IsA4Game(directory) ? GameId.A4
             : GameData.IsA3Game(directory) ? GameId.A3
@@ -115,7 +125,41 @@ public static class GameIdentity
             : GameData.IsA1Game(directory) ? GameId.A1
             : PacFileSystem.HasArchives(directory) && File.Exists(Path.Combine(directory, "Script.pac")) ? GameId.S
             : GameId.Unknown;
-        return new Result(game, directory, false);
+        return Checked(new Result(game, directory, false));
+    }
+
+    /// <summary>
+    /// Majikoi S's program next to another game's data: its Script.pac must hold S's own
+    /// scripts (a1_0500_0.bin). A folder with the original Majikoi's Script.pac and Config.pac
+    /// copied in runs with the wrong tables (no character pictures).
+    /// </summary>
+    private static Result Checked(Result found)
+    {
+        if (found.Game != GameId.S || ArchiveHas(found.Directory, "Script.pac", "a1_0500_0.bin"))
+        {
+            return found;
+        }
+
+        return found with { Problem = "script" };
+    }
+
+    private static bool ArchiveHas(string directory, string archiveFile, string entryName)
+    {
+        try
+        {
+            string path = Path.Combine(directory, archiveFile);
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            using PacArchive archive = PacArchive.Open(path);
+            return archive.TryGetEntry(entryName, out _);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private static readonly Dictionary<string, string> _hashes = new();

@@ -32,7 +32,7 @@ enabled=PackedStringArray("res://addons/maji_mount/plugin.cfg")
 
 [maji]
 
-paths/game_directory="C:/Users/pwd12/OneDrive/Documents/majikoi/Majikoi.Love.Me.Seriously/Majikoi.Love.Me.Seriously/Majikoi.Love.Me.Seriously"
+paths/game_directory=""
 
 [physics]
 

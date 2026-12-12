@@ -12,7 +12,8 @@ namespace Nexas.Pac;
 /// A NeXAS (GIGA) .pac archive.
 ///
 /// Layout:
-///   "PAC\0"  u32 file count  u32 pack type
+///   "PAC" + one byte (0 in MinatoSoft's archives; fan patches' tools may write another, e.g.
+///   Daybreak's Plus patch "PACu")  u32 file count  u32 pack type
 ///   file data …
 ///   file table, Huffman coded with every byte inverted
 ///   u32 size of the coded file table (last four bytes of the file)
@@ -71,7 +72,7 @@ public sealed class PacArchive : IDisposable
             using FileStream stream = File.OpenRead(path);
             Span<byte> magic = stackalloc byte[4];
             return stream.Read(magic) == 4 && magic[0] == (byte)'P' && magic[1] == (byte)'A' &&
-                   magic[2] == (byte)'C' && magic[3] == 0;
+                   magic[2] == (byte)'C';
         }
         catch (Exception)
         {
@@ -94,8 +95,7 @@ public sealed class PacArchive : IDisposable
 
             Span<byte> header = stackalloc byte[HeaderSize];
             ReadExactly(handle, header, 0);
-            if (header[0] != (byte)'P' || header[1] != (byte)'A' || header[2] != (byte)'C' ||
-                header[3] != 0)
+            if (header[0] != (byte)'P' || header[1] != (byte)'A' || header[2] != (byte)'C')
             {
                 throw new InvalidDataException("missing PAC signature");
             }

@@ -22,7 +22,7 @@ public sealed class PacFileSystem : IDisposable
     /// </summary>
     public static readonly string[] SearchOrder =
     {
-        "Update8", "Update7", "Update6", "Update5", "Update4", "Update3", "Update2", "Update",
+        "Update8", "Update7", "Update6", "Update5", "Update4", "Update3", "Update2", "Update1", "Update",
         "Config", "System", "Script", "Voice", "Stand", "Face", "Thumbnail", "Bgm", "Visual",
         "Se", "Movie", "Effect",
     };
@@ -237,8 +237,6 @@ public sealed class PacFileSystem : IDisposable
             yield return Path.Combine(repositoryRoot, "maji_path.cfg");
         }
 
-        yield return @"C:\Program Files (x86)\MinatoSoft\Majikoi S";
-        yield return @"C:\Program Files\MinatoSoft\Majikoi S";
     }
 
     public static string? AutoDetect(string? repositoryRoot = null)
