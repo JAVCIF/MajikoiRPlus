@@ -5,11 +5,8 @@ using MajiRemake.Game;
 
 namespace MajiRemake.Player;
 
-// Language: the game ships in Japanese; English comes from the translation archives shipped in
-// res://lang/en (see LanguagePacks). Chosen on first launch, changeable from Config (System tab).
 public partial class ScenePlayer
 {
-    /// <summary>First launch: a plain two-button screen, before any game data is mounted.</summary>
     private void ShowLanguagePicker()
     {
         var picker = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 4000 };
@@ -78,11 +75,6 @@ public partial class ScenePlayer
         StartGame();
     }
 
-    /// <summary>
-    /// Changes language while playing: remembers where the story is (or that it was at the
-    /// title), then restarts the player scene so every picture and table is mounted afresh.
-    /// The scripts' code is identical in both languages, so the saved position carries over.
-    /// </summary>
     private void SwitchLanguage(string language)
     {
         if (_system.Language == language)
@@ -102,19 +94,11 @@ public partial class ScenePlayer
         }
 
         _system.Language = language;
-        GameIdentity.PreferredLanguage = language; // the launcher's switch follows
+        GameIdentity.PreferredLanguage = language;
         SaveSystemData();
         StopMovie();
         RestartPlayer();
     }
-
-    // --- Config row -----------------------------------------------------------------------
-    //
-    // The System tab's Display section ends with "Play end-game skits" (row 309-329); the
-    // 20-pixel band under it (329-349) is empty in both the English and Japanese art, so the
-    // Language row goes there, drawn like its neighbours: label right-aligned at x 295 (white
-    // with a navy edge in the English art, navy with a white edge in the Japanese), the row
-    // line, and two radio buttons at x 360 / 440 made from the config button art.
 
     private const float LanguageRowY = 340;
     private const string LanguageRowArt = "res://assets/ui/config_language_en.png";
@@ -126,11 +110,6 @@ public partial class ScenePlayer
         string art = japanese ? LanguageRowArtJa : LanguageRowArt;
         if (ResourceLoader.Exists(art))
         {
-            // English: the label is put together from the config art's own letters (L from
-            // "Load", a/n/g/e from "Change", u from "Menu" on the Keys page) with the row line
-            // copied from the line above, so it matches the other labels exactly.
-            // Japanese: 言 and 語 are not in the art, so they are drawn in its style (thin navy
-            // strokes shaded blue on a white edge, 13 px) and saved as a picture the same way.
             page.AddChild(new TextureRect
             {
                 Texture = GD.Load<Texture2D>(art),
@@ -160,8 +139,6 @@ public partial class ScenePlayer
             Size = new Vector2(201, 20),
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        // Matched to the art: English labels are a semibold humanist sans about 16 px, white
-        // with a 2 px navy edge; Japanese labels a bold gothic about 13 px, navy with white.
         label.AddThemeFontOverride("font", japanese ? JapaneseUiFont : LatinUiFont);
         label.AddThemeFontSizeOverride("font_size", japanese ? 14 : 16);
         label.AddThemeColorOverride("font_color", japanese ? navy : Colors.White);
@@ -190,9 +167,6 @@ public partial class ScenePlayer
         Antialiasing = TextServer.FontAntialiasing.Gray,
     };
 
-    // The Japanese labels are a bold gothic with 2-pixel strokes, about 13 px tall. Meiryo is
-    // not on every Windows install (it is not on this one), so Yu Gothic UI Bold comes first;
-    // full hinting and whole-pixel placement keep it crisp like the art.
     private SystemFont JapaneseUiFont => _japaneseUiFont ??= new SystemFont
     {
         FontNames = new[] { "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "MS UI Gothic", "MS Gothic", "Noto Sans CJK JP", "sans-serif" },
@@ -204,10 +178,6 @@ public partial class ScenePlayer
 
     private readonly System.Collections.Generic.Dictionary<int, Texture2D?> _blankButtons = new();
 
-    /// <summary>
-    /// The config "Enable" button (animation 199 on / 200 off) with its word wiped out: each
-    /// row of the middle is refilled from a column at the left edge, keeping the rounded ends.
-    /// </summary>
     private Texture2D? BlankButton(int animation)
     {
         if (_blankButtons.TryGetValue(animation, out Texture2D? cached))
@@ -270,8 +240,6 @@ public partial class ScenePlayer
         caption.AddThemeColorOverride("font_color", on ? Colors.White : new Color(0.8f, 0.84f, 0.9f));
         if (_a1Game)
         {
-            // A-1's option buttons are pale with dark lettering ("Yes" black on the lit one,
-            // grey on the other), and their words sit 2 px above the middle.
             caption.AddThemeColorOverride("font_color", on ? new Color(0.08f, 0.08f, 0.08f) : new Color(0.42f, 0.4f, 0.36f));
             caption.AddThemeFontSizeOverride("font_size", latin ? 13 : 12);
             caption.Position = new Vector2(0, -2);
@@ -290,20 +258,10 @@ public partial class ScenePlayer
         };
     }
 
-    // --- A-1 ------------------------------------------------------------------------------
-    //
-    // A-1's System page has no empty band under "Play end-game skits": the Program heading
-    // follows straight after the row line at y 349. So a 20-pixel row is made there: the page
-    // picture gets a copy of the "Play end-game skits" band (y 330-349, its line included)
-    // with the label wiped (each pixel row refilled from further right on the same row,
-    // where the paper is bare), and everything below moves down 20. The label is drawn like
-    // A-1's own: black with a white edge, right-aligned at x 296.
-
     private const int A1LanguageBandTop = 330;
     private const string A1LanguageArt = "res://assets/ui/a1_config_language.png";
     private const int A1LanguageBandHeight = 20;
 
-    /// <summary>Adds the row; returns how much taller the page became.</summary>
     private float AddA1LanguageRow(Control page, TextureRect background)
     {
         if (background.Texture?.GetImage() is not Image source)
@@ -322,7 +280,7 @@ public partial class ScenePlayer
 
         Image band = Image.CreateEmpty(width, A1LanguageBandHeight, false, source.GetFormat());
         band.BlitRect(source, new Rect2I(0, A1LanguageBandTop, width, A1LanguageBandHeight), Vector2I.Zero);
-        for (int y = 0; y < A1LanguageBandHeight - 1; y++) // the last row is the row line
+        for (int y = 0; y < A1LanguageBandHeight - 1; y++)
         {
             for (int x = 90; x < 300; x++)
             {
@@ -340,8 +298,6 @@ public partial class ScenePlayer
         float top = background.Position.Y + insertAt;
         foreach (Node child in page.GetChildren())
         {
-            // Only what lies below the new band moves: the "Play end-game skits" buttons
-            // (centred on y 340, buttonex.dat) stay; the Program rows start at y 398.
             if (child is Control control && control != background && control.Position.Y >= top + 10)
             {
                 control.Position += new Vector2(0, A1LanguageBandHeight);
@@ -352,10 +308,6 @@ public partial class ScenePlayer
         bool japanese = _system.Language == LanguagePacks.Japanese;
         if (!japanese && ResourceLoader.Exists(A1LanguageArt) && GD.Load<Texture2D>(A1LanguageArt) is Texture2D art)
         {
-            // "Language" put together from the page's own letters (L, a, n, g from "Loading",
-            // u from "Background", e from "Play end-game skits"), so it is the same lettering:
-            // its top is 2 px above the capitals, which sit 4 px under the row's top, and it
-            // ends where the other labels end (x 297).
             page.AddChild(new TextureRect
             {
                 Texture = art,

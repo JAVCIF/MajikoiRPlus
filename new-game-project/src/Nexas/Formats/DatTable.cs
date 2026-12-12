@@ -4,17 +4,6 @@ using System.Collections.Generic;
 
 namespace Nexas.Formats;
 
-/// <summary>
-/// A NeXAS .dat table (the files in Config.pac: bgm.dat, char.dat, event.dat, stand.dat, ...).
-///
-/// Layout:
-///   u32 column count N
-///   N × u32 column type: 1 = Shift-JIS string (zero-terminated), 2 = int32
-///   rows until the end of the file, each holding N values in column order
-///
-/// There is no row count; the file ends after the last row. system.dat is not a table
-/// (it is the engine's own settings block) and fails to parse here on purpose.
-/// </summary>
 public sealed class DatTable
 {
     public const int TypeString = 1;
@@ -23,14 +12,12 @@ public sealed class DatTable
 
     public int[] ColumnTypes { get; private set; } = Array.Empty<int>();
 
-    /// <summary>Each row holds string or int values, in column order.</summary>
     public List<object[]> Rows { get; } = new();
 
     public string Error { get; private set; } = "";
 
     public int ColumnCount => ColumnTypes.Length;
 
-    /// <summary>True when the bytes are a well-formed table that ends exactly at the last row.</summary>
     public bool Parse(byte[] bytes)
     {
         ColumnTypes = Array.Empty<int>();
@@ -101,11 +88,9 @@ public sealed class DatTable
         return true;
     }
 
-    /// <summary>"0 str", "1 int", ... for headers.</summary>
     public string ColumnLabel(int index) =>
         $"{index} {(ColumnTypes[index] == TypeString ? "str" : "int")}";
 
-    /// <summary>The table as CSV text, with a header row.</summary>
     public string ToCsv()
     {
         var text = new System.Text.StringBuilder();

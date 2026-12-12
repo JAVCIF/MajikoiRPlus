@@ -7,11 +7,6 @@ using Nexas.Video;
 
 namespace MajiRemake.Editor;
 
-/// <summary>
-/// Editor window that plays an MPEG-1 movie (Effect.pac's .mpg files). A background thread
-/// decodes a few frames ahead; the window shows them at the movie's frame rate and loops.
-/// Picture only: the MP2 audio track is not decoded.
-/// </summary>
 [Tool]
 public partial class MpegPlayer : AcceptDialog
 {
@@ -81,7 +76,6 @@ void fragment() {
         SetProcess(false);
     }
 
-    /// <summary>Starts decoding and playing data (the bytes of an .mpg file).</summary>
     public void Play(byte[] data, string label)
     {
         Stop();
@@ -120,7 +114,6 @@ void fragment() {
         _stop = true;
         if (_thread != null)
         {
-            // The decoder checks _stop at least every 50 ms.
             _thread.Join(2000);
             _thread = null;
         }
@@ -131,9 +124,6 @@ void fragment() {
 
     public override void _ExitTree() => Stop();
 
-    // --- Decoding thread ------------------------------------------------------------
-
-    /// <summary>Decodes the movie over and over, a few frames ahead of playback.</summary>
     private void Decode(Mpeg1Decoder decoder, byte[] data, BlockingCollection<Frame> frames)
     {
         try
@@ -145,7 +135,6 @@ void fragment() {
             {
                 if (!decoder.TryNextFrame(out byte[] y, out byte[] cb, out byte[] cr))
                 {
-                    // End of the movie: start again for the loop.
                     if (!decoder.Open(data))
                     {
                         _decodeError = decoder.Error;
@@ -180,8 +169,6 @@ void fragment() {
         return output;
     }
 
-    // --- Playback ---------------------------------------------------------------------
-
     public override void _Process(double delta)
     {
         if (!Visible)
@@ -195,7 +182,6 @@ void fragment() {
         {
             ShowFrame(frame);
             _shown++;
-            // Keep to the frame rate without drifting; catch up if we fell behind.
             _nextDue = Math.Max(_nextDue + (ulong)(1000.0 / _fps), now);
         }
 

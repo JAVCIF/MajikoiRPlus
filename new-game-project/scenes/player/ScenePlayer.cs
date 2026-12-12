@@ -8,43 +8,19 @@ using Nexas.Runtime;
 
 namespace MajiRemake.Player;
 
-/// <summary>
-/// Runs a Majikoi S scene script and draws it with Godot: the original bytecode runs on
-/// <see cref="NexasVm"/>, and each built-in it calls is handled here (see re/builtins.md).
-///
-/// Handled so far: picture layers (load, move, fade, scale, rotate), characters (show,
-/// change, fade, move, hide), messages with name, face and voice, BGM, sound effects,
-/// choices, script jumps and effect waits. Everything else is logged once per id and
-/// otherwise ignored; press F1 for the log.
-///
-/// The script to run comes from user://maji_run.txt (written by the editor plugin's
-/// "Run in player"), else <see cref="DefaultScript"/>. Click, Enter or Space advances;
-/// hold Ctrl to skip.
-/// </summary>
 public partial class ScenePlayer : Control, INexasHost
 {
     public const string RunFile = "user://maji_run.txt";
     public const string ResumeFile = "user://maji_resume.json";
 
-    /// <summary>Set by the launcher (scenes/launcher): the folder of the game to start.</summary>
     public static string? LaunchDirectory { get; set; }
 
-    /// <summary>Set by the launcher: the language to play in ("en" / "ja"), from its switch.</summary>
     public static string? LaunchLanguage { get; set; }
 
     public const string ScenePath = "res://scenes/player/ScenePlayer.tscn";
 
-    /// <summary>
-    /// True when the player runs in its own window opened by the launcher, rather than as the
-    /// main scene (the editor's "Run in player").
-    /// </summary>
     private bool InGameWindow => GetWindow() != GetTree().Root;
 
-    /// <summary>
-    /// Starts the player over (after a language change; ResumeFile carries the place). In the
-    /// launcher's game window the player is replaced inside that window; as the main scene the
-    /// scene reloads.
-    /// </summary>
     private void RestartPlayer()
     {
         if (!InGameWindow)
@@ -77,6 +53,57 @@ public partial class ScenePlayer : Control, INexasHost
     private Label _nameText = null!;
     private Sprite2D _clickIcon = null!;
     private SystemFont _font = null!;
+
+    private Font? _proportionalFont;
+
+    private bool PlusEnglish => _plusGame && _system.Language == LanguagePacks.English;
+
+    private Font MessageFont => PlusEnglish ? _proportionalFont ??= LoadProportionalFont() : _font;
+
+    private Font LoadProportionalFont()
+    {
+        string windows = System.Environment.GetEnvironmentVariable("WINDIR") ?? "C:\\Windows";
+        string path = System.IO.Path.Combine(windows, "Fonts", "msgothic.ttc");
+        if (System.IO.File.Exists(path))
+        {
+            var file = new FontFile();
+            if (file.LoadDynamicFont(path) == Error.Ok)
+            {
+                int faces = (int)file.GetFaceCount();
+                int chosen = -1;
+                foreach (int face in new[] { 2, 1 })
+                {
+                    if (face >= faces)
+                    {
+                        continue;
+                    }
+
+                    file.SetFaceIndex(0, face);
+                    float narrow = file.GetStringSize("iiiiiiiiii", HorizontalAlignment.Left, -1, 22).X;
+                    float wide = file.GetStringSize("WWWWWWWWWW", HorizontalAlignment.Left, -1, 22).X;
+                    if (narrow < wide * 0.7f)
+                    {
+                        chosen = face;
+                        break;
+                    }
+                }
+
+                if (chosen >= 0)
+                {
+                    file.SetFaceIndex(0, chosen);
+                    Trace($"## message font: face {chosen} of {faces} in {path} (proportional)");
+                    return file;
+                }
+
+                Trace($"## message font: no proportional face among {faces} in {path}");
+            }
+        }
+
+        var system = new SystemFont { FontNames = new[] { "Meiryo UI", "Yu Gothic UI", "Segoe UI", "sans-serif" } };
+        Trace("## message font: system font lookup (Meiryo UI)");
+        return system;
+    }
+
     private readonly List<(int Pattern, int Duration)> _clickFrames = new();
     private readonly List<Texture2D> _clickTextures = new();
     private int _clickFrame;
@@ -109,8 +136,6 @@ public partial class ScenePlayer : Control, INexasHost
     {
         if (!InGameWindow)
         {
-            // Run as the main scene (the editor's "Run in player"): the project's window is
-            // the launcher's 1280 x 720; the games are drawn at 800 x 600, kept in shape.
             Window root = GetTree().Root;
             root.ContentScaleSize = new Vector2I(800, 600);
             root.ContentScaleAspect = Window.ContentScaleAspectEnum.Keep;
@@ -118,8 +143,6 @@ public partial class ScenePlayer : Control, INexasHost
 
         OpenDebugRun();
         BuildUi();
-        // Three games: Majikoi S, the original Majikoi and Majikoi A-1. With more than one
-        // installed, ask which. After a language change the scene restarts into the same game.
         string? sDirectory = GameData.FindSDirectory();
         string? originalDirectory = GameData.FindOriginalDirectory();
         string? a1Directory = GameData.FindA1Directory();
@@ -174,7 +197,6 @@ public partial class ScenePlayer : Control, INexasHost
         string? last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : null;
         if (launch != null && !FileAccess.FileExists(ResumeFile))
         {
-            // Chosen in the launcher.
             BeginGame(launch);
         }
         else if (FileAccess.FileExists(ResumeFile) && last != null && games.Exists(game => game.Directory == last))
@@ -191,24 +213,14 @@ public partial class ScenePlayer : Control, INexasHost
         }
     }
 
-    /// <summary>The folder of the game last started, so a language change comes back to it.</summary>
     private const string LastGameFile = "user://maji_game.txt";
 
     private string? _gameDirectory;
 
-    /// <summary>After the game is chosen: its own settings and saves, then (S only) the language.</summary>
     private void BeginGame(string? directory)
     {
         _gameDirectory = directory;
         _originalGame = directory != null && GameData.IsOriginalGame(directory);
-        // A-2 is A-1's engine with its own numbering on top (see ScenePlayer.A1.cs): everything
-        // A-1 does applies to it too.
-        // A-4 is A-3's engine with four built-ins slotted in, and shares A-3's tables: what A-3
-        // does applies to it too (_a3Game), with its own differences under _a4Game.
-        // A-5 is likewise A-4's engine with two more built-ins: _a4Game covers it, _a5Game
-        // its differences.
-        // The Plus disc runs on A-5's engine (same built-ins and ops) with its own button table
-        // (voice rows as A-4's) and saves: _a5Game covers it, _plusGame its differences.
         _plusGame = !_originalGame && directory != null && GameData.IsPlusGame(directory);
         _a5Game = !_originalGame && directory != null && (GameData.IsA5Game(directory) || _plusGame);
         _a4Game = !_originalGame && directory != null && (GameData.IsA4Game(directory) || _a5Game);
@@ -226,7 +238,6 @@ public partial class ScenePlayer : Control, INexasHost
         LaunchLanguage = null;
         if (!_originalGame && launchLanguage != null && _system.Language != launchLanguage)
         {
-            // The launcher's English / Japanese switch: no question at the start.
             _system.Language = launchLanguage;
             SaveSystemData();
         }
@@ -237,7 +248,6 @@ public partial class ScenePlayer : Control, INexasHost
         }
         else
         {
-            // First launch: ask which language to play in, then start.
             ShowLanguagePicker();
         }
     }
@@ -270,7 +280,6 @@ public partial class ScenePlayer : Control, INexasHost
         ApplyConfig();
         ApplyTextSize();
 
-        // After a language change the scene restarts and picks up where it was (ResumeFile).
         if (FileAccess.FileExists(ResumeFile))
         {
             string resume = FileAccess.GetFileAsString(ResumeFile);
@@ -297,8 +306,6 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
-        // A normal start boots like the game: System.bin from label 0 (logo, notice,
-        // title). The editor's "Run in player" leaves a script name in RunFile, used once.
         string start = BootScript;
         if (FileAccess.FileExists(RunFile))
         {
@@ -313,7 +320,6 @@ public partial class ScenePlayer : Control, INexasHost
         if (_originalGame && start.Equals(BootScript, StringComparison.OrdinalIgnoreCase) &&
             ProjectSettings.GetSetting("maji/debug/original_chapter_list", false).AsBool())
         {
-            // Debug: a list of the original's scripts instead of its title.
             ShowOriginalLauncher();
             return;
         }
@@ -332,8 +338,6 @@ public partial class ScenePlayer : Control, INexasHost
         _trace?.Close();
         _game?.Dispose();
     }
-
-    // --- Running ---------------------------------------------------------------------------
 
     private void LoadScript(string name, int label = -1, bool keepScreen = false)
     {
@@ -357,8 +361,6 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         _game.Preload(script);
-        // The original Majikoi's script jumps and calls keep what is on screen (Majikoi.exe
-        // sub_43C080 only loads the file); Majikoi S scripts start from a clean screen.
         if (!keepScreen && !script.Legacy)
         {
             ResetScreen();
@@ -461,7 +463,6 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
-        // Menus and the bars are ordinary GUI; choices handle the mouse themselves too.
         if (_menuOpen || _choiceBox.Visible || _vm == null)
         {
             return;
@@ -519,7 +520,6 @@ public partial class ScenePlayer : Control, INexasHost
             }
         }
 
-        // Advance: left click, the wheel turned towards you, or the A button.
         bool advance = @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } ||
                        (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } && !_waitingButton) ||
                        IsButtonA(@event);
@@ -536,7 +536,6 @@ public partial class ScenePlayer : Control, INexasHost
 
         if (_waitingButton && @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
         {
-            // Right-click is "cancel": WaitButton returns -1, which the menus check for.
             _waitingButton = false;
             SetHover(-1);
             Trace("-- button cancel");
@@ -595,13 +594,8 @@ public partial class ScenePlayer : Control, INexasHost
         _vm.Resume(ScriptValue.Zero);
     }
 
-    // --- Built-ins ---------------------------------------------------------------------------
-
     public BuiltinResult Call(NexasVm vm, int id, IReadOnlyList<ScriptValue> a)
     {
-        // The original Majikoi's scripts number their built-ins differently: they are
-        // translated to the Majikoi S ones in ScenePlayer.Original.cs.
-        // Majikoi A-1's are shifted by the built-ins it added: see ScenePlayer.A1.cs.
         return vm.Legacy ? CallOriginal(vm, id, a) : _a1Game ? CallA1(vm, id, a) : CallS(vm, id, a);
     }
 
@@ -692,9 +686,20 @@ public partial class ScenePlayer : Control, INexasHost
             case Builtins.JumpScript:
             case Builtins.JumpScriptB:
             {
-                // (file, label, ...): label is a label number, or a string ("" = the top).
                 string file = Str(a, 0);
                 int label = a.Count > 1 && !a[1].IsString ? a[1].Int : -1;
+                if (_a1Game && id == Builtins.JumpScriptB && label >= 0 &&
+                    string.Equals(file, vm.ScriptName, StringComparison.OrdinalIgnoreCase))
+                {
+                    vm.SetLabelArguments(label, a, 2);
+                    if (!vm.CallLabel(label))
+                    {
+                        Log($"{Builtins.NameOf(id)}: no label {label} in {vm.ScriptName}");
+                    }
+
+                    return BuiltinResult.Continue;
+                }
+
                 if (!RedirectModeEnd(file))
                 {
                     var arguments = new List<ScriptValue>(a);
@@ -738,7 +743,6 @@ public partial class ScenePlayer : Control, INexasHost
             case Builtins.Random:
                 return BuiltinResult.Return(Int(a, 0) > 0 ? (int)(GD.Randi() % (uint)Int(a, 0)) : 0);
             case Builtins.MakeButton:
-                // (layer, sound, enabled, ?, ?): enabled 0 turns the button off again.
                 if (Int(a, 2) != 0)
                 {
                     _buttons.Add(Int(a, 0));
@@ -784,14 +788,12 @@ public partial class ScenePlayer : Control, INexasHost
             case Builtins.StandStopMotionB:
                 StandStopMotion(Int(a, 0));
                 return BuiltinResult.Continue;
-            case 393: // system sound effect (file, volume, ...)
+            case 393:
                 PlaySe(99, Str(a, 0), false);
                 return BuiltinResult.Continue;
-            // Three more persistent int arrays the game keeps in Save\Config.dat:
-            // 78/79 CG seen (by visual.dat row), 80/81 replay scenes, 82/83 general.
             case 78:
             case 80:
-            case 82: // (index, value, save)
+            case 82:
                 SetScriptArray(id, Int(a, 0), Int(a, 1));
                 if (id == 78)
                 {
@@ -801,11 +803,9 @@ public partial class ScenePlayer : Control, INexasHost
                 return BuiltinResult.Continue;
             case 79:
             case 81:
-            case 83: // (index) -> value
+            case 83:
                 return BuiltinResult.Return(ScriptArray(id - 1, Int(a, 0)));
 
-            // Screen transitions (time, ...) like 127: 125 cross-fade, 122 through black,
-            // 126 through white, 136 (time, ?, x%, y%, cx, cy, ?) old picture zooms away.
             case 125:
                 return Transition(Int(a, 0), false);
             case 122:
@@ -816,37 +816,35 @@ public partial class ScenePlayer : Control, INexasHost
                 return Transition(Int(a, 0), false, null,
                     new Vector2(Int(a, 2), Int(a, 3)) / 100f, new Vector2(Int(a, 4), Int(a, 5)));
 
-            case 293: // LayerLoadVisual (layer, visual.dat row, x, y, mode, ?, r, g, b)
+            case 293:
                 LayerLoadImage(Int(a, 0), VisualPrefix + Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4));
                 MarkVisualSeen(Int(a, 1));
                 return BuiltinResult.Continue;
-            case 361: // LayerExists (layer) -> 1 / 0
+            case 361:
                 return BuiltinResult.Return(_layerSprites.ContainsKey(Int(a, 0)) ? 1 : 0);
-            case Builtins.BgmVolume: // (volume %, time)
+            case Builtins.BgmVolume:
                 SetBgmVolume(Int(a, 0), Int(a, 1));
                 return BuiltinResult.Continue;
-            case 109: // ScreenColor (visual.dat row, ...)
+            case 109:
                 ScreenColor(Int(a, 0));
                 return BuiltinResult.Continue;
             case 179:
-            case 180: // flash (time, r, g, b, on)
+            case 180:
                 return Flash(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4) != 0);
-            case 181: // screen shake (time, ?, power, ?, wait)
+            case 181:
                 return StartShake(_shaker, Int(a, 0) & 0xFFFF, Int(a, 2) / 5f + 2, Int(a, 4) != 0);
-            case 243: // character shake (slot, time, ?, power, ?, ?, wait)
+            case 243:
                 return StartShake(Stand(Int(a, 0)), Int(a, 1) & 0xFFFF, Int(a, 3) / 2f + 1, Int(a, 6) != 0);
-            case 309: // layer shake (layer, time, ?, power, ?, ?, wait)
+            case 309:
                 return StartShake(Layer(Int(a, 0)), Int(a, 1) & 0xFFFF, Int(a, 3) / 2f + 1, Int(a, 6) != 0);
-            case 306: // layer 3-D turn (layer, time, x°, y°, ?, wait)
+            case 306:
                 return LayerFlip(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
-            case 178: // screen flash (time, white %, wait)
+            case 178:
                 return ScreenFadeMode(2, Int(a, 0), Int(a, 1), Int(a, 2));
             case 0: case 1: case 9: case 13: case 14: case 15: case 17: case 25: case 31: case 53:
             case 55: case 56: case 74: case 75: case 84: case 85: case 104: case 105: case 106:
             case 110: case 121: case 159: case 160: case 175: case 254: case 353: case 354:
             case 359: case 360: case 365: case 391: case 400: case 407:
-                // bookkeeping the original needs (config loads, flags for its own menus,
-                // layer resets right after loads, freeze / unfreeze); nothing to draw here.
                 return BuiltinResult.Continue;
             case Builtins.LayersClear:
                 ClearLayer(Int(a, 0));
@@ -856,7 +854,7 @@ public partial class ScenePlayer : Control, INexasHost
                 return BuiltinResult.Continue;
             case Builtins.Wait:
                 return WaitTime(Int(a, 0));
-            case Builtins.ScreenFade: // (time, brightness %, wait)
+            case Builtins.ScreenFade:
                 return ScreenFadeMode(1, Int(a, 0), Int(a, 1), Int(a, 2));
             case Builtins.CameraZoom:
                 return CameraZoom(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
@@ -871,16 +869,16 @@ public partial class ScenePlayer : Control, INexasHost
 
         switch (id)
         {
-            case 19: // open the load menu (title "Load")
+            case 19:
                 OpenSaveLoad(false, () => _vm?.Resume(ScriptValue.Zero));
                 return BuiltinResult.Wait;
-            case 20: // open the config menu
+            case 20:
                 OpenConfig(() => _vm?.Resume(ScriptValue.Zero));
                 return BuiltinResult.Wait;
-            case 21: // extra modes: 1 CG, 2 music, 4 replay, 8 event
+            case 21:
                 OpenExtraMode(Int(a, 0), () => _vm?.Resume(ScriptValue.Zero));
                 return BuiltinResult.Wait;
-            case 2: // fn 2 (1) quits the game
+            case 2:
                 if (Int(a, 0) == 1)
                 {
                     QuitGame();
@@ -888,16 +886,16 @@ public partial class ScenePlayer : Control, INexasHost
                 }
 
                 return BuiltinResult.Continue;
-            case 34: // open a web page
+            case 34:
                 OS.ShellOpen(Str(a, 0));
                 return BuiltinResult.Continue;
-            case 62: // EventMode.bin: start event.dat row n
+            case 62:
                 StartEvent(Int(a, 0));
                 return BuiltinResult.Wait;
-            case 76: // system flag (index, value, ?)
+            case 76:
                 SetSystemFlag(Int(a, 0), Int(a, 1));
                 return BuiltinResult.Continue;
-            case 77: // read a system flag
+            case 77:
                 return BuiltinResult.Return(SystemFlag(Int(a, 0)));
         }
 
@@ -914,7 +912,6 @@ public partial class ScenePlayer : Control, INexasHost
 
     private static int Int(IReadOnlyList<ScriptValue> a, int i) => i < a.Count && !a[i].IsString ? a[i].Int : 0;
 
-    /// <summary>The value after a tag: TagValue("@vS212_A1_0001「…」", "@v") is "S212_A1_0001".</summary>
     private static string TagValue(string text, string tag)
     {
         int at = text.IndexOf(tag, StringComparison.Ordinal);
@@ -933,9 +930,6 @@ public partial class ScenePlayer : Control, INexasHost
         return text[start..end];
     }
 
-    // --- Effects ---------------------------------------------------------------------------------
-
-    /// <summary>Tweens a property over time (1/100 s); wait != 0 pauses the script until it ends.</summary>
     private BuiltinResult Animate(CanvasItem? node, string property, Variant target, int time, int wait)
     {
         if (node == null)
@@ -946,9 +940,6 @@ public partial class ScenePlayer : Control, INexasHost
         Tween? tween = EffectTween(node, property, time);
         if (tween == null)
         {
-            // SetIndexed, not Set: Set ignores sub-property paths such as "modulate:a", so
-            // an instant fade (time 0) did nothing and pictures meant to start hidden stayed
-            // visible (A-1's route select loads all three girls at alpha 0 this way).
             node.SetIndexed(property, target);
             return BuiltinResult.Continue;
         }
@@ -968,21 +959,8 @@ public partial class ScenePlayer : Control, INexasHost
 
     private bool Skipping => HoldSkip || _skipMode || _skipToChoice;
 
-    /// <summary>
-    /// A new tween for one property of one node, stopping any earlier tween on the same
-    /// property first (otherwise a slow fade started earlier keeps running and overwrites a
-    /// later instant change: the black screens while skipping). Null when the change should
-    /// just happen at once: no time given, or skipping.
-    /// </summary>
     private int _fadeMode;
 
-    /// <summary>
-    /// fn 177 / fn 178 share one screen effect whose mode is whichever ran last
-    /// (dword_8295C4 in MajikoiS.exe): 177 is brightness, starting from full when it takes
-    /// over (100 = normal, 0 = black); 178 is a white flash, starting from none (0 = none).
-    /// Every scene starts with 177 (0, 0) then 178 (0, 0): black, then straight back to
-    /// normal; a scene change fades with 177 (25, 0) and back with 177 (25, 100).
-    /// </summary>
     private BuiltinResult ScreenFadeMode(int mode, int time, int amount, int wait)
     {
         if (_fadeMode != mode)
@@ -1022,7 +1000,6 @@ public partial class ScenePlayer : Control, INexasHost
         _speakerKey = at >= 0 ? name[..at] : name;
     }
 
-    /// <summary>Wait(time): pauses the script for time/100 s (a click or Ctrl ends it early).</summary>
     private BuiltinResult WaitTime(int time)
     {
         if (time <= 0)
@@ -1037,10 +1014,6 @@ public partial class ScenePlayer : Control, INexasHost
         return BuiltinResult.Wait;
     }
 
-    /// <summary>
-    /// fn 191 (time, x%, y%, cx, cy, wait): zooms the whole picture by x%, y% keeping the
-    /// point (cx, cy) in place. (0, 100, 100, 400, 300, 0) is the normal view.
-    /// </summary>
     private BuiltinResult CameraZoom(int time, int sx, int sy, int cx, int cy, int wait)
     {
         var scale = new Vector2(Math.Max(sx, 1), Math.Max(sy, 1)) / 100f;
@@ -1066,13 +1039,6 @@ public partial class ScenePlayer : Control, INexasHost
 
         return BuiltinResult.Continue;
     }
-
-    // --- Buttons (title menu and other System.bin screens) ---------------------------------------
-    //
-    // MakeButton (fn 326) marks a picture layer as clickable; WaitButton (fn 88) pauses the
-    // script until one is clicked and returns that layer's number, which the script
-    // branches on. The original's hover look is not mapped yet: hovered buttons are
-    // drawn brighter.
 
     private int ButtonAt()
     {
@@ -1136,17 +1102,6 @@ public partial class ScenePlayer : Control, INexasHost
         }
     }
 
-    // --- Screen transitions --------------------------------------------------------------------
-    //
-    // TransitionA / TransitionB (fn 165 / fn 127, time first): the picture changes by
-    // cross-fading from what was on screen. The engine waits on fn 165 unless its third
-    // argument is set; fn 127 does not wait (System.bin waits itself).
-
-    /// <summary>
-    /// A transition from the last shown frame to what the script has drawn since: the old frame
-    /// fades out over the new one; with a colour it first fades to that colour, then the colour
-    /// fades away (half the time each); with a zoom it also grows to that scale about center.
-    /// </summary>
     private BuiltinResult Transition(int time, bool wait, Color? through = null, Vector2? zoom = null, Vector2? center = null)
     {
         if (time <= 0 || Skipping)
@@ -1205,7 +1160,6 @@ public partial class ScenePlayer : Control, INexasHost
         return BuiltinResult.Continue;
     }
 
-    /// <summary>Clears everything a script left on screen before another script starts.</summary>
     private void ResetScreen()
     {
         _windowHidden = false;
@@ -1227,12 +1181,6 @@ public partial class ScenePlayer : Control, INexasHost
 
         _shakes.Clear();
     }
-
-    // --- Animated layers (.nmv) ---------------------------------------------------------------
-    //
-    // LayerLoadNmv(layer, file, x, y, flags). The low byte of flags is a layer mode (see
-    // LayerZ). Not yet confirmed from the exe: 0x10000 is taken as additive blending (it is
-    // set on the sunlight overlays) and 0x4000 as play-once (set on the date title).
 
     private sealed class NmvLayer
     {
@@ -1258,9 +1206,6 @@ public partial class ScenePlayer : Control, INexasHost
 
         ClearLayer(id);
         var sprite = new Sprite2D { ZIndex = LayerZ(id, flags & 0xFF) };
-        // Animations on black are drawn added onto the picture: Majikoi S marks them with
-        // 0x10000; A-3 also with 0x2000000 / 0x4000000 (its muzzle flashes, speed lines and
-        // dust, "..._AH.nmv" / "..._H.nmv" with 0x2000001 / 0x2000005, dust with 0x4000401).
         if ((flags & 0x10000) != 0 || (flags & 0x6000000) != 0)
         {
             sprite.Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
@@ -1331,17 +1276,6 @@ public partial class ScenePlayer : Control, INexasHost
         layer.Shown = index;
     }
 
-    // --- Picture layers -----------------------------------------------------------------------
-    //
-    // A layer's x, y is where the picture's top-left goes (BG at 0,0 fills the screen; the
-    // _Z close-ups use negative offsets). Sprites are centred so scale and rotation turn
-    // around the middle, so positions are stored as top-left + half size.
-    //
-    // Draw order follows the engine's priorities (sub_4F06A0): a layer sits at 2 + its
-    // number, unless its mode has flag 1 (110002+), 0x40 (120002+), 2 (130016+, above the
-    // message window at 130008) or 0x80 (140016+). Characters are between plain layers and
-    // flag-1 layers.
-
     private static int LayerZ(int layer, int mode)
     {
         int n = Math.Clamp(layer, 0, 400);
@@ -1370,19 +1304,11 @@ public partial class ScenePlayer : Control, INexasHost
 
     private Sprite2D? Layer(int id) => _layerSprites.GetValueOrDefault(id);
 
-    /// <summary>Layer positions name the picture's top-left corner (at its current scale).</summary>
     private Vector2 LayerPoint(Sprite2D sprite, int x, int y) =>
-        // A-1: (x, y) is the picture's unscaled top-left and scaling turns about its centre
-        // (the engine's default scale centre is width / 2, height / 2: majikoiA1.exe
-        // sub_419F90 / sub_419FB0), so the centre sits at (x, y) + size / 2 at any scale.
         _a1Game
             ? new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) / 2
             : new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) * sprite.Scale / 2;
 
-    /// <summary>
-    /// fn 301 (layer, time, x%, y%, ?, wait): scales a picture about its top-left corner, as the
-    /// game does (a 1333x1000 "_Z" background at 60% fills the 800x600 screen exactly).
-    /// </summary>
     private BuiltinResult LayerScale(int id, int time, int sx, int sy, int wait)
     {
         Sprite2D? sprite = Layer(id);
@@ -1394,7 +1320,6 @@ public partial class ScenePlayer : Control, INexasHost
         Vector2 size = sprite.Texture?.GetSize() ?? Vector2.Zero;
         Vector2 corner = sprite.Position - size * sprite.Scale / 2;
         var scale = new Vector2(sx, sy) / 100f;
-        // A-1 scales about the picture's centre (see LayerPoint): the centre stays put.
         Vector2 position = _a1Game ? sprite.Position : corner + size * scale / 2;
         Tween? tween = EffectTween(sprite, "scale", time);
         if (tween == null)
@@ -1432,7 +1357,6 @@ public partial class ScenePlayer : Control, INexasHost
         return parts.Length == 3 && int.TryParse(parts[2], out int animation) ? _game?.RenderSpm(parts[1], animation) : null;
     }
 
-    /// <summary>A visual.dat picture: base image with its difference image at its offset.</summary>
     private Image? VisualImage(int visual)
     {
         object[]? row = _game?.VisualRow(visual);
@@ -1458,11 +1382,6 @@ public partial class ScenePlayer : Control, INexasHost
 
     private readonly Dictionary<string, Image> _keyedOverlays = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// A visual.dat difference picture. Majikoi S ships them as PNGs with transparency; the
-    /// original as 24-bit BMPs where pure black marks the unchanged pixels, so black is made
-    /// transparent before it goes over the base picture.
-    /// </summary>
     private Image? VisualOverlay(string name)
     {
         if (_game?.LoadImage(name) is not Image overlay)
@@ -1510,7 +1429,6 @@ public partial class ScenePlayer : Control, INexasHost
         }
         else if (file.StartsWith(SpmPrefix, StringComparison.Ordinal) && SpmFrame(file) is { } frame)
         {
-            // "spm:file:animation" (original Majikoi spm layers): x, y name the anchor point.
             image = frame.Image;
             x += frame.Origin.X;
             y += frame.Origin.Y;
@@ -1583,18 +1501,9 @@ public partial class ScenePlayer : Control, INexasHost
         }
     }
 
-    // --- Characters ---------------------------------------------------------------------------
-    //
-    // A slot is a row of standpos.dat: the point the character's picture is anchored on
-    // (its feet, y = 600). Slots 0-16, 17-33 and 34-50 repeat the same 17 spots.
-
     private Sprite2D? Stand(int slot) => _stands.GetValueOrDefault(slot);
 
     private Vector2 StandHome(int slot) => _game?.StandPosition(slot) ?? new Vector2(400, 600);
-
-    // A character can stand in one slot only: showing them in another slot removes the
-    // old one. A different character shown in an occupied slot cross-fades; the same
-    // character (a new pose or expression) swaps at once.
 
     private sealed class StandInfo
     {
@@ -1667,12 +1576,6 @@ public partial class ScenePlayer : Control, INexasHost
         }
     }
 
-    /// <summary>
-    /// StandMotion(slot, mode << 16 | time, dx, dy, ?, wait): moves the character to its
-    /// slot's spot + (dx, dy). Motions given back to back play one after another (a dip
-    /// then a return). The mode picks the easing; 1 = ease out, 2 = ease in and
-    /// 3 = both are a reading of how the scripts use them, not yet checked in the exe.
-    /// </summary>
     private BuiltinResult StandMotion(int slot, int packed, int dx, int dy, int wait)
     {
         Sprite2D? sprite = Stand(slot);
@@ -1745,7 +1648,6 @@ public partial class ScenePlayer : Control, INexasHost
         sprite.Position = StandHome(slot);
     }
 
-    /// <summary>StandSwap(from, to, mode << 16 | time, ?): moves a character to another slot.</summary>
     private void StandMoveSlot(int from, int to, int packed)
     {
         if (from == to || !_stands.Remove(from, out Sprite2D? sprite))
@@ -1780,9 +1682,6 @@ public partial class ScenePlayer : Control, INexasHost
         Tween tween = sprite.CreateTween().SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.InOut);
         tween.TweenProperty(sprite, "position", StandHome(to), Math.Max((packed & 0xFFFF) / 100.0, 1 / 60.0));
 
-        // The original's standpos.dat marks its off-screen exit spots (column 2 = 1, e.g.
-        // 29 / 30 at x -400 / 1200): a character walked there has left and is taken off, so
-        // a later move into that spot does not swap them back in.
         if (_originalGame && _game?.StandExit(to) == true)
         {
             tween.TweenCallback(Callable.From(() =>
@@ -1795,18 +1694,13 @@ public partial class ScenePlayer : Control, INexasHost
         }
     }
 
-    /// <summary>Characters fading out after StandHide: no longer in a slot, still on screen.</summary>
     private readonly HashSet<Sprite2D> _leavingStands = new();
 
     private void StandHide(int slot, int time)
     {
-        // The time can carry a curve in its high 16 bits ((1 << 16) | 25 in A-1's scripts):
-        // only the low 16 are hundredths of a second. Unmasked, that was a 655-second fade,
-        // and the character stayed on screen through the next scenes.
         time &= 0xFFFF;
         if (slot < 0)
         {
-            // Clearing every slot also ends any character still fading out.
             foreach (Sprite2D leaving in _leavingStands)
             {
                 if (IsInstanceValid(leaving))
@@ -1850,16 +1744,6 @@ public partial class ScenePlayer : Control, INexasHost
         }
     }
 
-    // --- Message window ---------------------------------------------------------------------
-    //
-    // Layout from System.dat as MajikoiS.exe uses it:
-    //   window: Interface.spm animation 0 at (0, 425)               F281, F286, F287 (sub_53F400)
-    //   text:   window + (170, 40), 600 wide                        F288, F289, F290 (sub_559060)
-    //   name:   centred on window + (108, 24); 22 px, 30 high       F318, F320, F321, F670, F671
-    //   font:   MS Gothic, default size step 2 = 22 px on 30 px lines  F199, F200, F650/F651
-    //   click icon: animation 10 (11 once read) at window + (760, 140)  F292-F296 (sub_586960)
-    // f91 closes the window and clears it (sub_57C910); f93 opens it again.
-
     private static readonly Vector2 WindowAnchor = new(0, 425);
 
     private void ShowMessage(int faceStand, string raw)
@@ -1882,6 +1766,10 @@ public partial class ScenePlayer : Control, INexasHost
         StartTyping();
         _nameText.Text = _speaker;
         _nameText.Visible = _speaker.Length > 0;
+        if (PlusEnglish)
+        {
+            FitPlusEnglish();
+        }
         Color? color = _originalGame ? OriginalSpeakerColor(_speakerKey) : SpeakerTextColor(_speakerKey);
         _nameText.AddThemeColorOverride("font_color", color ?? Colors.White);
         if (_originalGame)
@@ -1902,6 +1790,47 @@ public partial class ScenePlayer : Control, INexasHost
             MarkBacklogPoint(_lastMessagePoint);
         }
     }
+
+    private void FitPlusEnglish()
+    {
+        Font font = MessageFont;
+        int lineHeight = (int)Math.Round(30 * TextScale);
+        int size = (int)Math.Round(22 * TextScale);
+        float width = _messageText.Size.X;
+        const TextServer.LineBreakFlag breaks = TextServer.LineBreakFlag.Mandatory | TextServer.LineBreakFlag.WordBound |
+                                                 TextServer.LineBreakFlag.Adaptive;
+        string[] lines = _messageText.Text.Split('\n');
+        bool Fits(int s)
+        {
+            foreach (string line in lines)
+            {
+                if (font.GetStringSize(line, HorizontalAlignment.Left, -1, s).X > width)
+                {
+                    return false;
+                }
+            }
+
+            return Math.Round(font.GetMultilineStringSize(_messageText.Text, HorizontalAlignment.Left, width, s, -1, breaks).Y /
+                              font.GetHeight(s)) <= 4;
+        }
+
+        while (size > 15 && !Fits(size))
+        {
+            size--;
+        }
+
+        _messageText.AddThemeFontSizeOverride("font_size", size);
+        _messageText.AddThemeConstantOverride("line_spacing", Math.Max(0, (int)Math.Round(lineHeight * size / (22f * TextScale)) - (int)font.GetHeight(size)));
+
+        int nameSize = (int)Math.Round(22 * TextScale);
+        float nameWidth = font.GetStringSize(_nameText.Text, HorizontalAlignment.Left, -1, nameSize).X;
+        float centre = _namePlateCentre ??= _nameText.Position.X + _nameText.Size.X / 2;
+        float left = Math.Max(4, centre - nameWidth / 2);
+        _nameText.Size = new Vector2(Math.Max(300, nameWidth + 8), _nameText.Size.Y);
+        _nameText.Position = new Vector2(left - (_nameText.Size.X - nameWidth) / 2, _nameText.Position.Y);
+    }
+
+    private float? _namePlateCentre;
 
     private void CloseMessageWindow()
     {
@@ -1953,7 +1882,6 @@ public partial class ScenePlayer : Control, INexasHost
         _choices[index] = NexasScript.CleanText(text);
     }
 
-    /// <summary>A 560-wide plate from three SelectMenu pieces (left cap, stretched middle, right cap).</summary>
     private Control ChoicePlate(int firstAnimation, int height, float width = 560)
     {
         var plate = new Control { Size = new Vector2(width, height), MouseFilter = MouseFilterEnum.Ignore };
@@ -1986,10 +1914,6 @@ public partial class ScenePlayer : Control, INexasHost
             child.QueueFree();
         }
 
-        // SelectMenu.png pieces from Interface.spm: 96 / 97 / 98 = left, middle, right of a
-        // choice, 99 / 100 / 101 = the same for the highlighted choice.
-        // The original (CSelectMenuManager): as wide as the longest choice + 20, at least 300,
-        // centred; one every 50 px, the column centred on y 180 (260 with no message window).
         float width = 560;
         if (_originalGame)
         {
@@ -2057,8 +1981,6 @@ public partial class ScenePlayer : Control, INexasHost
         return BuiltinResult.Wait;
     }
 
-    // --- Sound -----------------------------------------------------------------------------------
-
     private void PlayVoice(string id)
     {
         if (!VoiceAllowed(id))
@@ -2110,10 +2032,6 @@ public partial class ScenePlayer : Control, INexasHost
         Log($"♪ {name}");
     }
 
-    /// <summary>
-    /// fn 384 BgmVolume (volume %, time): the script's own music level, e.g. 0 before the
-    /// opening movie on the title screen and back up afterwards. Config volume is the bus.
-    /// </summary>
     private void SetBgmVolume(int volume, int time)
     {
         float db = volume <= 0 ? -80f : Mathf.LinearToDb(Math.Min(volume, 100) / 100f);
@@ -2151,8 +2069,6 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void FadeOut(AudioStreamPlayer player, int time)
     {
-        // Shares the volume tween slot with PlayBgm / BgmVolume, so music started right after a
-        // fade-out is not cut off when the old fade finishes.
         Tween? tween = EffectTween(player, "volume_db", time);
         if (tween == null)
         {
@@ -2164,12 +2080,9 @@ public partial class ScenePlayer : Control, INexasHost
         tween.TweenCallback(Callable.From(player.Stop));
     }
 
-    // --- Screen ----------------------------------------------------------------------------------
-
     private void BuildUi()
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
-        // Lowest draw order: pictures and characters use negative z (see LayerZ).
         var background = new ColorRect { Color = Colors.Black, ZIndex = (int)RenderingServer.CanvasItemZMin, MouseFilter = MouseFilterEnum.Ignore };
         background.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(background);
@@ -2182,8 +2095,6 @@ public partial class ScenePlayer : Control, INexasHost
 
         _font = new SystemFont { FontNames = new[] { "MS Gothic", "ＭＳ ゴシック", "MS UI Gothic", "Osaka-Mono", "monospace" } };
 
-        // ScreenFade (fn 177) shows and hides the whole picture between shots; it covers
-        // layers and characters but not the message window.
         _fade = new ColorRect { Color = Colors.Black, Size = Screen, ZIndex = 400, MouseFilter = Control.MouseFilterEnum.Ignore };
         _fade.Modulate = new Color(1, 1, 1, 0);
         _stage.AddChild(_fade);
@@ -2249,7 +2160,6 @@ public partial class ScenePlayer : Control, INexasHost
         FitStage();
     }
 
-    /// <summary>Loads the window and icon pictures from Interface.spm once the game is mounted.</summary>
     private void LoadInterface()
     {
         var window = _game?.InterfacePattern(0);
@@ -2280,16 +2190,16 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void StyleText(Label label)
     {
-        label.AddThemeFontOverride("font", _font);
+        Font font = MessageFont;
+        label.AddThemeFontOverride("font", font);
         label.AddThemeFontSizeOverride("font_size", (int)Math.Round(22 * TextScale));
-        label.AddThemeConstantOverride("line_spacing", Math.Max(0, (int)Math.Round(30 * TextScale) - (int)_font.GetHeight((int)Math.Round(22 * TextScale))));
+        label.AddThemeConstantOverride("line_spacing", Math.Max(0, (int)Math.Round(30 * TextScale) - (int)font.GetHeight((int)Math.Round(22 * TextScale))));
         label.AddThemeColorOverride("font_color", Colors.White);
         label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.8f));
         label.AddThemeConstantOverride("shadow_offset_x", 1);
         label.AddThemeConstantOverride("shadow_offset_y", 1);
     }
 
-    /// <summary>Scales the 800x600 screen to fit the window, keeping its shape.</summary>
     private void FitStage()
     {
         Vector2 size = GetViewportRect().Size;
@@ -2298,22 +2208,18 @@ public partial class ScenePlayer : Control, INexasHost
         _stage.Position = (size - Screen * scale) / 2;
     }
 
-    // --- Debug capture ------------------------------------------------------------------------
-    //
-    // Each run writes res://debug_run/: trace.txt (every built-in call with its arguments)
-    // and shot_NNN.png (the screen at each of the first 80 messages), so a run can be
-    // compared with the original game without anyone describing it.
-
     private const string DebugDir = "res://debug_run";
+
+    private const bool DebugCapture = false;
     private const int MaxShots = 80;
     private FileAccess? _trace;
     private int _shots;
 
     private void OpenDebugRun()
     {
-        if (!OS.HasFeature("editor"))
+        if (!DebugCapture || !OS.HasFeature("editor"))
         {
-            return; // only runs from the editor record themselves
+            return;
         }
 
         string dir = ProjectSettings.GlobalizePath(DebugDir);
@@ -2341,21 +2247,15 @@ public partial class ScenePlayer : Control, INexasHost
     private void Trace(string line)
     {
         _trace?.StoreLine(line);
-        // Flushed every 50 lines so the file can be read while the game is still running.
         if (_trace != null && ++_traceLines % 50 == 0)
         {
             _trace.Flush();
         }
     }
 
-    /// <summary>
-    /// Saves what is on screen while a message waits for its click (called just before the
-    /// click advances), so the picture is the settled one the player saw. The PNG is
-    /// written on a worker thread so the game does not stall.
-    /// </summary>
     private void CaptureScreen()
     {
-        if (_shots >= MaxShots || Input.IsKeyPressed(Key.Ctrl))
+        if (_trace == null || _shots >= MaxShots || Input.IsKeyPressed(Key.Ctrl))
         {
             return;
         }

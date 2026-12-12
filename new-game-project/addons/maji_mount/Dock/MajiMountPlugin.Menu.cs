@@ -5,7 +5,6 @@ using Nexas.Pac;
 
 namespace MajiRemake.Editor;
 
-/// <summary>Double-click, single click and the right-click menu on game:// items.</summary>
 public partial class MajiMountPlugin
 {
     private enum MenuId
@@ -38,7 +37,6 @@ public partial class MajiMountPlugin
         return _fs.TryGetFile(meta, out PacEntry entry) ? entry : null;
     }
 
-    /// <summary>Double-click or Enter.</summary>
     private void OnActivated(TreeItem item)
     {
         PacEntry? entry = EntryFor(Meta(item));
@@ -84,7 +82,6 @@ public partial class MajiMountPlugin
         }
     }
 
-    /// <summary>Single click: show images and audio in the Inspector.</summary>
     private void OnSelected(TreeItem item)
     {
         PacEntry? entry = EntryFor(Meta(item));
@@ -282,7 +279,6 @@ public partial class MajiMountPlugin
         _confirm = null;
     }
 
-    /// <summary>Starts the scene player on this script (see scenes/player/ScenePlayer.cs).</summary>
     private static void RunInPlayer(PacEntry entry)
     {
         using (var file = FileAccess.Open("user://maji_run.txt", FileAccess.ModeFlags.Write))

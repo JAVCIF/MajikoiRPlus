@@ -5,15 +5,6 @@ using Nexas.Pac;
 
 namespace MajiRemake.Editor;
 
-/// <summary>
-/// Mounts the Majikoi S .pac archives under one "game://" root in the FileSystem dock, above
-/// res://, with each archive as a subfolder: game://System, game://Se, ... Double-clicking a
-/// file opens it in a viewer that fits its type; right-click offers extract and export.
-///
-/// The parts live in Dock/: Roots (the dock tree), Menu (clicks), Picker (folder button),
-/// Extract, Preview (audio, images, tables, scripts), Sprites (.spm), Movies (.nmv, .mpg)
-/// and Editor (shared helpers).
-/// </summary>
 [Tool]
 public partial class MajiMountPlugin : EditorPlugin
 {
@@ -86,7 +77,6 @@ public partial class MajiMountPlugin : EditorPlugin
             return;
         }
 
-        // The dock rebuilds its tree on every filesystem rescan, which drops our root.
         if (_rootItem == null || !GodotObject.IsInstanceValid(_rootItem))
         {
             if (!_reinjected)
@@ -99,8 +89,6 @@ public partial class MajiMountPlugin : EditorPlugin
             Inject();
         }
     }
-
-    // --- Mounting -----------------------------------------------------------------------
 
     private void Mount()
     {

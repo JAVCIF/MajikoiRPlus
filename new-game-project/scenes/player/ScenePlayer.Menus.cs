@@ -9,26 +9,8 @@ using Nexas.Runtime;
 
 namespace MajiRemake.Player;
 
-/// <summary>
-/// The engine-drawn half of Majikoi S: everything MajikoiS.exe draws itself rather than
-/// through scripts. That is the control bar, save / load, config, backlog, auto / skip,
-/// the system bar and the extra modes (CG, music, replay, event).
-///
-/// Layouts and pictures come from the game: button.dat gives each button's position and
-/// its Interface.spm animations (normal, alternate, cursor), System.dat the bar positions
-/// (control bar x 195, system bar x 505, auto / skip bars x 430, all at the bottom edge),
-/// and the extra modes read cgmode.dat, visual.dat, musicmode.dat, bgm.dat, scene.dat
-/// and event.dat. Positions not found in the data (row layouts inside the save list, the
-/// thumbnail grids) are placed by eye and marked as such.
-///
-/// Persistent data lives in user://: system.json (system flags from fn 76/77, global
-/// variables, read lines, seen pictures, played scenes, heard music, config) and
-/// save/NNN.json + NNN.png for save slots.
-/// </summary>
 public partial class ScenePlayer
 {
-    // --- Persistent system data -------------------------------------------------------------
-
     private sealed class SystemData
     {
         public Dictionary<int, int> Flags { get; set; } = new();
@@ -40,23 +22,17 @@ public partial class ScenePlayer
         public HashSet<int> HeardBgm { get; set; } = new();
         public Dictionary<int, int> Config { get; set; } = new();
 
-        /// <summary>Script arrays set by fn 78 / 80 / 82 (keyed by that id), index -> value.</summary>
         public Dictionary<int, Dictionary<int, int>> Arrays { get; set; } = new();
 
-        /// <summary>"en" or "ja"; empty until chosen on first launch.</summary>
         public string Language { get; set; } = "";
     }
 
-    /// <summary>True while playing the original Majikoi: it keeps its own settings and saves.</summary>
     private static bool _originalGame;
 
-    /// <summary>True while playing Majikoi A-1: it keeps its own settings and saves too.</summary>
     private static bool _a1Game;
 
-    /// <summary>True while playing Majikoi A-2 (also _a1Game: same engine family).</summary>
     private static bool _a2Game;
 
-    /// <summary>True while playing Majikoi A-3 (also _a1Game; not _a2Game).</summary>
     private static bool _a3Game;
     private static bool _a4Game;
     private static bool _a5Game;
@@ -113,7 +89,6 @@ public partial class ScenePlayer
 
     private void MarkSystemDirty() => _systemDirty = true;
 
-    /// <summary>Writes system.json at most every two seconds while things change.</summary>
     private void UpdateSystemSave(double delta)
     {
         _systemSaveTimer += delta;
@@ -124,8 +99,6 @@ public partial class ScenePlayer
         }
     }
 
-    // fn 76 (index, value, ?) sets a system flag; fn 77 (index) reads it. They survive
-    // restarts (first-run birthday screen, unlocked title items, character modes).
     private int SystemFlag(int index) => _system.Flags.GetValueOrDefault(index);
 
     private int ScriptArray(int setter, int index) =>
@@ -146,7 +119,6 @@ public partial class ScenePlayer
         }
     }
 
-    /// <summary>Records a visual.dat picture as seen (its files), which opens it in CG mode.</summary>
     private void MarkVisualSeen(int visual)
     {
         object[]? row = _game?.VisualRow(visual);
@@ -170,13 +142,6 @@ public partial class ScenePlayer
         MarkSystemDirty();
     }
 
-    // --- Config --------------------------------------------------------------------------------
-    //
-    // Values are kept per button.dat row: a radio group under the row of its first option
-    // (holding the chosen row), a check box or slider under its own row.
-
-    // The rows below are Majikoi S numbers. The original keeps its own button.dat rows
-    // (ScenePlayer.OriginalUi.cs); OriginalConfigRow translates for it.
     private int ConfigValue(int row, int fallback)
     {
         if (_originalGame)
@@ -206,9 +171,9 @@ public partial class ScenePlayer
         }
     }
 
-    private const int RowScreenMode = 88;      // 88 full screen, 89 fixed full screen, 90 window
+    private const int RowScreenMode = 88;
     private const int RowTextSpeed = 167;
-    private const int RowSkipMode = 168;       // 168 all text, 169 read text only
+    private const int RowSkipMode = 168;
     private const int RowAutoSpeed = 179;
     private const int RowSkipSpeed = 183;
     private const int RowWindowAlpha = 204;
@@ -244,14 +209,9 @@ public partial class ScenePlayer
         }
     }
 
-    private const int RowCursor = 118; // 118-121 cursor types A-D, 122 the system cursor
+    private const int RowCursor = 118;
     private int _cursorShown = -2;
 
-    /// <summary>
-    /// The mouse cursor chosen under Config → Mouse: types A-D are Interface.spm animations
-    /// 111-114 ("マウスカーソル（TYPE1-4）", 45×45, point at the top-left); the last choice is
-    /// the system's own arrow. The original Majikoi has only TYPE1 and TYPE2 (95, 96).
-    /// </summary>
     private void ApplyCursor()
     {
         if (_game == null)
@@ -302,8 +262,6 @@ public partial class ScenePlayer
         }
     }
 
-    // --- Text display, auto and skip ---------------------------------------------------------
-
     private bool _typing;
     private double _typed;
     private bool _autoMode;
@@ -314,7 +272,6 @@ public partial class ScenePlayer
     private string _currentReadKey = "";
     private string _lastVoice = "";
 
-    /// <summary>Characters per second for the text speed slider (100 = all at once).</summary>
     private double TypeSpeed => ConfigValue(RowTextSpeed, 70) >= 100 ? double.MaxValue : 15 + ConfigValue(RowTextSpeed, 70) * 1.2;
 
     private void StartTyping()
@@ -367,7 +324,7 @@ public partial class ScenePlayer
 
         if (_skipMode && SkipReadOnly && !read && !_skipAll)
         {
-            SetSkipMode(false); // the original stops at the first unread line
+            SetSkipMode(false);
         }
 
         if (_autoMode && !_typing && !_voice.Playing)
@@ -409,18 +366,13 @@ public partial class ScenePlayer
         RefreshModeBars();
     }
 
-    // --- Backlog -----------------------------------------------------------------------------------
-
     private sealed record LogEntry(string Name, string Text, string Voice)
     {
-        /// <summary>Where the story was when this line showed: clicking it in the backlog goes back there.</summary>
         public SaveData? Point { get; set; }
     }
 
-    /// <summary>Only the newest lines keep a way back (each is a whole save state).</summary>
     private const int BacklogJumpPoints = 200;
 
-    /// <summary>The line on screen becomes a way back for its backlog entry.</summary>
     private void MarkBacklogPoint(SaveData? point)
     {
         if (_backlog.Count == 0 || point == null)
@@ -435,7 +387,6 @@ public partial class ScenePlayer
         }
     }
 
-    /// <summary>Back to a backlog line: later lines leave the backlog and the line plays again.</summary>
     private void JumpToBacklogLine(LogEntry entry)
     {
         int index = _backlog.IndexOf(entry);
@@ -445,8 +396,6 @@ public partial class ScenePlayer
         }
 
         SaveData point = entry.Point;
-        // The original: its "Okay?" window (animation 13) retitled "Rewind to this point?";
-        // Majikoi S: its jump window (animation 25).
         Confirm(_originalGame ? 22 : 25, () =>
         {
             int at = _backlog.IndexOf(entry);
@@ -469,8 +418,6 @@ public partial class ScenePlayer
             _backlog.RemoveAt(0);
         }
     }
-
-    // --- What is on screen (for save files) ----------------------------------------------------
 
     private sealed class LayerState
     {
@@ -516,7 +463,6 @@ public partial class ScenePlayer
         public string ReadKey { get; set; } = "";
     }
 
-    // Filled in by LayerLoadImage / LayerLoadNmv / StandShow / PlayBgm.
     private readonly Dictionary<int, (string File, bool Nmv, int Mode)> _layerFiles = new();
     private readonly Dictionary<int, int> _standIds = new();
     private int _bgmNumber = -1;
@@ -526,7 +472,6 @@ public partial class ScenePlayer
 
     private bool CanSave => _vm != null && _waitingClick && !_vm.InFunction && !IsSystemScript(_vm.ScriptName);
 
-    /// <summary>System.bin label that rebuilds the title: 11 in Majikoi S, 30 in the original.</summary>
     private static int TitleLabel => _originalGame ? 30 : 11;
 
     private static bool IsSystemScript(string name) =>
@@ -591,8 +536,6 @@ public partial class ScenePlayer
         CloseAllMenus();
         SetAutoMode(false);
         SetSkipMode(false);
-        // The original's scripts keep the screen when loaded, so clear it here: a load or a
-        // jump back to a choice starts from what the save holds, not from what is showing.
         ResetScreen();
         if (_originalGame)
         {
@@ -711,7 +654,6 @@ public partial class ScenePlayer
         return image.Load(path) == Error.Ok ? image : null;
     }
 
-    /// <summary>The screen as it is now, shrunk for a save slot (taken before a menu opens).</summary>
     private Image? TakeThumbnail()
     {
         Image? image = GetViewport().GetTexture().GetImage();
@@ -720,7 +662,6 @@ public partial class ScenePlayer
             return null;
         }
 
-        // Only the 800x600 picture, not the letterbox around it.
         Rect2 rect = new(_stage.Position, Screen * _stage.Scale);
         var region = new Rect2I((Vector2I)rect.Position, (Vector2I)rect.Size);
         region = region.Intersection(new Rect2I(Vector2I.Zero, image.GetSize()));
@@ -733,8 +674,6 @@ public partial class ScenePlayer
         return image;
     }
 
-    // --- Shared UI pieces ----------------------------------------------------------------------
-
     private Control _ui = null!;
     private Control? _menu;
     private bool _menuOpen;
@@ -742,7 +681,6 @@ public partial class ScenePlayer
     private readonly Dictionary<int, (Texture2D Texture, Vector2 Origin)?> _uiTextures = new();
     private Image? _menuThumbnail;
 
-    /// <summary>The first picture of an Interface.spm animation and its offset from the anchor.</summary>
     private (Texture2D Texture, Vector2 Origin)? UiTexture(int animation)
     {
         if (animation < 0 || _game == null)
@@ -770,7 +708,6 @@ public partial class ScenePlayer
         return result;
     }
 
-    /// <summary>A picture from Interface.spm placed with its anchor at position.</summary>
     private TextureRect UiPicture(Control parent, int animation, Vector2 position)
     {
         var rect = new TextureRect { MouseFilter = MouseFilterEnum.Ignore, StretchMode = TextureRect.StretchModeEnum.Keep };
@@ -790,12 +727,9 @@ public partial class ScenePlayer
         return rect;
     }
 
-    /// <summary>A clickable Interface.spm picture; brighter under the mouse.</summary>
     private TextureRect UiButton(Control parent, int animation, Vector2 position, Action onPress, string tooltip = "")
     {
         TextureRect button = UiPicture(parent, animation, position);
-        // Pass, not Stop: a left click is taken here, anything else (a right click to close
-        // the menu or a confirm box, the wheel to scroll a list) goes on to what it sits on.
         button.MouseFilter = MouseFilterEnum.Pass;
         button.TooltipText = tooltip;
         button.MouseEntered += () => button.SelfModulate = new Color(1.35f, 1.35f, 1.35f);
@@ -811,7 +745,6 @@ public partial class ScenePlayer
         return button;
     }
 
-    /// <summary>A button from a button.dat row, relative to origin (its panel's corner).</summary>
     private TextureRect RowButton(Control parent, int row, Vector2 origin, Action onPress, bool alternate = false)
     {
         object[] data = ButtonRow(row);
@@ -856,7 +789,6 @@ public partial class ScenePlayer
         return label;
     }
 
-    /// <summary>Opens a full-screen menu; while it is open the script waits.</summary>
     private Control OpenMenu(Action? onClosed, bool dim = true)
     {
         CloseMenuNode();
@@ -864,12 +796,10 @@ public partial class ScenePlayer
         var menu = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 500 };
         if (dim)
         {
-            // The original's CMenuBG: the screen under a half-transparent fill (alpha 128).
             Color dimColour = _originalGame ? new Color(0, 0, 0, 0.5f) : new Color(0.02f, 0.05f, 0.12f, 0.82f);
             menu.AddChild(new ColorRect { Size = Screen, Color = dimColour, MouseFilter = MouseFilterEnum.Ignore });
             if (_originalGame && _game?.LoadImage("Interlace.png") is Image interlace)
             {
-                // ... with Interlace.png (scan lines) tiled over it.
                 menu.AddChild(new TextureRect
                 {
                     Texture = ImageTexture.CreateFromImage(interlace),
@@ -906,7 +836,6 @@ public partial class ScenePlayer
         _menu = null;
     }
 
-    /// <summary>Closes the open menu and runs what was waiting on it.</summary>
     private void HideGameUi(bool hide)
     {
         _window.Visible = !hide && _waitingClick && !_windowHidden;
@@ -939,7 +868,6 @@ public partial class ScenePlayer
         _menuClosed = null;
     }
 
-    /// <summary>The system bar (title / quit / close), bottom right as in System.dat (x 505).</summary>
     private void AddSystemBar(Control menu, bool allowTitle = true)
     {
         var bar = new Control { Position = new Vector2(505, 570), MouseFilter = MouseFilterEnum.Ignore };
@@ -954,14 +882,12 @@ public partial class ScenePlayer
         RowButton(bar, UiRow(39), Vector2.Zero, CloseMenu);
     }
 
-    // Confirmation kinds, in the order of the config rows 137-160 (two rows each: ask / don't ask).
     private const int AskSave = 0, AskLoad = 1, AskQuickSave = 2, AskQuickLoad = 3, AskMove = 4, AskDelete = 5,
         AskDefault = 6, AskPreviousChoice = 7, AskNextChoice = 8, AskQuickJump = 9, AskTitle = 10, AskQuit = 11,
-        AskBacklogJump = 12; // not in either game: going back to a backlog line
+        AskBacklogJump = 12;
 
     private const string RewindWindowArt = "res://assets/ui/og_checkwindow_rewind.png";
 
-    /// <summary>The "don't ask" setting of the backlog jump: a key of its own in both games.</summary>
     private const int ConfigAskBacklogJump = 900002;
 
     private static int AskKindOf(int windowAnimation) => windowAnimation switch
@@ -984,11 +910,6 @@ public partial class ScenePlayer
             ? _system.Config.GetValueOrDefault(ConfigAskBacklogJump) == 0
             : ConfigValue(137 + kind * 2, 137 + kind * 2) == 137 + kind * 2);
 
-    /// <summary>
-    /// A yes / no box over the current screen, laid out as the original: CheckWindow picture
-    /// (animations 18-27) at System.dat F342/F343 (185, 245), Yes / No / "do not ask next time"
-    /// from button.dat rows 85-87. Skipped when the matching config row says not to ask.
-    /// </summary>
     private void Confirm(int windowAnimation, Action onYes, int kind = -2)
     {
         if (kind == -2)
@@ -1009,8 +930,6 @@ public partial class ScenePlayer
         if (_originalGame && kind == AskBacklogJump && ResourceLoader.Exists(RewindWindowArt) &&
             GD.Load<Texture2D>(RewindWindowArt) is Texture2D rewind)
         {
-            // Not in the original: its "Okay?" window retitled "Rewind to this point?" with
-            // letters taken from its other windows (w from two v's).
             window.Texture = rewind;
         }
         bool dontAsk = false;
@@ -1034,14 +953,11 @@ public partial class ScenePlayer
 
         if (kind >= 0)
         {
-            // Check button: 181 off / 180 on, with the cursor strip (182) under the mouse.
             object[] check = ButtonRow(UiRow(87));
             var at = origin + new Vector2((int)check[0], (int)check[1]);
             TextureRect cursor = UiPicture(box, (int)check[5], at);
             cursor.Visible = false;
             TextureRect mark = UiPicture(box, (int)check[4], at);
-            // The cursor strip is hidden until hovered, so a transparent control over its area
-            // takes the mouse.
             var hit = new Control { Position = cursor.Position, Size = cursor.Size, MouseFilter = MouseFilterEnum.Stop };
             box.AddChild(hit);
             hit.MouseEntered += () => cursor.Visible = true;
@@ -1094,15 +1010,12 @@ public partial class ScenePlayer
         SaveSystemData();
         if (InGameWindow)
         {
-            // Started from the launcher: close this game's window, back to the launcher.
             GetWindow().QueueFree();
             return;
         }
 
         GetTree().Quit();
     }
-
-    // --- In-game bars ----------------------------------------------------------------------------
 
     private Control _controlBar = null!;
     private Control _modeBar = null!;
@@ -1114,8 +1027,6 @@ public partial class ScenePlayer
         _ui = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Ignore, ZIndex = 3000 };
         _stage.AddChild(_ui);
 
-        // Control bar: System.dat F377/F378 (animation 46 at x 195), resting below the
-        // bottom edge and sliding up when the mouse comes near; buttons are button.dat 3-13.
         _controlBar = new Control { Position = new Vector2(195, 600), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         _ui.AddChild(_controlBar);
         UiPicture(_controlBar, UiAnim(46), Vector2.Zero);
@@ -1151,17 +1062,9 @@ public partial class ScenePlayer
 
         BuildQuickBar();
 
-        // Auto / skip bar: F382-F385 (animations 49 / 50 at x 430), shown while the mode runs.
         _modeBar = new Control { Position = new Vector2(430, 570), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         _ui.AddChild(_modeBar);
     }
-
-    // --- Quick save bar ------------------------------------------------------------------------
-    //
-    // SaveBar (animation 47, 30x600) on the right edge, out of sight until the mouse comes
-    // near: button.dat 14 / 35 scroll, 15-24 are ten quick slots, 36 locks it. Left click
-    // saves to a slot, right click loads it (both ask first). Quick slots are saved as
-    // slots 200-239.
 
     private Control _quickBar = null!;
     private int _quickScroll;
@@ -1207,11 +1110,8 @@ public partial class ScenePlayer
             var cell = new Control { Position = at, Size = new Vector2(30, 50), MouseFilter = MouseFilterEnum.Stop };
             _quickBar.AddChild(cell);
 
-            // The cell is the left end of the slot's SaveMenu strip (56, marked 57): its small
-            // number box shows while the rest of the strip is past the screen edge.
             TextureRect box = QuickBox(cell, false);
 
-            // Slot number in the save-number digits (animations 58-67), centred in the cell.
             var number = new Control { MouseFilter = MouseFilterEnum.Ignore };
             cell.AddChild(number);
             string digits = (slot - 199).ToString();
@@ -1271,7 +1171,6 @@ public partial class ScenePlayer
 
     private readonly Dictionary<bool, AtlasTexture?> _quickBoxes = new();
 
-    /// <summary>The left 30 x 50 of the SaveMenu strip picture (normal or marked), added to parent.</summary>
     private TextureRect QuickBox(Control parent, bool marked)
     {
         var rect = new TextureRect { Texture = QuickBoxTexture(marked), MouseFilter = MouseFilterEnum.Ignore, StretchMode = TextureRect.StretchModeEnum.Keep };
@@ -1297,11 +1196,6 @@ public partial class ScenePlayer
 
     private Control? _quickInfo;
 
-    /// <summary>
-    /// The slot preview beside the bar while the mouse is over a quick slot: the save-info frame
-    /// (animation 83) round the 144x108 thumbnail, or the no-data picture (81), then the date
-    /// and the line that was showing.
-    /// </summary>
     private void ShowQuickInfo(int slot, float y)
     {
         HideQuickInfo();
@@ -1346,7 +1240,6 @@ public partial class ScenePlayer
         _quickInfo = null;
     }
 
-    /// <summary>The most recently written slot in [first, end), or -1.</summary>
     private static int NewestSlot(int first, int end)
     {
         int newest = -1;
@@ -1383,17 +1276,11 @@ public partial class ScenePlayer
         _quickBar.Position = new Vector2(Mathf.MoveToward(_quickBar.Position.X, target, (float)delta * 300), 0);
     }
 
-    // --- Previous choice -------------------------------------------------------------------
-    //
-    // The state at each choice is kept (in memory, last 20); "previous choice" on the
-    // control bar goes back to the most recent one, asking first (CheckWindow06).
-
     private readonly List<SaveData> _choicePoints = new();
 
     private SaveData? _lastMessagePoint;
     private bool _restoring;
 
-    /// <summary>Called by ShowMessage (during its CALL): a point that resumes just after it.</summary>
     private void RememberMessagePoint()
     {
         if (_restoring || _vm == null || _vm.InFunction || IsSystemScript(_vm.ScriptName))
@@ -1404,7 +1291,6 @@ public partial class ScenePlayer
         _lastMessagePoint = CaptureSave(ipAdjust: 1);
     }
 
-    /// <summary>Called when choices appear: the last message before them becomes a choice point.</summary>
     private void RememberChoicePoint()
     {
         if (_lastMessagePoint == null || (_choicePoints.Count > 0 && ReferenceEquals(_choicePoints[^1], _lastMessagePoint)))
@@ -1497,7 +1383,6 @@ public partial class ScenePlayer
         }
     }
 
-    /// <summary>A button.dat slider: knob (253) on a track of the row's width, arrows 254/255.</summary>
     private void Slider(Control parent, int row, Vector2 origin, int configRow, int fallback)
     {
         object[] data = ButtonRow(row);
@@ -1550,12 +1435,6 @@ public partial class ScenePlayer
         });
         Place();
     }
-
-    // --- Save / load ---------------------------------------------------------------------------
-    //
-    // Title bar (88 / 89), tab bar (51) with button.dat 56-60 (slots 1-, 25-, 50-, 75-,
-    // auto) and 62 (delete), a list of SaveMenu rows (56, 770x50), and the system bar.
-    // The placing of things inside a row is by eye.
 
     private int _saveTab;
     private int _saveScroll;
@@ -1702,15 +1581,6 @@ public partial class ScenePlayer
         }
     }
 
-    // --- Config ----------------------------------------------------------------------------------
-    //
-    // Title bar (90), tab bar (52) with button.dat 64-67 (system / message / sound / keys)
-    // and 68 (defaults). Each tab is one tall ConfigMenu picture (84-87) scrolled under a
-    // viewport, with its options from button.dat placed on it:
-    //   system 88-166, message 167-210 and 261-308, sound 211-221 and 309-384, keys 222-260.
-    // Options in one row of a tab form a radio group (ON picture = column 3, OFF = 4),
-    // rows using pictures 250 / 251 are check boxes, and rows with a width are sliders.
-
     private int _configTab;
     private float _configScroll;
 
@@ -1718,7 +1588,7 @@ public partial class ScenePlayer
     {
         new[] { (88, 166) },
         new[] { (167, 210), (261, 308) },
-        new[] { (211, 221), (309, 384) }, // 385-460 are the same buttons as "???" (not used here)
+        new[] { (211, 221), (309, 384) },
         new[] { (222, 260) },
     };
 
@@ -1762,13 +1632,11 @@ public partial class ScenePlayer
         float height = background.Texture?.GetHeight() ?? 525;
         if (_configTab == 1)
         {
-            // Not in the original: text size buttons on the Font Type row.
             AddTextSizeRowS(page, () => OpenConfig(onClosed));
         }
 
         if (_configTab == 0 && !_a1Game)
         {
-            // Not in the original: a Language row under Display (see ScenePlayer.Language.cs).
             AddLanguageRow(page);
         }
 
@@ -1779,8 +1647,6 @@ public partial class ScenePlayer
         {
             for (int at = first; at <= last; at++)
             {
-                // A-1: its own rows, as Majikoi S's row where it has the same option (so the
-                // game reads it as usual), else as one of its own (A1ConfigRow + row).
                 int row = _a1Game ? A1PortRow(at) : at;
                 object[] data = ButtonRow(row);
                 if ((int)data[3] < 0 && (int)data[5] < 0)
@@ -1836,7 +1702,6 @@ public partial class ScenePlayer
 
         if (_configTab == 0 && _a1Game)
         {
-            // A-1's page has no free band under Display: one is made (see ScenePlayer.Language.cs).
             height += AddA1LanguageRow(page, background);
         }
 
@@ -1858,7 +1723,7 @@ public partial class ScenePlayer
     {
         object[] data = ButtonRow(row);
         var at = new Vector2((int)data[0], (int)data[1]);
-        int fallback = row == RowAllOtherColor ? 0 : 1; // "one colour for all text" starts off
+        int fallback = row == RowAllOtherColor ? 0 : 1;
         bool on = ConfigValue(row, fallback) != 0;
         TextureRect box = UiButton(page, UiAnim(on ? 250 : 251), at, () => { }, (string)data[6]);
         box.GuiInput += @event =>
@@ -1876,7 +1741,6 @@ public partial class ScenePlayer
         };
     }
 
-    /// <summary>A single on / off picture button (column 3 = on, column 4 = off), default on.</summary>
     private void AddToggle(Control page, int row)
     {
         object[] data = ButtonRow(row);
@@ -1897,7 +1761,6 @@ public partial class ScenePlayer
         };
     }
 
-    /// <summary>Whether the config lets this voice play (sound tab, button.dat 309 + char.dat button).</summary>
     private bool VoiceAllowed(string voice)
     {
         if (_originalGame)
@@ -1935,8 +1798,6 @@ public partial class ScenePlayer
         }
     }
 
-    // --- Backlog ---------------------------------------------------------------------------------
-
     private void OpenBacklog()
     {
         if (_backlog.Count == 0)
@@ -1967,9 +1828,8 @@ public partial class ScenePlayer
             list.AddChild(line);
             if (entry.Point != null)
             {
-                // Clicking a line goes back to it.
                 LogEntry clicked = entry;
-                line.MouseFilter = MouseFilterEnum.Pass; // Pass: the wheel still reaches the scroll box
+                line.MouseFilter = MouseFilterEnum.Pass;
                 line.TooltipText = _system.Language == MajiRemake.Game.LanguagePacks.Japanese ? "この行に戻る" : "Go back to this line";
                 line.MouseEntered += () => line.Modulate = new Color(1.2f, 1.2f, 1.35f);
                 line.MouseExited += () => line.Modulate = Colors.White;
@@ -2002,7 +1862,6 @@ public partial class ScenePlayer
         }
 
         Callable.From(() => scroll.ScrollVertical = (int)scroll.GetVScrollBar().MaxValue).CallDeferred();
-        // Turning the wheel down past the newest line closes the backlog, back to the story.
         scroll.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown })
@@ -2018,14 +1877,6 @@ public partial class ScenePlayer
         AddSystemBar(menu);
     }
 
-    // --- Extra modes (fn 21) ---------------------------------------------------------------------
-    //
-    // fn 21 (mode, ?) opens CG (1), music (2), replay (4) or event (8) mode; the script
-    // waits until it is closed. Each has its title bar (91-94) and the extra-mode bar
-    // (55, System.dat F386/F387) with button.dat 80-83 to switch between them.
-    // Replay and event entries run ReplayMode.bin / EventMode.bin: label 0 with the chosen
-    // entry in variable 297, and label 1 when the scene ends (it reopens the mode).
-
     private int _extraMode;
     private int _extraPage;
     private Action? _extraClosed;
@@ -2037,11 +1888,10 @@ public partial class ScenePlayer
         ShowExtraMode(mode);
     }
 
-    /// <summary>(Re)builds an extra mode screen; paging and switching modes come back here.</summary>
     private void ShowExtraMode(int mode)
     {
         _extraMode = mode;
-        _menuClosed = null; // a rebuild is not a close
+        _menuClosed = null;
         Control menu = OpenMenu(() =>
         {
             _extraMode = 0;
@@ -2053,8 +1903,6 @@ public partial class ScenePlayer
         int title = mode switch { 1 => 91, 2 => 92, 4 => 93, _ => 94 };
         UiPicture(menu, UiAnim(title), _originalGame ? Vector2.Zero : new Vector2(10, 5));
 
-        // The original: ExtraModeBar (F195: 41) at x F196 (448) on the bottom edge; in music
-        // mode the sound bar takes its place.
         var bar = new Control
         {
             Position = _originalGame ? new Vector2(SystemInt(196, 448), 570) : new Vector2(150, 570),
@@ -2129,9 +1977,6 @@ public partial class ScenePlayer
         _extraPage = page;
         ShowExtraMode(_extraMode);
     }
-
-    // CG mode: cgmode.dat rows are lists of visual.dat rows (bit 0x40000000 marks the
-    // variants after the first). A row is open once one of its pictures has been shown.
 
     private readonly Dictionary<string, ImageTexture> _thumbnails = new(StringComparer.OrdinalIgnoreCase);
 
@@ -2233,7 +2078,6 @@ public partial class ScenePlayer
         PageButtons(menu, pages, ReopenExtra);
     }
 
-    /// <summary>Shows one visual.dat picture (base + difference at its offset); click for the next.</summary>
     private void ViewCg(List<int> visuals, int index)
     {
         var viewer = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 800 };
@@ -2276,10 +2120,6 @@ public partial class ScenePlayer
         };
     }
 
-    // Music mode: musicmode.dat lists bgm.dat rows in play order; a track is open once it has
-    // played in the game. Buttons are animation 260 in two columns; the sound bar (53,
-    // button.dat 69-74) plays, stops and steps through them.
-
     private int _musicTrack = -1;
 
     private void BuildMusicMode(Control menu)
@@ -2316,7 +2156,6 @@ public partial class ScenePlayer
             UiLabel(menu, $"{index + 1:00}  {title}", at + new Vector2(14, 7), 16, new Vector2(330, 22));
         }
 
-        // The original's SoundBar: F197 (39) at x F198 (480) on the bottom edge.
         var bar = new Control
         {
             Position = _originalGame ? new Vector2(SystemInt(198, 480), 570) : new Vector2(460, 530),
@@ -2364,9 +2203,6 @@ public partial class ScenePlayer
             }
         }
     }
-
-    // Replay mode: scene.dat row n holds the visual.dat rows of scene n; it is open once one
-    // of them has been seen. Choosing it runs ReplayMode.bin label 0 with variable 297 = n.
 
     private void BuildReplayMode(Control menu)
     {
@@ -2420,10 +2256,6 @@ public partial class ScenePlayer
         PageButtons(menu, pages, ReopenExtra);
     }
 
-    // Event mode: event.dat rows (type, date, ?, ?, script, ...); a row is open once its
-    // script has been played. Choosing it runs EventMode.bin label 0 with variable 297 = n,
-    // whose fn 62 (n) starts that script.
-
     private void BuildEventMode(Control menu)
     {
         DatTable? events = _game?.Events;
@@ -2473,10 +2305,6 @@ public partial class ScenePlayer
         _vm?.SetInt(297, entry);
     }
 
-    /// <summary>
-    /// In replay / event mode a scene that ends, or jumps on to the next scene, goes back to
-    /// the mode script's label 1 instead (it reopens the mode, then returns to the title).
-    /// </summary>
     private bool RedirectModeEnd(string nextScript)
     {
         if (_extraMode is not (4 or 8) || _vm == null || IsSystemScript(_vm.ScriptName))
@@ -2494,7 +2322,6 @@ public partial class ScenePlayer
         return true;
     }
 
-    /// <summary>fn 62 (n) in EventMode.bin: starts event.dat row n's script.</summary>
     private void StartEvent(int index)
     {
         DatTable? events = _game?.Events;

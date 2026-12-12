@@ -2,10 +2,6 @@ using System.Collections.Generic;
 
 namespace Nexas.Runtime;
 
-/// <summary>
-/// Names of the NeXAS built-ins Majikoi S uses (see re/builtins.md for the evidence).
-/// Ids without a known meaning are fn_NNN.
-/// </summary>
 public static class Builtins
 {
     public const int PlayMovie = 3;
@@ -36,8 +32,7 @@ public static class Builtins
     public const int ShowMessage = 93;
     public const int DebugError = 98;
     public const int ScreenColor = 109;
-    
-    
+
     public const int ScreenFade = 177;
     public const int ScreenFlashB = 178;
     public const int ScreenTintA = 179;

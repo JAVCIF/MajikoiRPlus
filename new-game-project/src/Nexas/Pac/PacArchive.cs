@@ -8,22 +8,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Nexas.Pac;
 
-/// <summary>
-/// A NeXAS (GIGA) .pac archive.
-///
-/// Layout:
-///   "PAC" + one byte (0 in MinatoSoft's archives; fan patches' tools may write another, e.g.
-///   Daybreak's Plus patch "PACu")  u32 file count  u32 pack type
-///   file data …
-///   file table, Huffman coded with every byte inverted
-///   u32 size of the coded file table (last four bytes of the file)
-///
-/// Each table record is 0x4C bytes: a 0x40-byte Shift-JIS name, then u32 offset,
-/// u32 unpacked size and u32 stored size.
-///
-/// Pack types seen in Majikoi S: 0 (stored as is, the .ogg archives) and 3 and 4 (every
-/// file zlib compressed, even when the stored and unpacked sizes happen to match).
-/// </summary>
 public sealed class PacArchive : IDisposable
 {
     public const int RecordSize = 0x4C;
@@ -54,7 +38,6 @@ public sealed class PacArchive : IDisposable
         _byName = new Dictionary<string, PacEntry>(StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>Archive name without extension, e.g. "Update2". Used as the root "Update2://".</summary>
     public string Name { get; }
 
     public string FilePath { get; }
@@ -121,7 +104,6 @@ public sealed class PacArchive : IDisposable
     public bool TryGetEntry(string name, out PacEntry entry) =>
         _byName.TryGetValue(name, out entry!);
 
-    /// <summary>Reads and unpacks one file.</summary>
     public byte[] Read(PacEntry entry)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -135,7 +117,6 @@ public sealed class PacArchive : IDisposable
         return Unpack(entry, stored);
     }
 
-    /// <summary>Reads the bytes exactly as stored, without unpacking.</summary>
     public byte[] ReadStored(PacEntry entry)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

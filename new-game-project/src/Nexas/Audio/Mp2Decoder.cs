@@ -3,20 +3,11 @@ using System.Collections.Generic;
 
 namespace Nexas.Audio;
 
-/// <summary>
-/// MPEG-1 Layer II (MP2) audio decoder, for the sound track of the game's .mpg movies.
-/// Follows ISO 11172-3: bit allocation tables B.2a-d (picked by bit rate per channel and
-/// sample rate, as ffmpeg does), scale factors 2^(1 - i/3), dequantisation
-/// (2v - L + 1) / L, and the polyphase synthesis filter with window D (table B.3, taken
-/// here as the integer table ffmpeg uses, D * 65536). Checked against ffmpeg on
-/// a1_01.mpg: 62 dB SNR, sample-aligned.
-/// </summary>
 public static class Mp2Decoder
 {
     private static readonly int[] Bitrates = { 0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384 };
     private static readonly int[] Rates = { 44100, 48000, 32000 };
 
-    // Number of quantisation levels for each allocation code.
     private static readonly int[] LevelsA = { 0, 3, 7, 15, 31, 63, 127, 255, 511, 1023, 2047, 4095, 8191, 16383, 32767, 65535 };
     private static readonly int[] LevelsB = { 0, 3, 5, 7, 9, 15, 31, 63, 127, 255, 511, 1023, 2047, 4095, 8191, 65535 };
     private static readonly int[] LevelsC = { 0, 3, 5, 7, 9, 15, 31, 65535 };
@@ -101,7 +92,6 @@ public static class Mp2Decoder
         return list.ToArray();
     }
 
-    /// <summary>Bits per codeword: grouped classes code three samples in one word.</summary>
     private static int GroupBits(int levels) => levels switch { 3 => 5, 5 => 7, 9 => 10, _ => 0 };
 
     private static int BitLength(int value)
@@ -142,10 +132,6 @@ public static class Mp2Decoder
         }
     }
 
-    /// <summary>
-    /// Decodes a whole MP2 elementary stream to interleaved stereo 16-bit PCM
-    /// (mono streams are doubled). Returns null when no frame is found.
-    /// </summary>
     public static (short[] Pcm, int SampleRate)? Decode(byte[] data)
     {
         var output = new List<short>(data.Length * 8);
@@ -348,7 +334,6 @@ public static class Mp2Decoder
                         Synthesize(v[ch], u, samples, ch, k);
                     }
 
-                    // 32 output samples per channel from the last synthesis of each channel.
                     for (int j = 0; j < 32; j++)
                     {
                         double left = Output(v[0], j);
@@ -365,7 +350,6 @@ public static class Mp2Decoder
         return sampleRate == 0 ? null : (output.ToArray(), sampleRate);
     }
 
-    /// <summary>Shifts V by 64 and adds the matrixed subband samples (ISO 11172-3 fig. A.2).</summary>
     private static void Synthesize(double[] v, double[] u, double[,,] samples, int ch, int k)
     {
         Array.Copy(v, 0, v, 64, 960);
@@ -381,7 +365,6 @@ public static class Mp2Decoder
         }
     }
 
-    /// <summary>Output sample j: windowed sum over the 16 slices of the U vector built from V.</summary>
     private static double Output(double[] v, int j)
     {
         double sum = 0;

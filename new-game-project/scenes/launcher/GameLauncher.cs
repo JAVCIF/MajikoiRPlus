@@ -9,26 +9,13 @@ using Nexas.Pac;
 
 namespace MajiRemake.Launch;
 
-/// <summary>
-/// The first screen: one tall panel per game (the original Majikoi, S, A-1 to A-5, Plus), laid
-/// out like the A-series character select. The panels themselves are drawn here from shapes,
-/// gradients and the system's fonts, so the launcher ships nothing. Once a game's folder is
-/// found, its lead character is read from that game's own installed archives (on a worker
-/// thread) and fades in over its panel; games that are not installed keep the drawn panel.
-/// Pointing at a panel (or the arrow keys) opens it up; clicking it (or Enter) starts that game
-/// in the scene player, in a window of its own (800 x 600, the games' size) beside the
-/// launcher; closing that window, or quitting from the game, comes back here. One game runs at
-/// a time. Games that are not installed are shown dimmed.
-/// </summary>
 public partial class GameLauncher : Control
 {
     private const string LastGameFile = "user://maji_game.txt";
 
-    /// <summary>The launcher's own size; the games keep theirs (800 x 600) in their window.</summary>
     private static readonly Vector2 Design = new(1280, 720);
     private static readonly Vector2I GameSize = new(800, 600);
 
-    // Panel band in the 1280 x 720 design space.
     private const float BandLeft = 48;
     private const float BandWidth = 1184;
     private const float BandTop = 132;
@@ -46,31 +33,23 @@ public partial class GameLauncher : Control
         public string? Directory { get; set; }
         public string Missing { get; init; } = "Not installed";
 
-        /// <summary>The launcher in Japanese: the short title (closed panel) and the reason it cannot start.</summary>
         public required string TitleJa { get; init; }
         public string MissingJa { get; init; } = "未インストール";
 
-        /// <summary>Which game the panel is (Unknown for Plus), and how its folder is looked for.</summary>
         public GameId Game { get; init; } = GameId.Unknown;
 
-        /// <summary>False while the game is not ported yet (Plus): its folder and art work, PLAY does not.</summary>
         public bool Playable { get; init; } = true;
 
-        /// <summary>A folder is set and the game can be started.</summary>
         public bool CanStart => Directory != null && Playable;
         public Func<string?>? Find { get; init; }
 
-        /// <summary>Archive (in the game's folder, without .pac) and file of the panel's art.</summary>
         public string? ArtArchive { get; init; }
         public string? ArtFile { get; init; }
-        /// <summary>The face's x in the picture, where finding it from the top of the picture fails (two people).</summary>
         public int? FaceX { get; init; }
         public Texture2D? Art { get; set; }
-        /// <summary>Where across the art (0-1) the character's face is; kept at the panel's centre.</summary>
         public float ArtFocus { get; set; } = 0.5f;
         public float ArtFade { get; set; }
 
-        /// <summary>The PLAY button: pointer over it (and its eased 0-1), and when it was last pressed.</summary>
         public bool PlayHover { get; set; }
         public float PlayHoverEase { get; set; }
         public double PressedAt { get; set; } = -10;
@@ -97,10 +76,8 @@ public partial class GameLauncher : Control
     private Button _credits = null!;
     private bool _creditsOpen;
 
-    /// <summary>The launcher's own text in Japanese (the language switch on 日本語).</summary>
     private bool _jp;
 
-    /// <summary>Launcher sound effects on (settings), read once and kept in step.</summary>
     private bool _soundEffects = true;
 
     private string T(string english, string japanese) => _jp ? japanese : english;
@@ -112,14 +89,12 @@ public partial class GameLauncher : Control
 
     public override void _Ready()
     {
-        // Games open in real windows of their own, not inside this one.
         Window root = GetTree().Root;
         root.GuiEmbedSubwindows = false;
         root.ContentScaleSize = new Vector2I((int)Design.X, (int)Design.Y);
         root.ContentScaleAspect = Window.ContentScaleAspectEnum.Expand;
         if (!Engine.IsEmbeddedInEditor() && root.Mode == Window.ModeEnum.Windowed)
         {
-            // 1280 x 720, smaller on a small screen, centred.
             Rect2I usable = DisplayServer.ScreenGetUsableRect(root.CurrentScreen);
             float fit = Mathf.Min(1f, Mathf.Min(usable.Size.X * 0.9f / Design.X, usable.Size.Y * 0.9f / Design.Y));
             root.Size = new Vector2I((int)(Design.X * fit), (int)(Design.Y * fit));
@@ -179,7 +154,6 @@ public partial class GameLauncher : Control
             _stage.AddChild(panel);
         }
 
-        // Start on the game played last, else the first one installed.
         string last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : "";
         int lastIndex = _entries.FindIndex(e => e.Directory != null && e.Directory == last);
         int firstInstalled = _entries.FindIndex(e => e.Directory != null);
@@ -192,18 +166,12 @@ public partial class GameLauncher : Control
         AddTopBar();
         _soundedSelection = _selected;
 
-        // The editor's "Run in player", or a game left mid-way by a language change, opens the
-        // player straight away.
         if (FileAccess.FileExists(ScenePlayer.RunFile) || FileAccess.FileExists(ScenePlayer.ResumeFile))
         {
             Callable.From(() => OpenGameWindow(null, "Majikoi!")).CallDeferred();
         }
     }
 
-    /// <summary>
-    /// A folder found for a game, if its program confirms it is that game (see
-    /// <see cref="GameIdentity"/>); null when it turns out to be another game.
-    /// </summary>
     private static string? Verified(GameId game, string? directory)
     {
         if (directory == null)
@@ -259,7 +227,6 @@ public partial class GameLauncher : Control
             Deep = new Color("#4a2707"), Light = new Color("#d27b1c"),
             Directory = Verified(GameId.A5, GameData.FindA5Directory()),
         });
-        // Plus is not ported yet: always shown, never startable.
         _entries.Add(new Entry
         {
             Title = "Majikoi! Plus", TitleJa = "まじこい！Plus", Subtitle = "真剣で私に恋しなさい！Ａ プラスディスク", Mark = "+",
@@ -313,7 +280,6 @@ public partial class GameLauncher : Control
         }
     }
 
-    /// <summary>Fits the 800 x 600 design into the window and sizes the panels.</summary>
     private void Layout()
     {
         Vector2 window = Size;
@@ -340,11 +306,8 @@ public partial class GameLauncher : Control
         }
     }
 
-    // --- Drawing --------------------------------------------------------------------------------
-
     public override void _Draw()
     {
-        // Window background: deep blue, darker at the top, with fine scan lines.
         Vector2 size = Size;
         DrawPolygon(
             new[] { Vector2.Zero, new Vector2(size.X, 0), size, new Vector2(0, size.Y) },
@@ -358,7 +321,6 @@ public partial class GameLauncher : Control
 
     private void DrawStage()
     {
-        // Pale flowers behind the panels (drawn: petals are circles round a centre).
         DrawFlower(_stage, new Vector2(1100, 640), 96, 0.2f);
         DrawFlower(_stage, new Vector2(1240, 510), 62, 1.1f);
         DrawFlower(_stage, new Vector2(950, 715), 70, 0.7f);
@@ -366,7 +328,6 @@ public partial class GameLauncher : Control
         DrawFlower(_stage, new Vector2(250, 730), 52, 1.4f);
         DrawFlower(_stage, new Vector2(1210, 90), 58, 0.9f);
 
-        // Heading.
         if (_jp)
         {
             _stage.DrawString(_japaneseFont, new Vector2(BandLeft, 80), "まじこい！", HorizontalAlignment.Left, -1, 48, Colors.White);
@@ -381,7 +342,6 @@ public partial class GameLauncher : Control
         }
         _stage.DrawLine(new Vector2(BandLeft, 118), new Vector2(BandLeft + BandWidth, 118), new Color(1, 1, 1, 0.18f), 1);
 
-        // Panel shadows and the selected panel's glow (outside the panels' own clipping).
         for (int i = 0; i < _entries.Count; i++)
         {
             Entry entry = _entries[i];
@@ -417,14 +377,12 @@ public partial class GameLauncher : Control
         Color deep = installed ? entry.Deep : entry.Deep.Darkened(0.25f);
         Color light = installed ? entry.Light : Grey(entry.Light).Darkened(0.2f);
 
-        // White frame, then the colour body: a vertical gradient with a lighter top corner.
         panel.DrawRect(new Rect2(Vector2.Zero, size), new Color(0.96f, 0.96f, 0.98f));
         var inner = new Rect2(new Vector2(3, 3), size - new Vector2(6, 6));
         panel.DrawPolygon(
             new[] { inner.Position, new Vector2(inner.End.X, inner.Position.Y), inner.End, new Vector2(inner.Position.X, inner.End.Y) },
             new[] { light, light.Darkened(0.15f), deep, deep });
 
-        // Fine scan lines and a diagonal sheen across the body.
         var scan = new Color(0, 0, 0, 0.12f);
         for (float y = inner.Position.Y; y < inner.End.Y; y += 3)
         {
@@ -435,15 +393,12 @@ public partial class GameLauncher : Control
             new[] { inner.Position, new Vector2(inner.Position.X + 220, inner.Position.Y), new Vector2(inner.Position.X, inner.Position.Y + 380) },
             new Color(1, 1, 1, 0.08f));
 
-        // The game's mark, large and faint at the foot of the panel.
         float markSize = entry.Mark.Length > 1 ? 230 : 320;
         Font markFont = entry.Mark == "真" ? _japaneseFont : _latin;
         panel.DrawString(markFont, new Vector2(inner.Position.X - 10, inner.End.Y - 20), entry.Mark, HorizontalAlignment.Left, -1, (int)markSize, new Color(1, 1, 1, 0.12f));
 
         float open = entry.Open;
 
-        // The game's own art: as tall as the panel, the character's face at the panel's centre,
-        // with the foot (and, open, the head) shaded so the text stays readable.
         if (entry.Art != null && entry.ArtFade > 0)
         {
             float scale = inner.Size.Y / entry.Art.GetHeight();
@@ -451,7 +406,6 @@ public partial class GameLauncher : Control
             float x = size.X / 2 - drawn.X * entry.ArtFocus;
             if (drawn.X >= inner.Size.X)
             {
-                // Wide enough to fill the panel: never leave a bare edge.
                 x = Mathf.Clamp(x, inner.End.X - drawn.X, inner.Position.X);
             }
 
@@ -460,7 +414,6 @@ public partial class GameLauncher : Control
             Shade(panel, inner.Position.Y, inner.Position.Y + 170, 0.6f * entry.ArtFade * open, 0f, inner);
         }
 
-        // Closed: the title runs up the panel.
         if (open < 0.99f)
         {
             var color = new Color(1, 1, 1, (installed ? 0.95f : 0.55f) * (1 - open));
@@ -477,7 +430,6 @@ public partial class GameLauncher : Control
             panel.DrawSetTransform(Vector2.Zero);
         }
 
-        // Open: title, Japanese title, and a play button (or why it cannot start).
         if (open > 0.01f)
         {
             float alpha = Mathf.Clamp((open - 0.35f) / 0.65f, 0, 1);
@@ -486,7 +438,6 @@ public partial class GameLauncher : Control
             float width = OpenWidth - 56;
             if (_jp)
             {
-                // Japanese first: the full title, the English one under it.
                 string main = entry.Subtitle.Length > 0 ? entry.Subtitle : entry.TitleJa;
                 Shadowed(panel, _japaneseFont, new Vector2(left, 72), main, HorizontalAlignment.Left, width, FitSize(_japaneseFont, main, width, entry.Subtitle.Length > 0 ? 23 : 34), white);
                 Shadowed(panel, _latin, new Vector2(left, 104), entry.Title, HorizontalAlignment.Left, width, 18, new Color(1, 1, 1, 0.85f * alpha));
@@ -506,8 +457,6 @@ public partial class GameLauncher : Control
             bool running = _gameWindow != null && _gameWindow.Title == entry.Title;
             if (entry.CanStart)
             {
-                // Hover: grows a little, turns pure white with a ring in the game's colour.
-                // Press: sinks in and flashes the game's colour, then springs back.
                 float hover = entry.PlayHoverEase;
                 float since = (float)(_time - entry.PressedAt);
                 float press = since >= 0 && since < 0.25f ? 1f - since / 0.25f : 0f;
@@ -538,7 +487,6 @@ public partial class GameLauncher : Control
         }
     }
 
-    /// <summary>The largest font size up to max at which text fits the width.</summary>
     private static int FitSize(Font font, string text, float width, int max)
     {
         int size = max;
@@ -550,17 +498,14 @@ public partial class GameLauncher : Control
         return size;
     }
 
-    /// <summary>Where an open panel's PLAY button is.</summary>
     private static Rect2 PlayRect(Vector2 panelSize) => new(28, panelSize.Y - 100, OpenWidth - 56, 64);
 
-    /// <summary>Text with a soft dark shadow under it, readable over the art.</summary>
     private static void Shadowed(CanvasItem canvas, Font font, Vector2 position, string text, HorizontalAlignment alignment, float width, int fontSize, Color color)
     {
         canvas.DrawString(font, position + new Vector2(2, 2), text, alignment, width, fontSize, new Color(0, 0, 0, 0.6f * color.A));
         canvas.DrawString(font, position, text, alignment, width, fontSize, color);
     }
 
-    /// <summary>A black band across the panel fading from one alpha at the top to another at the bottom.</summary>
     private static void Shade(CanvasItem canvas, float top, float bottom, float topAlpha, float bottomAlpha, Rect2 inner)
     {
         if (topAlpha <= 0 && bottomAlpha <= 0)
@@ -580,13 +525,6 @@ public partial class GameLauncher : Control
         float v = color.R * 0.3f + color.G * 0.59f + color.B * 0.11f;
         return new Color(v, v, v, color.A);
     }
-
-    // --- The games' own art ---------------------------------------------------------------------
-    //
-    // Read straight from each installed game's archive: A-1 to A-5 their route-select character
-    // (System*.pac chara*1.png; A-2's is Seiso, the right of its two), S Tsubame in her uniform
-    // (Stand.pac), the original Momoyo's base picture (Stand.pac; it carries her
-    // default face, the small parts beside it are only blinks). Nothing is copied into the build.
 
     private void LoadArtInBackground(IEnumerable<Entry> entries)
     {
@@ -620,7 +558,6 @@ public partial class GameLauncher : Control
 
                 float focus = job.FaceX is int faceX ? Mathf.Clamp(faceX / (float)image.GetWidth(), 0f, 1f) : FaceFocus(image);
 
-                // Twice the panel's height is plenty; mipmaps keep it smooth when drawn smaller.
                 const int MaxHeight = 1016;
                 if (image.GetHeight() > MaxHeight)
                 {
@@ -639,7 +576,7 @@ public partial class GameLauncher : Control
 
                     if (entry.Directory != job.Directory)
                     {
-                        return; // the folder changed meanwhile
+                        return;
                     }
 
                     entry.ArtFocus = focus;
@@ -649,7 +586,6 @@ public partial class GameLauncher : Control
         });
     }
 
-    /// <summary>One picture from a game's archive; an .spm is drawn from its first pattern.</summary>
     private static Image? LoadArt(string directory, string archiveName, string file)
     {
         string path = System.IO.Path.Combine(directory, archiveName + ".pac");
@@ -704,10 +640,6 @@ public partial class GameLauncher : Control
         return image;
     }
 
-    /// <summary>
-    /// Across the picture (0-1), the middle of what is drawn in its top fifth: the character's
-    /// head, which the panel keeps centred.
-    /// </summary>
     private static float FaceFocus(Image image)
     {
         int width = image.GetWidth();
@@ -720,11 +652,6 @@ public partial class GameLauncher : Control
 
         return used.Size.X <= 0 ? 0.5f : (used.Position.X + used.Size.X / 2f) / width;
     }
-
-    // --- Sounds -----------------------------------------------------------------------------------
-    //
-    // Made here as short synthesised tones (no sound files): a soft tick when the chosen panel
-    // changes, a crisp click when a game starts, a low muted note when it cannot.
 
     private void PlaySound(AudioStreamPlayer player)
     {
@@ -749,7 +676,6 @@ public partial class GameLauncher : Control
         Attack(t, 0.002f) * MathF.Exp(-t * 85) * 0.4f *
         (MathF.Sin(MathF.Tau * 1900 * t) + 0.35f * MathF.Sin(MathF.Tau * 2850 * t));
 
-    /// <summary>A crisp click: a tiny snap of noise with a short high tick.</summary>
     private static float CrispClick(float t)
     {
         int index = Math.Min((int)(t * 44100), ClickNoise.Length - 1);
@@ -757,7 +683,6 @@ public partial class GameLauncher : Control
             + Attack(t, 0.0008f) * MathF.Exp(-t * 90) * 0.35f * MathF.Sin(MathF.Tau * 2400 * t);
     }
 
-    /// <summary>Fixed noise for the click, so it sounds the same every time.</summary>
     private static readonly float[] ClickNoise = MakeNoise(44100 / 10, 7);
 
     private static float[] MakeNoise(int count, int seed)
@@ -776,10 +701,8 @@ public partial class GameLauncher : Control
         Attack(t, 0.004f) * MathF.Exp(-t * 16) * 0.45f *
         (MathF.Sin(MathF.Tau * 196 * t) + 0.3f * MathF.Sin(MathF.Tau * 147 * t));
 
-    /// <summary>A short ramp in at the start, so a tone does not click.</summary>
     private static float Attack(float t, float length) => t >= length ? 1f : t / length;
 
-    /// <summary>16-bit mono PCM of a wave function over the given seconds.</summary>
     private static AudioStreamWav Synth(float seconds, Func<float, float> wave)
     {
         const int Rate = 44100;
@@ -788,7 +711,6 @@ public partial class GameLauncher : Control
         for (int i = 0; i < count; i++)
         {
             float t = i / (float)Rate;
-            // Fade the last 10 ms to silence.
             float tail = Math.Min(1f, (count - i) / (Rate * 0.01f));
             short sample = (short)(Math.Clamp(wave(t) * tail, -1f, 1f) * 32767);
             data[i * 2] = (byte)(sample & 0xFF);
@@ -804,8 +726,6 @@ public partial class GameLauncher : Control
         };
     }
 
-    // --- Top right: language switch and settings ---------------------------------------------------
-
     private void AddTopBar()
     {
         const float Top = 44;
@@ -817,7 +737,6 @@ public partial class GameLauncher : Control
         cog.Pressed += ShowSettings;
         _stage.AddChild(cog);
 
-        // English | 日本語: the language games start in (the original is English only).
         var group = new ButtonGroup();
         _japanese = MakeButton("日本語", new Vector2(88, Height), true);
         _japanese.ButtonGroup = group;
@@ -861,7 +780,6 @@ public partial class GameLauncher : Control
         _credits.AddThemeFontOverride("font", _jp ? _japaneseFont : _latinLight);
         if (changed && _settings != null)
         {
-            // Rebuild the open window (settings or credits) in the new language.
             bool credits = _creditsOpen;
             CloseSettings();
             if (credits)
@@ -875,7 +793,6 @@ public partial class GameLauncher : Control
         }
     }
 
-    /// <summary>A cog: eight teeth round a ring.</summary>
     private static void DrawCog(CanvasItem canvas, Vector2 centre, float radius, Color color)
     {
         for (int k = 0; k < 8; k++)
@@ -932,8 +849,6 @@ public partial class GameLauncher : Control
         box.ContentMarginBottom = 6;
         return box;
     }
-
-    // --- Credits -------------------------------------------------------------------------------
 
     private void ShowCredits(bool quiet)
     {
@@ -1025,8 +940,6 @@ public partial class GameLauncher : Control
         _stage.AddChild(overlay);
     }
 
-    // --- Settings: each game's folder ----------------------------------------------------------
-
     private void ShowSettings() => ShowSettings(quiet: false);
 
     private void ShowSettings(bool quiet)
@@ -1074,7 +987,7 @@ public partial class GameLauncher : Control
         {
             _soundEffects = on;
             GameIdentity.LauncherSoundEffects = on;
-            PlaySound(_hoverSound); // heard only when turned on
+            PlaySound(_hoverSound);
         };
         var soundRow = new HBoxContainer();
         soundRow.AddChild(sound);
@@ -1234,7 +1147,6 @@ public partial class GameLauncher : Control
         RefreshSettings();
     }
 
-    /// <summary>Points a panel at a (new) folder: its art is read again from there.</summary>
     private void SetDirectory(Entry entry, string? directory)
     {
         if (entry.Directory == directory)
@@ -1251,8 +1163,6 @@ public partial class GameLauncher : Control
             LoadArtInBackground(new[] { entry });
         }
     }
-
-    // --- Input ------------------------------------------------------------------------------------
 
     public override void _UnhandledInput(InputEvent input)
     {
@@ -1308,7 +1218,6 @@ public partial class GameLauncher : Control
         entry.PressedAt = _time;
         if (_gameWindow != null)
         {
-            // One game at a time: bring the running one forward.
             _gameWindow.GrabFocus();
 
             return;
@@ -1319,10 +1228,6 @@ public partial class GameLauncher : Control
         OpenGameWindow(entry.Directory, entry.Title);
     }
 
-    /// <summary>
-    /// The game's own window: 800 x 600, scaled like the games' main window was (the picture
-    /// keeps its shape), with the scene player inside. Closing it ends the game.
-    /// </summary>
     private void OpenGameWindow(string? directory, string title)
     {
         var window = new Window
@@ -1347,7 +1252,7 @@ public partial class GameLauncher : Control
             if (IsInsideTree())
             {
                 GetTree().Root.GrabFocus();
-                UpdateLanguageButtons(); // the game may have changed language
+                UpdateLanguageButtons();
             }
         };
         _gameWindow = window;

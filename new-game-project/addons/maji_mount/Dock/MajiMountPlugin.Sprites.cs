@@ -8,7 +8,6 @@ using Nexas.Pac;
 
 namespace MajiRemake.Editor;
 
-/// <summary>The .spm sprite-map viewer: animations (played) and raw patterns, plus PNG export.</summary>
 public partial class MajiMountPlugin
 {
     private const int ModeAnimations = 0;
@@ -25,7 +24,6 @@ public partial class MajiMountPlugin
     private int _spmAnimation;
     private int _spmFrame = -1;
 
-    /// <summary>Reads an .spm and renders every pattern from its PNGs.</summary>
     private (SpmFile Spm, List<Image> Rendered)? RenderSpm(PacEntry entry)
     {
         byte[]? bytes = ReadEntry(entry);
@@ -41,7 +39,6 @@ public partial class MajiMountPlugin
             return null;
         }
 
-        // The PNGs live next to the .spm (System.pac); fall back to the game's search order.
         var sources = new List<Image?>();
         foreach (string imageName in spm.Images)
         {
@@ -74,10 +71,6 @@ public partial class MajiMountPlugin
         return (spm, rendered);
     }
 
-    /// <summary>
-    /// Shows a sprite map's animations (or its raw patterns) as thumbnails; selecting one shows
-    /// it full size and plays it if it has several frames.
-    /// </summary>
     private void OpenSpm(PacEntry entry)
     {
         var result = RenderSpm(entry);
@@ -210,7 +203,6 @@ public partial class MajiMountPlugin
         StepSpmAnimation();
     }
 
-    /// <summary>Shows the next frame of the selected animation and waits for its duration.</summary>
     private void StepSpmAnimation()
     {
         if (_spm == null || _spmPreview == null || _spmAnimation >= _spm.Animations.Count)
@@ -283,7 +275,6 @@ public partial class MajiMountPlugin
         };
     }
 
-    /// <summary>Writes every pattern to extracted/&lt;archive&gt;/&lt;name&gt;/NNN.png.</summary>
     private void ExportSpm(PacEntry entry)
     {
         var result = RenderSpm(entry);

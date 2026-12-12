@@ -8,12 +8,6 @@ using Nexas.Video;
 
 namespace MajiRemake.Player;
 
-/// <summary>
-/// PlayMovie (fn 3: file, volume, ?, skippable). The .mpg comes from Effect.pac or the
-/// game's Movie folder (OP / ED). Video is decoded on one thread a few frames ahead and
-/// drawn with a YUV shader; the MP2 sound track is decoded on another and played as PCM.
-/// Until the sound is ready the movie runs on the wall clock, then it follows the sound.
-/// </summary>
 public partial class ScenePlayer
 {
     private const string YuvShader = @"
@@ -125,7 +119,6 @@ void fragment() {
         }
         catch (ObjectDisposedException)
         {
-            // the movie was stopped while a frame was waiting for room
         }
         catch (Exception exception)
         {
@@ -166,7 +159,6 @@ void fragment() {
         return output;
     }
 
-    /// <summary>Seconds into the movie: the sound's position once it plays, else the wall clock.</summary>
     private double MovieClock()
     {
         if (_movieAudioStarted && _movieAudio != null && _movieAudio.Playing)
@@ -213,7 +205,7 @@ void fragment() {
         MovieFrame? latest = null;
         while (_movieShown <= due && _movieFrames.TryTake(out MovieFrame? frame))
         {
-            latest = frame; // frames that are already late are skipped, only the last is drawn
+            latest = frame;
             _movieShown++;
         }
 
@@ -259,7 +251,6 @@ void fragment() {
         }
     }
 
-    /// <summary>A click, Enter, Escape or Ctrl ends a skippable movie.</summary>
     private bool MovieInput(InputEvent @event)
     {
         if (!_moviePlaying)
@@ -289,7 +280,7 @@ void fragment() {
         _movieStop = true;
         _movieVideoThread?.Join(1000);
         _movieVideoThread = null;
-        _movieAudioThread = null; // finishes on its own; its result is ignored
+        _movieAudioThread = null;
         _movieFrames?.Dispose();
         _movieFrames = null;
         if (_movieAudio != null && IsInstanceValid(_movieAudio))

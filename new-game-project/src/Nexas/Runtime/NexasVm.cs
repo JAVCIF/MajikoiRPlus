@@ -4,7 +4,6 @@ using Nexas.Formats;
 
 namespace Nexas.Runtime;
 
-/// <summary>A value passed to or returned from a built-in: an int or a string.</summary>
 public readonly record struct ScriptValue(bool IsString, int Int, string Text)
 {
     public static ScriptValue Of(int value) => new(false, value, "");
@@ -14,36 +13,20 @@ public readonly record struct ScriptValue(bool IsString, int Int, string Text)
     public override string ToString() => IsString ? "\"" + Text + "\"" : Int.ToString();
 }
 
-/// <summary>What a built-in asks of the VM after it runs.</summary>
 public readonly record struct BuiltinResult(ScriptValue Value, bool Pause)
 {
     public static readonly BuiltinResult Continue = new(ScriptValue.Zero, false);
     public static BuiltinResult Return(int value) => new(ScriptValue.Of(value), false);
     public static BuiltinResult Return(string value) => new(ScriptValue.Of(value), false);
 
-    /// <summary>Stop running until <see cref="NexasVm.Resume"/> is called (click, choice, wait).</summary>
     public static readonly BuiltinResult Wait = new(ScriptValue.Zero, true);
 }
 
-/// <summary>The engine side: built-ins and script loading.</summary>
 public interface INexasHost
 {
     BuiltinResult Call(NexasVm vm, int id, IReadOnlyList<ScriptValue> args);
 }
 
-/// <summary>
-/// The NeXAS script interpreter, ported from MajikoiS.exe (sub_4E5920).
-///
-/// Two registers r0 and r1, a value stack (PUSH/POP), an argument list for calls, int
-/// variables and string variables. Binary ops compute r0 = r1 OP r0. String operands are
-/// references: a value &gt;= 0 is a string constant; a negative value v names
-/// (v ^ 0x80000000): a string variable, or one of the three rotating temporary strings
-/// (0x7FFFFFFC..0x7FFFFFFF). Bit 0x40000000 marks globals, shared by every script.
-/// Jumps set ip to the target and then step past it, as the original does.
-///
-/// Built-ins are called through <see cref="INexasHost"/>; one that returns
-/// <see cref="BuiltinResult.Wait"/> pauses the VM until <see cref="Resume"/>.
-/// </summary>
 public sealed class NexasVm
 {
     private const uint GlobalFlag = 0x40000000;
@@ -69,7 +52,6 @@ public sealed class NexasVm
         _curStrings = _strings;
     }
 
-    // Script functions run in frames: their own code, string constants and locals.
     private sealed record Frame(int[] Code, List<string>? Constants, Dictionary<uint, int> Ints,
         Dictionary<uint, string> Strings, int ReturnIp);
 
@@ -78,10 +60,8 @@ public sealed class NexasVm
     private Dictionary<uint, string> _curStrings;
     private List<string>? _curConstants;
 
-    /// <summary>True while a script function runs (saving is not offered then).</summary>
     public bool InFunction => _frames.Count > 0;
 
-    /// <summary>Label n's argument variables (from the label records), or none.</summary>
     public int[] LabelParameters(int label)
     {
         if (_script != null)
@@ -98,7 +78,6 @@ public sealed class NexasVm
         return Array.Empty<int>();
     }
 
-    /// <summary>Puts call arguments into a label's parameter variables (99999 = not given).</summary>
     public void SetLabelArguments(int label, IReadOnlyList<ScriptValue> args, int firstArgument)
     {
         int[] parameters = LabelParameters(label);
@@ -124,7 +103,6 @@ public sealed class NexasVm
             }
             else if (!value.IsString && defaults != null && i < defaults.Length)
             {
-                // Majikoi.exe sub_51F6B0: the placeholder takes the label's default.
                 SetInt(parameters[i], defaults[i]);
             }
         }
@@ -149,7 +127,7 @@ public sealed class NexasVm
             }
         }
 
-        _ip = -1; // the step that made the call moves on to instruction 0
+        _ip = -1;
     }
 
     private void LeaveFunction()
@@ -163,7 +141,6 @@ public sealed class NexasVm
         _r[0] = 0;
     }
 
-    /// <summary>Globals (0x40000000 variables) live on across scripts.</summary>
     public Dictionary<uint, int> Globals { get; } = new();
 
     public Dictionary<uint, string> GlobalStrings { get; } = new();
@@ -174,32 +151,14 @@ public sealed class NexasVm
     public bool Paused => _paused;
     public int InstructionPointer => _ip;
 
-    /// <summary>Written for every call the host does not handle, and for VM problems.</summary>
     public Action<string>? Log { get; set; }
 
-    /// <summary>
-    /// A call takes only its own arguments off the argument stack, leaving the ones pushed
-    /// before it for the call that encloses it, as the engine's op 7 does (majikoiA1.exe
-    /// sub_4ED1A0 pops exactly argc values). Needed for nested calls such as
-    /// LayerMove(0, 0, (800 - LayerWidth(0)) / 2, ...). Set for Majikoi A-1; Majikoi S and the
-    /// original still clear the whole stack after a call, as they always have here.
-    /// </summary>
     public bool PopOnlyCallArgs { get; set; }
 
-    /// <summary>
-    /// Majikoi A-4's op numbering (main.bin sub_58FBB0). It adds 47, an unsigned shift right
-    /// (r0 = (uint)r1 >> r0), and 58, its compound form (vars[a] = (uint)vars[a] >> r0); the
-    /// compound ops S numbers 47-56 are 48-57 there, and 61-66 (to text, return, jump, jump if
-    /// zero / not zero, text to number) are 63-68. Everything below 47 is unchanged.
-    /// </summary>
     public bool A4Ops { get; set; }
 
     private readonly Stack<int> _calls = new();
 
-    /// <summary>
-    /// Finds LABEL n (op 27, arg n) in the main code. System.bin's entry points are labels:
-    /// System.dat names them as "System.bin", 0 / 1 / 2 / ... Returns -1 if absent.
-    /// </summary>
     public int FindLabel(int label)
     {
         int[] code = _frames.Count > 0 ? _frames.ToArray()[^1].Code : _code;
@@ -214,11 +173,6 @@ public sealed class NexasVm
         return -1;
     }
 
-    /// <summary>
-    /// fn 65: runs the code at a label as a subroutine; fn 66 (<see cref="ReturnFromLabel"/>)
-    /// comes back to the instruction after the call. Both use one call-depth counter in
-    /// MajikoiS.exe (sub_58F320 / sub_58F060). Returns false when the label does not exist.
-    /// </summary>
     public bool CallLabel(int label)
     {
         int at = FindLabel(label);
@@ -228,11 +182,10 @@ public sealed class NexasVm
         }
 
         _calls.Push(_ip + 1);
-        _ip = at - 1; // the step after this call lands on the label itself
+        _ip = at - 1;
         return true;
     }
 
-    /// <summary>fn 63: continues at a label (no return).</summary>
     public bool JumpLabel(int label)
     {
         int at = FindLabel(label);
@@ -245,7 +198,6 @@ public sealed class NexasVm
         return true;
     }
 
-    /// <summary>fn 66: back to the instruction after the last fn 65; false if none is pending.</summary>
     public bool ReturnFromLabel()
     {
         if (_calls.Count == 0)
@@ -257,7 +209,6 @@ public sealed class NexasVm
         return true;
     }
 
-    /// <summary>Loads a script: runs its start-up block at once, then prepares the main code.</summary>
     public void Load(NexasScript script, string name, int label = -1)
     {
         _script = script;
@@ -301,7 +252,6 @@ public sealed class NexasVm
         }
     }
 
-    /// <summary>Everything needed to continue a script later (save files).</summary>
     public sealed class State
     {
         public string Script { get; set; } = "";
@@ -316,7 +266,6 @@ public sealed class NexasVm
         public List<int> Calls { get; set; } = new();
     }
 
-    /// <summary>Snapshot of the running script (globals are saved separately, per install).</summary>
     public State Capture()
     {
         var calls = new List<int>(_calls);
@@ -338,7 +287,6 @@ public sealed class NexasVm
         };
     }
 
-    /// <summary>Puts a snapshot back into the loaded script and leaves the VM paused.</summary>
     public void Restore(State state)
     {
         _ip = state.Ip;
@@ -378,7 +326,6 @@ public sealed class NexasVm
         _paused = true;
     }
 
-    /// <summary>Continues after a pause; value becomes r0 (the paused built-in's result).</summary>
     public void Resume(ScriptValue value)
     {
         if (!_paused)
@@ -390,7 +337,6 @@ public sealed class NexasVm
         _r[0] = value.IsString ? NewTemp(value.Text) : value.Int;
     }
 
-    /// <summary>Runs until a pause, the end, or the step budget runs out. Returns steps taken.</summary>
     public int Run(int budget, bool ignoreWaits = false)
     {
         int steps = 0;
@@ -415,10 +361,6 @@ public sealed class NexasVm
         return steps;
     }
 
-    /// <summary>
-    /// True for the original Majikoi's scripts (Majikoi.exe): a different op set, see
-    /// <see cref="StepLegacy"/>. Majikoi S scripts never take that path.
-    /// </summary>
     public bool Legacy { get; private set; }
 
     private void Step(bool ignoreWaits)
@@ -513,23 +455,12 @@ public sealed class NexasVm
             case 64: if (r[0] == 0) { _ip = arg; } break;
             case 65: if (r[0] != 0) { _ip = arg; } break;
             case 66: r[arg & 1] = int.TryParse(StringAt(r[0]), out int parsed) ? parsed : 0; break;
-            default: break; // 27 SCOPE, 29 MSG, 44 LINE and unused ops do nothing here.
+            default: break;
         }
 
         _ip++;
     }
 
-    /// <summary>
-    /// One op of the original Majikoi's VM (Majikoi.exe sub_51FA10; r0 = +504, r1 = +508).
-    /// Arithmetic, compares, ARG / PUSH / POP / CALL work as in S. Differences:
-    ///   8  GETVAR r[a] = vars[r[a]]        14 / 47-56 vars[a] (op)= r0
-    ///   29 MSG id: a checkpoint (read flags, returns from calls)   44 LINE: ignored
-    ///   Jumps go to marker ops found by value, not to addresses:
-    ///   1 GOTO / 2 JZ m -> op 3 (searched backwards, then forwards; m | 0xFFFF lands after it)
-    ///   31 -> op 30, 37 -> op 36, 42 -> op 41 (searched from the top)
-    ///   33 JZ -> op 32, 58 -> op 57, 59 GOTO / 39 JZ -> op 38 (searched forwards)
-    ///   27 LABEL (targets of script jumps / calls), 28 WAIT.
-    /// </summary>
     private void StepLegacy(bool ignoreWaits)
     {
         int op = _code[_ip * 2];
@@ -599,16 +530,14 @@ public sealed class NexasVm
             case 42: LegacyJumpFromTop(41, arg); break;
             case 58: LegacyJumpForward(57, arg); break;
             case 59: LegacyJumpForward(38, arg); break;
-            default: break; // 3, 27, 30, 32, 36, 38, 40, 41, 44, 57: markers and line numbers.
+            default: break;
         }
 
         _ip++;
     }
 
-    /// <summary>The last op 29 checkpoint passed (original Majikoi).</summary>
     public int LastCheckpoint { get; private set; } = -1;
 
-    /// <summary>Majikoi.exe sub_51F040: ops 1 / 2 to an op 3 marker.</summary>
     private void LegacyBlockJump(int target)
     {
         int n = _code.Length / 2;
@@ -622,7 +551,7 @@ public sealed class NexasVm
             int value = _code[i * 2 + 1];
             if (value == target)
             {
-                _ip = i - 1; // lands on the marker
+                _ip = i - 1;
                 return;
             }
 
@@ -648,7 +577,7 @@ public sealed class NexasVm
 
             if (value == (target | 0xFFFF))
             {
-                _ip = i; // lands just after the block end
+                _ip = i;
                 return;
             }
         }
@@ -680,7 +609,6 @@ public sealed class NexasVm
         }
     }
 
-    /// <summary>Original Majikoi: the instruction of the op 29 checkpoint with this id, or -1.</summary>
     public int FindCheckpoint(int id)
     {
         for (int i = 0; i + 1 < _code.Length; i += 2)
@@ -748,8 +676,6 @@ public sealed class NexasVm
             _paused = true;
         }
     }
-
-    // --- Variables and strings ------------------------------------------------------------
 
     private void Assign(int op, int arg)
     {
@@ -833,7 +759,6 @@ public sealed class NexasVm
         }
     }
 
-    /// <summary>The text a string operand refers to.</summary>
     public string StringAt(int value)
     {
         if (value >= 0)
@@ -851,7 +776,6 @@ public sealed class NexasVm
         return GetString(key);
     }
 
-    /// <summary>Stores a string in the next temporary slot (1..3) and returns its operand.</summary>
     private int NewTemp(string text)
     {
         int slot = _tempSlot;

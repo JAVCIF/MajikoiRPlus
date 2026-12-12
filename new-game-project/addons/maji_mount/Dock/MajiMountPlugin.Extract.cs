@@ -6,13 +6,11 @@ using Nexas.Pac;
 
 namespace MajiRemake.Editor;
 
-/// <summary>Extracting files to res://extracted/&lt;Archive&gt;/ (or the folder in Project Settings).</summary>
 public partial class MajiMountPlugin
 {
     private ConfirmationDialog? _confirm;
     private Action? _confirmed;
 
-    /// <summary>Reads an entry, logging failures; null when it could not be read.</summary>
     private static byte[]? ReadEntry(PacEntry entry)
     {
         try
@@ -96,7 +94,6 @@ public partial class MajiMountPlugin
         return WriteFile(destination, bytes) ? destination : null;
     }
 
-    /// <summary>extracted/&lt;Archive&gt;, created on demand.</summary>
     private string ExtractFolder(PacEntry entry)
     {
         string folder = EnsureExtractRoot().PathJoin(entry.Archive.Name);
@@ -104,7 +101,6 @@ public partial class MajiMountPlugin
         return folder;
     }
 
-    /// <summary>extracted/&lt;Archive&gt;/&lt;file name without extension&gt;, for multi-file exports.</summary>
     private string ExportFolder(PacEntry entry)
     {
         string folder = ExtractFolder(entry).PathJoin(entry.Name.GetBaseName().SafeFileName());
@@ -152,10 +148,6 @@ public partial class MajiMountPlugin
         return ProjectSettings.GlobalizePath(configured);
     }
 
-    /// <summary>
-    /// Creates the extract folder. Inside the project it gets a .gdignore, so Godot does not
-    /// import thousands of extracted files.
-    /// </summary>
     private static string EnsureExtractRoot()
     {
         string root = ExtractRoot();

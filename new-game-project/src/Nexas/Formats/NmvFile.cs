@@ -7,25 +7,11 @@ using Godot;
 
 namespace Nexas.Formats;
 
-/// <summary>
-/// A NeXAS .nmv animation ("CWaveDecodeNMV" in the engine).
-///
-/// Layout:
-///   u8 version (3)  u8 mode (0 = pictures only, 2 = pictures with Ogg Vorbis audio)
-///   then chunks, each starting with a 4-byte tag:
-///     "GraF"  u32 width, u32 height, u8 bytes per pixel, u32 size, data[size]   frame at 0 ms
-///     "GraK"  u32 time in ms,                            u32 size, data[size]   later frames
-///     "OggS"  a standard Ogg page (the audio track, interleaved)
-///
-/// Every frame is complete (no deltas). Its data is zlib; unpacked it is width × height
-/// alpha bytes, stored bottom-up like a Windows DIB, followed by a top-down JPEG holding
-/// the colour. Without an alpha plane the data is the JPEG alone.
-/// </summary>
 public sealed class NmvFile
 {
-    private const uint TagFull = 0x46617247; // "GraF"
-    private const uint TagKey = 0x4B617247;  // "GraK"
-    private const uint TagOgg = 0x5367674F;  // "OggS"
+    private const uint TagFull = 0x46617247;
+    private const uint TagKey = 0x4B617247;
+    private const uint TagOgg = 0x5367674F;
 
     private byte[] _bytes = Array.Empty<byte>();
 
@@ -40,7 +26,6 @@ public sealed class NmvFile
     public int BytesPerPixel { get; private set; }
     public List<FrameInfo> Frames { get; } = new();
 
-    /// <summary>The Ogg pages, concatenated: a playable Ogg Vorbis stream (empty without audio).</summary>
     public byte[] Audio { get; private set; } = Array.Empty<byte>();
 
     public string Error { get; private set; } = "";
@@ -111,7 +96,6 @@ public sealed class NmvFile
             }
             else
             {
-                // The engine resyncs by scanning forward a byte at a time.
                 p++;
             }
         }
@@ -135,7 +119,6 @@ public sealed class NmvFile
         return true;
     }
 
-    /// <summary>Length in ms: the last frame's time plus one frame interval.</summary>
     public int DurationMs
     {
         get
@@ -153,7 +136,6 @@ public sealed class NmvFile
     public double FramesPerSecond =>
         Frames.Count < 2 || Frames[^1].Time <= 0 ? 0 : (Frames.Count - 1) * 1000.0 / Frames[^1].Time;
 
-    /// <summary>Index of the frame shown at the given time.</summary>
     public int FrameAt(int timeMs)
     {
         int low = 0, high = Frames.Count - 1;
@@ -173,7 +155,6 @@ public sealed class NmvFile
         return low;
     }
 
-    /// <summary>Splits a frame into its colour (JPEG) and alpha plane (top-down); null on failure.</summary>
     public DecodedFrame? DecodeFrame(int index)
     {
         FrameInfo info = Frames[index];

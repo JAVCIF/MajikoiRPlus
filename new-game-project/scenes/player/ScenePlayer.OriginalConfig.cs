@@ -4,19 +4,8 @@ using Godot;
 
 namespace MajiRemake.Player;
 
-// The original's MESSAGE and SOUND config settings that change how text looks and which
-// voices play: font (arrows, rows 135 / 136), gradation (137-140), bold (141-143), border
-// (144-146), shadow (147-149), the sample message (129), the text colours (200-243, one
-// group of four rows per fontcolor.dat row: R, G, B, Default) and the voice switches
-// (244-272, one per char.dat voice group).
 public partial class ScenePlayer
 {
-    // --- Colours -------------------------------------------------------------------------------
-    //
-    // char.dat: name, fontcolor.dat row, voice group. A speaker missing from char.dat takes
-    // the "Minor Characters" colour (row 9). Colour values are 0-16 (x 16 = 0-255); the
-    // config sliders keep them as 0-100 %.
-
     private const int MinorCharactersColor = 9;
 
     private object[]? CharacterRow(string name)
@@ -55,7 +44,6 @@ public partial class ScenePlayer
         return new Color(Part(0), Part(1), Part(2));
     }
 
-    /// <summary>The colour of a speaker's text in the original; null for narration.</summary>
     private Color? OriginalSpeakerColor(string name)
     {
         if (name.Length == 0)
@@ -67,12 +55,6 @@ public partial class ScenePlayer
         return OriginalFontColor(colorRow);
     }
 
-    // --- Voices --------------------------------------------------------------------------------
-
-    /// <summary>
-    /// A voice file name starts with the char.dat row (0001 = Momoyo); its voice group
-    /// (column 2) is switch 244 + group on the SOUND page. Yamato (-1) has no switch.
-    /// </summary>
     private bool OriginalVoiceAllowed(string voice)
     {
         if (voice.Length < 4 || !int.TryParse(voice.AsSpan(0, 4), out int character) ||
@@ -85,11 +67,9 @@ public partial class ScenePlayer
         return OgConfig(244 + group, 1) != 0;
     }
 
-    // --- Font and its options ------------------------------------------------------------------
-
     private static readonly string[] OriginalFontChoices =
     {
-        "", // the game's own (System.dat F13, from its font folder)
+        "",
         "MS Gothic", "MS Mincho", "Meiryo", "Yu Gothic", "Arial", "Segoe UI", "Times New Roman",
     };
 
@@ -101,13 +81,12 @@ public partial class ScenePlayer
         ? (_game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0][13] is string own && own.Length > 0 ? own : "MotoyaLMaruM")
         : OriginalFontChoices[index];
 
-    /// <summary>The story text's font: the chosen one, made bolder when Bold asks.</summary>
     private Font OriginalTextFont
     {
         get
         {
             int index = OriginalFontIndex;
-            int bold = OgConfig(141, 141) - 141; // 0 none, 1 slightly, 2 heavily
+            int bold = OgConfig(141, 141) - 141;
             string key = $"{index}:{bold}";
             if (_ogFontCache.TryGetValue(key, out Font? cached))
             {
@@ -123,18 +102,12 @@ public partial class ScenePlayer
         }
     }
 
-    /// <summary>Border: none / weak / strong (rows 144-146).</summary>
     private int OriginalBorderSize => OgConfig(144, 146) switch { 144 => 0, 145 => 3, _ => 5 };
 
-    /// <summary>Shadow: none / light / heavy (rows 147-149).</summary>
     private int OriginalShadowOffset => OgConfig(147, 148) switch { 147 => 0, 149 => 2, _ => 1 };
 
     private static Shader? _gradationShader;
 
-    /// <summary>
-    /// Gradation (rows 137-140: none / dark / standard / bright): each line is lit towards
-    /// its top and shaded towards its bottom, line by line (line height in the label).
-    /// </summary>
     private ShaderMaterial? OriginalGradation(int lineHeight)
     {
         (float top, float bottom) = OgConfig(137, 139) switch
@@ -174,7 +147,6 @@ public partial class ScenePlayer
         return material;
     }
 
-    /// <summary>After a text setting changes: the message, the name and the sample follow it.</summary>
     private void RefreshOriginalTextLook()
     {
         if (!_originalGame)
@@ -189,9 +161,6 @@ public partial class ScenePlayer
         }
     }
 
-    // --- Config page pieces ----------------------------------------------------------------------
-
-    /// <summary>One-picture config buttons: font arrows, and the colour rows' Default.</summary>
     private void OriginalConfigButton(int row, Action? onClosed)
     {
         if (row == 135 || row == 136)
@@ -223,10 +192,6 @@ public partial class ScenePlayer
 
     private readonly Dictionary<int, Label> _ogColorNames = new();
 
-    /// <summary>
-    /// The text colour rows' name boxes (x 30-149, 18 high, centred on the row): each
-    /// fontcolor.dat name in its own colour, following its sliders as they move.
-    /// </summary>
     private void AddOriginalColorNames(Control sheet, float pageTop)
     {
         _ogColorNames.Clear();
@@ -252,8 +217,6 @@ public partial class ScenePlayer
                 Text = name,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                // The box: x 30-149, y row-9 to row+8; label centring counts the descender,
-                // so it sits 1 px higher to look centred.
                 Position = new Vector2(30, y - 10),
                 Size = new Vector2(120, 18),
                 MouseFilter = MouseFilterEnum.Ignore,
@@ -268,7 +231,6 @@ public partial class ScenePlayer
         }
     }
 
-    /// <summary>A colour slider moved: its row's name takes the new colour at once.</summary>
     private void UpdateOriginalColorName(int colorRow)
     {
         if (_ogColorNames.TryGetValue(colorRow, out Label? label) && IsInstanceValid(label))
@@ -277,7 +239,6 @@ public partial class ScenePlayer
         }
     }
 
-    /// <summary>The chosen font's name in the Font box (configstring.dat row 1: 470, 480).</summary>
     private void AddOriginalFontName(Control sheet, float pageTop)
     {
         const int x = 470, y = 480;
@@ -298,15 +259,9 @@ public partial class ScenePlayer
         sheet.AddChild(label);
     }
 
-    // --- Sample message (row 129) --------------------------------------------------------------
-
     private Label? _ogSample;
     private Tween? _ogSampleTween;
 
-    /// <summary>
-    /// The sample box under the text options: System.dat F27 typed out at the message speed
-    /// in the current look, over and over. Clicking it turns it on or off (row 129).
-    /// </summary>
     private void AddOriginalSample(Control sheet, int row, Vector2 at)
     {
         string text = _game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0][27] is string sample && sample.Length > 0

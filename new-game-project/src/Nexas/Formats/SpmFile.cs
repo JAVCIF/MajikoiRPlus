@@ -5,26 +5,6 @@ using Godot;
 
 namespace Nexas.Formats;
 
-/// <summary>
-/// A NeXAS sprite map (.spm, "SPM VER-2.00"): pictures cut out of PNGs, plus animations.
-///
-/// Layout as MajikoiS.exe reads it (sub_5347F0):
-///   "SPM VER-2.00\0"
-///   u32 pattern count, then per pattern:
-///     u32 part count, u32 width, u32 height, i32 left, top, right, bottom, 3 × u32,
-///     u32 extra-data mask (0 in every Majikoi S file; other values are not supported)
-///     per part (14 × i32): image index, destination left, top, right, bottom,
-///       width, height, source left, top, right, bottom, then three flags (usually 0, 256, 0)
-///   u32 image count, zero-ended file names (Shift-JIS), e.g. "MessageWindow.png"
-///   u32 layers per frame, u32 animation count, then per animation:
-///     zero-ended name (Shift-JIS, often empty), u32 frame count, 2 × u32,
-///     per frame: u32 duration (engine frames, 1/60 s), layers × i32 pattern index
-/// Some files repeat the animation table after the first; the engine reads only one.
-///
-/// A pattern is drawn by copying each part's source rectangle from its image to the
-/// destination rectangle; destinations are relative to the pattern's origin, so the
-/// top-left of the pattern is (left, top).
-/// </summary>
 public sealed class SpmFile
 {
     private const string Magic = "SPM VER-2.00";
@@ -43,7 +23,6 @@ public sealed class SpmFile
     public List<Pattern> Patterns { get; } = new();
     public List<string> Images { get; } = new();
 
-    /// <summary>Patterns drawn per animation frame (1 in every Majikoi S file).</summary>
     public int Layers { get; private set; } = 1;
 
     public List<Animation> Animations { get; } = new();
@@ -122,7 +101,6 @@ public sealed class SpmFile
         return true;
     }
 
-    /// <summary>Animations are optional extras: a damaged table just leaves the list short.</summary>
     private void ReadAnimations()
     {
         if (_p + 8 > _bytes.Length)
@@ -171,7 +149,6 @@ public sealed class SpmFile
         }
     }
 
-    /// <summary>Draws a pattern onto a transparent image; sources holds one RGBA8 image (or null) per image name.</summary>
     public Image Render(int index, IReadOnlyList<Image?> sources)
     {
         Pattern pattern = Patterns[index];
@@ -190,7 +167,6 @@ public sealed class SpmFile
         return canvas;
     }
 
-    /// <summary>Draws one animation frame: its layers stacked on one canvas, aligned on their origins.</summary>
     public Image RenderFrame(Frame frame, IReadOnlyList<Image> rendered)
     {
         Rect2I area = default;

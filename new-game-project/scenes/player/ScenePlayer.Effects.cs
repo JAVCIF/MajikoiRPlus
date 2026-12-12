@@ -5,12 +5,6 @@ using Nexas.Runtime;
 
 namespace MajiRemake.Player;
 
-/// <summary>
-/// Screen effects the scenes use often: colour of the scene (fn 109), flashes (fn 179 / 180),
-/// shakes of the screen (fn 181), a character (fn 243) or a layer (fn 309), and the 3-D
-/// flip of a layer (fn 306). Times are 1/100 s, as everywhere in the scripts (the exe turns
-/// them into frames as 3t/5 at 60 fps).
-/// </summary>
 public partial class ScenePlayer
 {
     private Node2D _shaker = null!;
@@ -28,7 +22,6 @@ public partial class ScenePlayer
     private readonly List<Shake> _shakes = new();
     private readonly Random _random = new();
 
-    /// <summary>Called from BuildUi: the shaker sits between the stage and the picture layers.</summary>
     private void BuildEffects()
     {
         _shaker = new Node2D();
@@ -36,12 +29,10 @@ public partial class ScenePlayer
         _stage.MoveChild(_shaker, _layers.GetIndex());
         _layers.Reparent(_shaker, false);
 
-        // Flash colour: over pictures and characters, under the message window.
         _flash = new ColorRect { Size = Screen, ZIndex = 450, MouseFilter = MouseFilterEnum.Ignore, Color = new Color(1, 1, 1, 0) };
         _stage.AddChild(_flash);
     }
 
-    /// <summary>fn 109 (visual.dat row, ...): the scene's colour, from the row's R, G, B.</summary>
     private void ScreenColor(int visual)
     {
         object[]? row = _game?.VisualRow(visual);
@@ -53,7 +44,6 @@ public partial class ScenePlayer
         _layers.Modulate = new Color(r / 255f, g / 255f, b / 255f);
     }
 
-    /// <summary>fn 180 / 179 (time, r, g, b, on): fades a colour in over the scene (on) or out.</summary>
     private BuiltinResult Flash(int time, int r, int g, int b, bool on)
     {
         var target = new Color(r / 255f, g / 255f, b / 255f, on ? 1 : 0);
@@ -78,7 +68,6 @@ public partial class ScenePlayer
         return BuiltinResult.Continue;
     }
 
-    /// <summary>Starts shaking a node: amplitude in pixels for time/100 s, easing out.</summary>
     private BuiltinResult StartShake(CanvasItem? target, int time, float amplitude, bool wait)
     {
         if (target == null || time <= 0 || amplitude <= 0)
@@ -134,7 +123,6 @@ public partial class ScenePlayer
         }
     }
 
-    /// <summary>Moves a sprite's drawing offset (so tweens of its position are untouched).</summary>
     private static void ApplyShake(Shake shake, Vector2 offset)
     {
         switch (shake.Target)
@@ -150,7 +138,6 @@ public partial class ScenePlayer
         shake.Applied = offset;
     }
 
-    /// <summary>fn 306 (layer, time, x°, y°, ?, wait): turns a layer about its x / y axis.</summary>
     private BuiltinResult LayerFlip(int id, int time, int degreesX, int degreesY, int wait)
     {
         Sprite2D? sprite = Layer(id);

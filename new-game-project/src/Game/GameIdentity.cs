@@ -7,7 +7,6 @@ using Nexas.Pac;
 
 namespace MajiRemake.Game;
 
-/// <summary>The games the port knows.</summary>
 public enum GameId
 {
     Unknown,
@@ -21,13 +20,6 @@ public enum GameId
     Plus,
 }
 
-/// <summary>
-/// Tells which game a folder holds, and remembers the folder chosen for each game (the
-/// launcher's cog). A folder is recognised by the SHA-256 of its program (the original's
-/// Majikoi.exe, S's MajikoiS.exe, A-1 to A-5's main.bin), so Majikoi S can never be taken for
-/// A-1 or the other way round. A version not in the table (another edition or patch) is told
-/// apart by the game's own files instead, as the folder search does.
-/// </summary>
 public static class GameIdentity
 {
     private const string ChosenFile = "user://maji_launcher.cfg";
@@ -49,10 +41,6 @@ public static class GameIdentity
         (GameId.Plus, "まじこいＡ－Ｐ.exe", 4959232, "963f94db44b7fdb4ac661e86c455cd03b8b4206e87c8e04be6568a425e10298c"),
     };
 
-    /// <summary>
-    /// What <see cref="Identify"/> found: the game, the folder it is in, whether a known hash
-    /// proved it, and (when set) why the folder cannot be used even so.
-    /// </summary>
     public readonly record struct Result(GameId Game, string Directory, bool ByHash, string? Problem = null);
 
     public static string Name(GameId game) => game switch
@@ -68,10 +56,6 @@ public static class GameIdentity
         _ => "an unknown game",
     };
 
-    /// <summary>
-    /// The game in a folder, or in one of the folders directly inside it (a game is often one
-    /// folder down, e.g. A-5's "[ENG] Majikoi A-5").
-    /// </summary>
     public static Result Identify(string directory)
     {
         Result here = IdentifyHere(directory);
@@ -93,7 +77,6 @@ public static class GameIdentity
         }
         catch (Exception)
         {
-            // Unreadable folder: nothing found.
         }
 
         return new Result(GameId.Unknown, directory, false);
@@ -115,7 +98,6 @@ public static class GameIdentity
             }
         }
 
-        // Not a version in the table: the games' own files tell them apart.
         GameId game = GameData.IsPlusGame(directory) ? GameId.Plus
             : GameData.IsOriginalGame(directory) ? GameId.Original
             : GameData.IsA5Game(directory) ? GameId.A5
@@ -128,11 +110,6 @@ public static class GameIdentity
         return Checked(new Result(game, directory, false));
     }
 
-    /// <summary>
-    /// Majikoi S's program next to another game's data: its Script.pac must hold S's own
-    /// scripts (a1_0500_0.bin). A folder with the original Majikoi's Script.pac and Config.pac
-    /// copied in runs with the wrong tables (no character pictures).
-    /// </summary>
     private static Result Checked(Result found)
     {
         if (found.Game != GameId.S || ArchiveHas(found.Directory, "Script.pac", "a1_0500_0.bin"))
@@ -195,9 +172,6 @@ public static class GameIdentity
         return hash;
     }
 
-    // --- Folders chosen in the launcher ---------------------------------------------------------
-
-    /// <summary>The folder chosen for a game (launcher cog), when it still exists.</summary>
     public static string? ChosenDirectory(GameId game)
     {
         var config = new ConfigFile();
@@ -213,12 +187,11 @@ public static class GameIdentity
     public static void SetChosenDirectory(GameId game, string directory)
     {
         var config = new ConfigFile();
-        config.Load(ChosenFile); // missing is fine: starts empty
+        config.Load(ChosenFile);
         config.SetValue(ChosenSection, Key(game), directory);
         config.Save(ChosenFile);
     }
 
-    /// <summary>Clears a chosen folder: the game is looked for in the usual places again.</summary>
     public static void ClearChosenDirectory(GameId game)
     {
         var config = new ConfigFile();
@@ -231,9 +204,6 @@ public static class GameIdentity
 
     private static string Key(GameId game) => game.ToString().ToLowerInvariant();
 
-    // --- The launcher's language switch ---------------------------------------------------------
-
-    /// <summary>The launcher's sound effects (hover tick, start click), on unless turned off.</summary>
     public static bool LauncherSoundEffects
     {
         get
@@ -250,10 +220,6 @@ public static class GameIdentity
         }
     }
 
-    /// <summary>
-    /// The language games start in ("en" or "ja"), set by the launcher's switch and by a
-    /// game's own language setting. English until set.
-    /// </summary>
     public static string PreferredLanguage
     {
         get

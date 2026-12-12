@@ -3,12 +3,6 @@ using System.IO;
 
 namespace Nexas.Pac;
 
-/// <summary>
-/// The Huffman coder NeXAS uses for PAC file tables.
-/// The tree is stored in front of the data: a 1 bit is an inner node (left subtree, then right
-/// subtree), a 0 bit is a leaf followed by an 8-bit symbol. Bits are read most significant first.
-/// While decoding, a 0 bit takes the left branch and a 1 bit takes the right one.
-/// </summary>
 internal static class PacHuffman
 {
     private const int MaxNodes = 512;

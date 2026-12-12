@@ -6,7 +6,6 @@ using Nexas.Pac;
 
 namespace MajiRemake.Editor;
 
-/// <summary>The game:// root in the FileSystem dock: injection, lazy folders, signal hand-off.</summary>
 public partial class MajiMountPlugin
 {
     private const string PlaceholderMeta = "__maji_placeholder__";
@@ -19,7 +18,6 @@ public partial class MajiMountPlugin
     private TreeItem? _rootItem;
     private readonly List<TreeItem> _pending = new();
     private readonly HashSet<string> _expanded = new();
-
 
     private Tree? ResolveTree()
     {
@@ -186,7 +184,6 @@ public partial class MajiMountPlugin
         }
     }
 
-    /// <summary>game:// holds one folder per .pac.</summary>
     private void PopulateGame(TreeItem parent)
     {
         Tree? tree = ResolveTree();
@@ -262,14 +259,6 @@ public partial class MajiMountPlugin
 
     private static string Meta(TreeItem item) => item.GetMetadata(0).AsString();
 
-    // --- Input on our items ---------------------------------------------------------------
-    //
-    // The dock's handlers for item_activated / item_mouse_selected / multi_selected are
-    // native callables that C# cannot hold, so they cannot be taken over. Instead, clicks
-    // and keys on game:// items are handled here, in the tree's gui_input signal, which
-    // runs before the Tree itself. Accepting the event keeps it from the Tree, so the
-    // dock never sees our items and its res:// items work as before.
-
     private void OnTreeGuiInput(InputEvent @event)
     {
         Tree? tree = _hookedTree;
@@ -291,7 +280,6 @@ public partial class MajiMountPlugin
                 return;
             }
 
-            // Clicks on the fold arrow still go to the Tree; it only folds, never selects.
             if (mouse.ButtonIndex == MouseButton.Left && OnFoldArrow(tree, item, mouse.Position))
             {
                 return;
@@ -333,7 +321,6 @@ public partial class MajiMountPlugin
         }
     }
 
-    /// <summary>Selects one item without the Tree emitting signals the dock would act on.</summary>
     private static void SelectQuietly(Tree tree, TreeItem item)
     {
         if (!item.IsSelectable(0))
@@ -348,7 +335,6 @@ public partial class MajiMountPlugin
         tree.QueueRedraw();
     }
 
-    /// <summary>Whether a click lands on the item's fold arrow (Tree folds when x is within one indent).</summary>
     private static bool OnFoldArrow(Tree tree, TreeItem item, Vector2 position)
     {
         if (item.GetFirstChild() == null)

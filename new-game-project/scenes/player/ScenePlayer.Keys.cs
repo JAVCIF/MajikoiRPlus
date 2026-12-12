@@ -4,13 +4,6 @@ using Godot;
 
 namespace MajiRemake.Player;
 
-// Key config (Config → Keys tab, button.dat 222-260):
-//   222-225 keyboard A-D, 226-229 gamepad A-D, 230-236 shortcut keys (panic, speed, screenshot,
-//   screen mode, save, load, config): a box (cursor picture 248) showing the assigned key; click
-//   it, then press the key (right-click cancels).
-//   237-260: what right click, middle click, B, C, Ctrl and Shift do: close window / auto /
-//   skip read text / skip everything (radio groups, first row of each is the key).
-// A advances like a left click, B and C run their function, D opens the backlog.
 public partial class ScenePlayer
 {
     private const int RowKeyA = 222, RowKeyB = 223, RowKeyC = 224, RowKeyD = 225;
@@ -19,7 +12,6 @@ public partial class ScenePlayer
     private const int RowSaveKey = 234, RowLoadKey = 235, RowConfigKey = 236;
     private const int FuncRightClick = 237, FuncMiddleClick = 241, FuncB = 245, FuncC = 249, FuncCtrl = 253, FuncShift = 257;
 
-    // Defaults are this port's choice (the original's are not in the data files).
     private static readonly Dictionary<int, int> DefaultBindings = new()
     {
         [RowKeyA] = (int)Key.Enter,
@@ -39,16 +31,14 @@ public partial class ScenePlayer
         [RowConfigKey] = (int)Key.F4,
     };
 
-    /// <summary>Default choice of each radio group whose default is not its first row.</summary>
     private static readonly Dictionary<int, int> RadioDefaults = new()
     {
-        [FuncCtrl] = FuncCtrl + 3,   // Ctrl: skip everything while held
-        [FuncShift] = FuncShift + 2, // Shift: skip read text while held
+        [FuncCtrl] = FuncCtrl + 3,
+        [FuncShift] = FuncShift + 2,
     };
 
     private int RadioValue(int first) => ConfigValue(first, RadioDefaults.GetValueOrDefault(first, first));
 
-    /// <summary>0 close window, 1 auto mode, 2 skip read text, 3 skip everything.</summary>
     private int FunctionOf(int first) => Math.Clamp(RadioValue(first) - first, 0, 3);
 
     private int Binding(int row) => ConfigValue(row, DefaultBindings.GetValueOrDefault(row));
@@ -66,14 +56,11 @@ public partial class ScenePlayer
         return value == 0 ? "—" : OS.GetKeycodeString((Key)value);
     }
 
-    // --- Binding capture -----------------------------------------------------------------------
-
     private int _bindingRow = -1;
     private Action? _bindingRefresh;
 
     private void AddKeySlot(Control page, int row, Action refresh, Vector2? position = null, int cursorAnimation = -1, string? tooltip = null)
     {
-        // The original passes its own place, cursor picture and tooltip (its rows differ).
         object[] data = position == null ? ButtonRow(row) : new object[] { 0, 0, -1, -1, -1, cursorAnimation, tooltip ?? "" };
         Vector2 at = position ?? new Vector2((int)data[0], (int)data[1]);
         TextureRect cursor = UiPicture(page, (int)data[5], at);
@@ -113,7 +100,6 @@ public partial class ScenePlayer
         };
     }
 
-    /// <summary>While a key box is waiting: the next key / pad button is assigned to it.</summary>
     private bool CaptureBinding(InputEvent @event)
     {
         if (_bindingRow < 0)
@@ -124,7 +110,7 @@ public partial class ScenePlayer
         int value;
         if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
         {
-            value = int.MinValue; // cancel
+            value = int.MinValue;
         }
         else if (!IsPad(_bindingRow) && @event is InputEventKey { Pressed: true, Echo: false } key)
         {
@@ -143,7 +129,6 @@ public partial class ScenePlayer
         _bindingRow = -1;
         if (value != int.MinValue)
         {
-            // A key can only do one thing: whatever else had it loses it.
             foreach (int other in DefaultBindings.Keys)
             {
                 if (other != row && IsPad(other) == IsPad(row) && Binding(other) == value)
@@ -161,8 +146,6 @@ public partial class ScenePlayer
         refresh?.Invoke();
         return true;
     }
-
-    // --- Using the bindings ------------------------------------------------------------------------
 
     private bool KeyIs(InputEvent @event, int row) =>
         @event is InputEventKey { Pressed: true, Echo: false } key && Binding(row) != 0 &&
@@ -182,13 +165,11 @@ public partial class ScenePlayer
 
     private bool HeldKey(int row) => Binding(row) != 0 && Input.IsKeyPressed((Key)Binding(row));
 
-    /// <summary>Skipping while a key is held: Ctrl / Shift set to a skip function, or speed mode.</summary>
     private bool HoldSkip =>
         (Input.IsKeyPressed(Key.Ctrl) && FunctionOf(FuncCtrl) >= 2) ||
         (Input.IsKeyPressed(Key.Shift) && FunctionOf(FuncShift) >= 2) ||
         HeldKey(RowSpeed);
 
-    /// <summary>Runs one of the four assignable functions (toggle).</summary>
     private void RunFunction(int first)
     {
         switch (FunctionOf(first))
@@ -211,10 +192,8 @@ public partial class ScenePlayer
         }
     }
 
-    /// <summary>Skip mode started by an "skip everything" function ignores the read-only setting.</summary>
     private bool _skipAll;
 
-    /// <summary>Shortcut keys and the B / C / D buttons, Ctrl / Shift presses. True when used.</summary>
     private bool HandleShortcut(InputEvent @event)
     {
         if (KeyIs(@event, RowScreenModeKey))

@@ -3,14 +3,6 @@ using System.Collections.Generic;
 
 namespace Nexas.Video;
 
-/// <summary>
-/// MPEG-1 video decoder for the .mpg files in Effect.pac. Picture only (the MP2 audio track
-/// is skipped). A port of pl_mpeg's decoding loop (Dominic Szablewski, MIT), checked against
-/// ffmpeg's output on Majikoi S's movies.
-///
-///   Open(bytes) -> bool; TryNextFrame(out y, out cb, out cr) in display order; Close()
-/// Planes are whole macroblocks: luma stride MbWidth * 16, chroma stride MbWidth * 8.
-/// </summary>
 public sealed class Mpeg1Decoder
 {
     private const int PictureI = 1;
@@ -37,7 +29,6 @@ public sealed class Mpeg1Decoder
     private bool _hasReference;
     private readonly Queue<byte[][]> _queue = new();
 
-    /// <summary>Opens a program stream (.mpg) or a bare video stream (.m1v).</summary>
     public bool Open(byte[] data)
     {
         Error = "";
@@ -58,7 +49,6 @@ public sealed class Mpeg1Decoder
             return false;
         }
 
-        // Sequence end code plus zero padding, so bit reads never run off the end.
         _es = new byte[es.Length + 20];
         Buffer.BlockCopy(es, 0, _es, 0, es.Length);
         _es[es.Length + 2] = 1;
@@ -82,7 +72,6 @@ public sealed class Mpeg1Decoder
         return true;
     }
 
-    /// <summary>The next frame in display order; false at the end of the movie.</summary>
     public bool TryNextFrame(out byte[] y, out byte[] cb, out byte[] cr)
     {
         while (_queue.Count == 0 && !_finished)
@@ -108,8 +97,6 @@ public sealed class Mpeg1Decoder
         _queue.Clear();
         _finished = true;
     }
-
-    // --- Stream -----------------------------------------------------------------
 
     private void Step()
     {
@@ -304,10 +291,8 @@ public sealed class Mpeg1Decoder
         return p;
     }
 
-    /// <summary>The MP2 sound track (stream 0xC0) of an MPEG-1 program stream; empty if none.</summary>
     public static byte[] DemuxAudio(byte[] data) => Demux(data, 0xC0);
 
-    /// <summary>Payload of one stream (video 0xE0 by default) from an MPEG-1 program stream; empty if not one.</summary>
     private static byte[] Demux(byte[] data, int stream = 0xE0)
     {
         int n = data.Length;
@@ -386,8 +371,6 @@ public sealed class Mpeg1Decoder
 
         return output.ToArray();
     }
-
-    // --- One picture -------------------------------------------------------------
 
     private sealed class PictureDecoder
     {
@@ -737,7 +720,6 @@ public sealed class Mpeg1Decoder
         private void CopyMacroblock(byte[][] source, int h, int v, bool average)
         {
             CopyBlock(source[0], Y, _lumaWidth, 16, h, v, average);
-            // C division truncates toward zero.
             int ch = h / 2, cv = v / 2;
             CopyBlock(source[1], Cb, _chromaWidth, 8, ch, cv, average);
             CopyBlock(source[2], Cr, _chromaWidth, 8, ch, cv, average);
@@ -843,7 +825,6 @@ public sealed class Mpeg1Decoder
                 _pos = p;
                 if (coeff == 1 && n > 0)
                 {
-                    // "10" ends the block; "11" is run 0, level 1.
                     int next = (b[p >> 3] >> (7 - (p & 7))) & 1;
                     _pos = p + 1;
                     if (next == 0)
@@ -1024,11 +1005,6 @@ public sealed class Mpeg1Decoder
             }
         }
     }
-
-    // --- Tables (ISO/IEC 11172-2 Annex B) ----------------------------------------
-    // Binary trees: node n's children are tree[2n] and tree[2n + 1]. An odd entry is a
-    // leaf holding value << 1 | 1; an even, non-zero entry is the next node << 1; 0 marks
-    // an invalid code. DCT values are run << 8 | level, -1 is the escape code.
 
     private static readonly int[] ZigZag =
     {

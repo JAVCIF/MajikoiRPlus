@@ -5,7 +5,6 @@ using Nexas.Pac;
 
 namespace MajiRemake.Editor;
 
-/// <summary>The "Select game folder…" button at the top of the FileSystem dock.</summary>
 public partial class MajiMountPlugin
 {
     private const string PickerHint = "\n\nClick to pick the Majikoi S folder (the one with the .pac " +

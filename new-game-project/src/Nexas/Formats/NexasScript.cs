@@ -5,32 +5,6 @@ using System.Text;
 
 namespace Nexas.Formats;
 
-/// <summary>
-/// A NeXAS compiled script (.bin in Script.pac and the Update*.pac archives).
-///
-/// Layout read by MajikoiS.exe (sub_4E67E0), all little-endian:
-///   u32 n, n × (u32 op, u32 arg)    shared start-up code (the same in every scene)
-///   u32 n, n × (u32 op, u32 arg)    main code
-///   u32 n, n × zero-ended string    string constants (Shift-JIS)
-///   u32 n, names                    int variables
-///   u32 n, names                    string variables
-///   u32 n, n × 68 bytes             records
-///   then functions until the end:  u32 id, u32 n + n × 8 bytes, u32 n + code,
-///                                   two string tables, u32 n + n × 68 bytes
-/// The engine stops quietly at the end of the file, so tables may be cut short.
-///
-/// Older scripts (the ACT_*.bin set) have no start-up block, so the main code comes first
-/// and op 29 pushes a string. Both are read; <see cref="Legacy"/> tells which.
-///
-/// The VM (sub_4E5920) has two registers, r0 and r1. The ops that matter for reading:
-///   0 LOAD n       r0 = n          (an index into strings when the next op takes a string)
-///   5 ARG k        push r0 as a call argument; k = 1 pushes strings[r0]
-///   7 CALL x       call function x &amp; 0xFFFF with x >> 16 arguments (bit 15: script function)
-///   29 MSG n       start of message n (for the read-text flags)
-///   44 LINE n      source line
-///   63 JMP / 64 JZ / 65 JNZ  jump to instruction n
-/// In Majikoi S, function 425 sets the speaker name and function 93 shows a message.
-/// </summary>
 public sealed class NexasScript
 {
     public const int CallSpeaker = 425;
@@ -49,7 +23,6 @@ public sealed class NexasScript
         [63] = "JMP", [64] = "JZ", [65] = "JNZ", [66] = "TOINT",
     };
 
-    /// <summary>Ops whose argument 1 means "use strings[r0]".</summary>
     private static readonly HashSet<int> StringOps = new() { 5, 9, 25, 26, 47, 62 };
 
     private byte[] _bytes = Array.Empty<byte>();
@@ -57,7 +30,6 @@ public sealed class NexasScript
 
     public bool Legacy { get; private set; }
 
-    /// <summary>Interleaved op, arg pairs (args as signed 32-bit).</summary>
     public int[] InitCode { get; private set; } = Array.Empty<int>();
 
     public int[] Code { get; private set; } = Array.Empty<int>();
@@ -71,18 +43,8 @@ public sealed class NexasScript
 
     public int InstructionCount => Code.Length / 2;
 
-    /// <summary>
-    /// A script function (CALL with bit 0x8000): its own code and string table, and local
-    /// variables 0..n-1 (the arguments fill the first ones). It returns by running off the
-    /// end of its code. Each script carries copies of the functions it uses.
-    /// </summary>
     public sealed record Function(int Id, int[] Code, List<string> Strings, int IntLocals, int StringLocals);
 
-    /// <summary>A label (op 27) record: its number and the variables its arguments go into.</summary>
-    /// <summary>
-    /// A label's parameters: the variables its arguments go into, and (original Majikoi
-    /// only) the value each gets when the caller passes the 99999 placeholder.
-    /// </summary>
     public sealed record Label(int Id, int[] Parameters, int[]? Defaults = null);
 
     public List<Label> Labels { get; } = new();
@@ -114,8 +76,6 @@ public sealed class NexasScript
         Error = "not a NeXAS script";
         return false;
     }
-
-    // --- Reading ----------------------------------------------------------------
 
     private bool ParseEngine()
     {
@@ -162,8 +122,6 @@ public sealed class NexasScript
 
         Strings = ReadStrings();
         IntVars = ReadStrings();
-        // Original Majikoi (Majikoi.exe): then u32 n and n × 68-byte label records, as in S
-        // (label id, 8 parameter variables or -1, 8 default values for the 99999 placeholder).
         long records = U32();
         RecordCount = (int)Math.Min(records, int.MaxValue);
         for (long r = 0; r < records && _p + 68 <= _bytes.Length; r++)
@@ -211,8 +169,6 @@ public sealed class NexasScript
             Labels.Add(new Label(id, parameters.ToArray()));
         }
 
-        // Functions: id, init-code count (0) and code, strings, int / string local names,
-        // label records; repeated to the end of the file.
         while (_p + 12 <= _bytes.Length && Functions.Count < 4096)
         {
             int id = (int)U32();
@@ -240,7 +196,6 @@ public sealed class NexasScript
         Truncated = false;
     }
 
-    /// <summary>A string table must fit in what is left of the file.</summary>
     private bool PlausibleTable() =>
         _p + 4 <= _bytes.Length &&
         BinaryPrimitives.ReadUInt32LittleEndian(_bytes.AsSpan(_p)) <= _bytes.Length - _p - 4;
@@ -317,9 +272,6 @@ public sealed class NexasScript
         return output;
     }
 
-    // --- Views --------------------------------------------------------------------
-
-    /// <summary>The script's messages in order.</summary>
     public List<Message> Dialogue()
     {
         var output = new List<Message>();
@@ -368,10 +320,6 @@ public sealed class NexasScript
         return output;
     }
 
-    /// <summary>
-    /// Older layout, or no message calls: messages are the strings that look like text, in the
-    /// order the code first uses them; a short plain string just before is the speaker.
-    /// </summary>
     private void LegacyDialogue(List<Message> output)
     {
         var seen = new HashSet<int>();
@@ -440,10 +388,6 @@ public sealed class NexasScript
     private static bool IsIdChar(char c) =>
         c is >= '0' and <= '9' or >= 'A' and <= 'Z' or >= 'a' and <= 'z' or '_';
 
-    /// <summary>
-    /// Strips the engine's control codes: @n is a line break; @s, @t, @w and @m take digits,
-    /// @h a face id, @k waits for a click.
-    /// </summary>
     public static string CleanText(string text)
     {
         var output = new StringBuilder(text.Length);
@@ -502,7 +446,6 @@ public sealed class NexasScript
         return output.ToString().Trim();
     }
 
-    /// <summary>Dialogue as plain text, one block per message.</summary>
     public string DialogueText()
     {
         var text = new StringBuilder();
@@ -526,7 +469,6 @@ public sealed class NexasScript
         return text.ToString();
     }
 
-    /// <summary>Every string constant, numbered.</summary>
     public string StringsText()
     {
         var text = new StringBuilder();
@@ -538,7 +480,6 @@ public sealed class NexasScript
         return text.ToString();
     }
 
-    /// <summary>A listing of the main code (and functions), with string arguments shown.</summary>
     public string Disassembly(int limit = 400_000)
     {
         var text = new StringBuilder();

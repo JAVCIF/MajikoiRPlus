@@ -6,7 +6,6 @@ using Nexas.Pac;
 
 namespace MajiRemake.Editor;
 
-/// <summary>Audio and image previews, the .dat table viewer and the .bin script viewer.</summary>
 public partial class MajiMountPlugin
 {
     private AudioStreamPlayer? _preview;
@@ -37,8 +36,6 @@ public partial class MajiMountPlugin
         _nmvWindow = null;
         _mpegPlayer = null;
     }
-
-    // --- Images and audio ---------------------------------------------------------------
 
     private Resource? LoadEntry(PacEntry entry)
     {
@@ -91,8 +88,6 @@ public partial class MajiMountPlugin
             _preview.Stop();
         }
     }
-
-    // --- Tables (.dat) -----------------------------------------------------------------------
 
     private static DatTable? ReadTable(PacEntry entry)
     {
@@ -178,8 +173,6 @@ public partial class MajiMountPlugin
         }
     }
 
-    // --- Scripts (.bin) ------------------------------------------------------------------------
-
     private static NexasScript? ReadScript(PacEntry entry)
     {
         byte[]? bytes = ReadEntry(entry);
@@ -198,7 +191,6 @@ public partial class MajiMountPlugin
         return script;
     }
 
-    /// <summary>Shows a script's dialogue, string constants and code listing in tabs.</summary>
     private void OpenScript(PacEntry entry)
     {
         NexasScript? script = ReadScript(entry);
@@ -251,7 +243,6 @@ public partial class MajiMountPlugin
             _scriptViews.Add(view);
         }
 
-        // The listing can run to hundreds of thousands of lines: build it when first shown.
         _scriptTabs.TabChanged += tab =>
         {
             TextEdit code = _scriptViews[2];
@@ -263,7 +254,6 @@ public partial class MajiMountPlugin
         };
     }
 
-    /// <summary>Writes the dialogue to extracted/&lt;archive&gt;/&lt;name&gt;.txt.</summary>
     private void ExportDialogue(PacEntry entry)
     {
         NexasScript? script = ReadScript(entry);

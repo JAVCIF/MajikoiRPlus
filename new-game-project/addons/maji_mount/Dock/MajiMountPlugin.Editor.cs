@@ -6,7 +6,6 @@ using Nexas.Pac;
 
 namespace MajiRemake.Editor;
 
-/// <summary>Shared helpers: file types, icons, settings, sizes.</summary>
 public partial class MajiMountPlugin
 {
     private static readonly Dictionary<string, string[]> IconsByExtension =
@@ -112,7 +111,6 @@ public partial class MajiMountPlugin
         return unit == 0 ? $"{bytes} B" : $"{value:0.#} {units[unit]}";
     }
 
-    /// <summary>File-name order that puts "a2" before "a10", ignoring case.</summary>
     private static int NaturalCompare(string a, string b)
     {
         int i = 0, j = 0;
@@ -168,7 +166,6 @@ public partial class MajiMountPlugin
         }
     }
 
-    /// <summary>A plain editor window with a Close button, parented to the editor.</summary>
     private static AcceptDialog MakeWindow(Vector2I minimumSize)
     {
         var window = new AcceptDialog { OkButtonText = "Close", MinSize = minimumSize, Exclusive = false };
@@ -176,7 +173,6 @@ public partial class MajiMountPlugin
         return window;
     }
 
-    /// <summary>A dark panel with a centred, scaled TextureRect in it, for previews.</summary>
     private static (Panel Stage, TextureRect View) MakeStage(Color background,
         TextureRect.StretchModeEnum stretch)
     {
@@ -197,7 +193,6 @@ public partial class MajiMountPlugin
     }
 }
 
-/// <summary>File names from the archives made safe to write on Windows.</summary>
 internal static class FileNameExtensions
 {
     private static readonly char[] Invalid = { ':', '/', '\\', '?', '*', '"', '|', '%', '<', '>' };

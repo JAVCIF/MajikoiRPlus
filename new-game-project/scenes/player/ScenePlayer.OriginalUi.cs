@@ -4,27 +4,11 @@ using Godot;
 
 namespace MajiRemake.Player;
 
-// The original Majikoi!'s own interface, built from its own data rather than Majikoi S's
-// layout: System.dat fields, button.dat rows and Interface.spm animations as Majikoi.exe
-// reads them (CMessageWindow, CNameWindow, CConfigMenu, CTabBar, CTitleBar, CScrollBar).
-//
-// System.dat fields live in one array at 0x64AC88 in Majikoi.exe, so a global there is
-// field (address - 0x64AC88) / 4.
 public partial class ScenePlayer
 {
-    // --- Message window ------------------------------------------------------------------------
-    //
-    // CMessageWindow: picture = animation F114 (0) at F117/F118 (19, 428). Text starts at the
-    // window + F119/F120 (145, 30) and is F121 (620) wide (sub_43A500, CMessageLine). The name
-    // has no window (F138 = -1); it is written at F140/F141 (140, 410). Text uses the game's
-    // own font, System.dat F13 (MotoyaLMaruM), shipped in the game's font folder.
-
-    // Measured on the original at 800x600: 22 px text, lines 36 apart, the first baseline
-    // at y 489 (three lines to a window), each line ruled 9 px under its baseline by the
-    // MessageLine picture (animation F116: 2, 586 x 2) from the text's left edge.
     private int OriginalTextSize => (int)Math.Round(22 * TextScale);
     private int OriginalLineHeight => (int)Math.Round(36 * TextScale);
-    private int OriginalFirstBaseline => 61 + (int)Math.Round(22 * (TextScale - 1)); // below the window's top
+    private int OriginalFirstBaseline => 61 + (int)Math.Round(22 * (TextScale - 1));
     private const int OriginalRuleBelowBaseline = 9;
 
     private Font? _originalFont;
@@ -42,12 +26,9 @@ public partial class ScenePlayer
         _messageText.Size = new Vector2(SystemInt(121, 620), 4 * OriginalLineHeight + 6);
         StyleOriginalText(_messageText, font);
 
-        // The name: name window F140/F141 (140, 410) + text offset F146/F147 (25, 21); its
-        // capitals start at y 434 on the original.
         _nameText.Position = new Vector2(SystemInt(140, 140) + SystemInt(146, 25), 434 - (ascent - OriginalTextSize * 0.7f));
         _nameText.Size = new Vector2(400, OriginalLineHeight);
 
-        // Line rules under each line of text (config row 125 on / 126 off).
         for (int i = 0; i < 4; i++)
         {
             if (_ogRules.Count <= i)
@@ -67,11 +48,8 @@ public partial class ScenePlayer
         _nameText.HorizontalAlignment = HorizontalAlignment.Left;
         StyleOriginalText(_nameText, font);
 
-        // The click icon (animation 5) sits in the window's lower right corner.
         _clickIcon.Position = window + new Vector2(734, 140);
 
-        // CFace: the speaker's face picture (stand.dat column 2, F_*.png) at the window +
-        // F133/F134 (-24, -46), over the window's left end.
         if (_ogFace == null)
         {
             _ogFace = new Sprite2D { Centered = false, Position = window + new Vector2(SystemInt(133, -24), SystemInt(134, -46)), Visible = false, ZIndex = 1 };
@@ -82,11 +60,6 @@ public partial class ScenePlayer
     private Sprite2D? _ogFace;
     private readonly Dictionary<int, ImageTexture?> _ogFaceTextures = new();
 
-    /// <summary>
-    /// What sub_43A500 does with a line's face (a stand.dat row): a character of the same
-    /// person already standing switches to that expression, and the face picture is shown
-    /// in the window. -1 = no face.
-    /// </summary>
     private void ShowOriginalFace(int face)
     {
         if (_ogFace == null)
@@ -124,7 +97,6 @@ public partial class ScenePlayer
 
     private bool _ogFaceWanted;
 
-    /// <summary>Keeps the face with the window: hidden whenever the text is.</summary>
     private void UpdateOriginalFace()
     {
         UpdateOriginalRules();
@@ -137,13 +109,8 @@ public partial class ScenePlayer
     private readonly List<Sprite2D> _ogRules = new();
     private int _ogRuleCount;
 
-    /// <summary>
-    /// Per line: the text takes the speaker's fontcolor.dat colour (the name's), white for
-    /// narration, edged in a dark shade of it; the line rules follow the number of lines.
-    /// </summary>
     private void StyleOriginalMessage(Color? speaker)
     {
-        // Narration takes the "Other" colour (fontcolor.dat row 10, white unless changed).
         Color colour = speaker ?? OriginalFontColor(10);
         Color edge = speaker == null ? new Color(0.08f, 0.12f, 0.12f) : colour.Darkened(0.78f);
         foreach (Label label in new[] { _messageText, _nameText })
@@ -156,7 +123,6 @@ public partial class ScenePlayer
         Font font = OriginalTextFont;
         Vector2 size = font.GetMultilineStringSize(_messageText.Text, HorizontalAlignment.Left, _messageText.Size.X, OriginalTextSize);
         _ogRuleCount = Math.Clamp((int)Math.Ceiling(size.Y / Math.Max(1, font.GetHeight(OriginalTextSize)) - 0.01), 1, _ogRules.Count);
-        // Only the lines that fit in the window get a rule.
         float room = 600 - 8 - (_window.Position.Y + OriginalFirstBaseline);
         _ogRuleCount = Math.Min(_ogRuleCount, 1 + (int)(room / Math.Max(1, OriginalLineHeight)));
     }
@@ -170,11 +136,6 @@ public partial class ScenePlayer
         }
     }
 
-    /// <summary>
-    /// Story text in the original's look, following its config: the chosen font (arrows,
-    /// row 135), bold (141-143), border (144-146), shadow (147-149) and gradation (137-140).
-    /// The font argument is kept for callers; the configured font is used.
-    /// </summary>
     private void StyleOriginalText(Label label, Font font)
     {
         font = OriginalTextFont;
@@ -191,7 +152,6 @@ public partial class ScenePlayer
         label.Material = OriginalGradation(OriginalLineHeight);
     }
 
-    /// <summary>The game's font file (font/&lt;System.dat F13&gt;.ttf), or null.</summary>
     private Font? LoadOriginalFont()
     {
         string name = _game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0].Length > 13 &&
@@ -210,46 +170,36 @@ public partial class ScenePlayer
             }
         }
 
-        // Installed with the game's font setup.
         return new SystemFont { FontNames = new[] { "MotoyaLMaru W3 mono", name, "MotoyaLMaru", "Meiryo UI", "Segoe UI" } };
     }
-
-    // --- Config values -------------------------------------------------------------------------
-    //
-    // The shared code asks for Majikoi S rows (RowTextSpeed 167 ...). The original keeps
-    // its settings under its own button.dat rows, so those calls are translated here.
-    // Settings the original has no row for are kept apart (100000 + S row) so they never
-    // collide with one of the original's rows.
 
     private static (int Row, Func<int, int> ToS, Func<int, int> FromS) OriginalConfigRow(int sRow)
     {
         static int Same(int v) => v;
         switch (sRow)
         {
-            case 88: // screen mode: S 88 full / 89 fixed full / 90 window = 68 / 69 / 70
+            case 88:
                 return (68, v => v + 20, v => v - 20);
-            case 118: // mouse cursor: S 118 A / 119 B / 122 system = 71 type 1 / 72 type 2 / 73 system
+            case 118:
                 return (71, v => v switch { 71 => 118, 72 => 119, _ => 122 }, v => v switch { 118 => 71, 119 => 72, _ => 73 });
-            case 167: return (120, Same, Same); // message speed
-            case 168: // skip: S 168 all / 169 read only = 121 / 122
+            case 167: return (120, Same, Same);
+            case 168:
                 return (121, v => v + 47, v => v - 47);
-            case 179: return (130, Same, Same); // auto mode speed
-            case 183: return (133, Same, Same); // skip mode speed
-            case 204: return (150, Same, Same); // window opacity
-            case 211: return (152, Same, Same); // master
-            case 212: return (153, Same, Same); // music
-            case 213: return (154, Same, Same); // sound effects
-            case 214: return (155, Same, Same); // voices
-            case 217: return (156, Same, Same); // system sounds
+            case 179: return (130, Same, Same);
+            case 183: return (133, Same, Same);
+            case 204: return (150, Same, Same);
+            case 211: return (152, Same, Same);
+            case 212: return (153, Same, Same);
+            case 213: return (154, Same, Same);
+            case 214: return (155, Same, Same);
+            case 217: return (156, Same, Same);
         }
 
-        // What right click, middle click, B, C, Ctrl and Shift do: S 237-260 = 176-199.
         if (sRow >= 237 && sRow <= 260)
         {
             return (sRow - 61, v => v + 61, v => v - 61);
         }
 
-        // Confirmation rows: S 137 + 2k (ask) / 138 + 2k (don't), k = AskSave ... AskQuit.
         if (sRow >= 137 && sRow <= 159 && (sRow - 137) % 2 == 0)
         {
             int ask = OriginalAskRow((sRow - 137) / 2);
@@ -263,7 +213,6 @@ public partial class ScenePlayer
         return (100000 + sRow, Same, Same);
     }
 
-    /// <summary>The original's "display a confirmation window" row for an Ask kind, or -1.</summary>
     private static int OriginalAskRow(int kind) => kind switch
     {
         AskSave => 96,
@@ -297,19 +246,6 @@ public partial class ScenePlayer
         }
     }
 
-    // --- Config menu -----------------------------------------------------------------------------
-    //
-    // CConfigMenu: the four pages (animations F233-F236: 68 system, 69 message, 70 sound,
-    // 71 key config) hang one under another and scroll as one sheet between the title bar
-    // (top, 35 high) and the tab bar (bottom, 30 high); the scroll bar fills the right edge.
-    // Title bar: animation F237 + 2 (74, CONFIG MENU) at the top left. Tab bar: animation
-    // F202 (38) at the bottom left with button.dat rows 44-47 (jump to a page) and 48
-    // (defaults). Every control is a button.dat row placed on its page:
-    //   - a width (column 2) makes a slider: knob = column 3 (228);
-    //   - check boxes: 221 on / 222 off;
-    //   - two pictures (columns 3 / 4 = on / off) make a radio option; the options on one
-    //     line of a page form a group.
-
     private static readonly (int First, int Last, int Page)[] OriginalConfigRows =
     {
         (68, 119, 0),
@@ -323,11 +259,6 @@ public partial class ScenePlayer
     private float _ogConfigScroll;
     private readonly float[] _ogPageTop = new float[4];
 
-    /// <summary>
-    /// The key-config rows (161-175) as the shared key code numbers them (Majikoi S rows
-    /// 222-236): keyboard A-C, pad A-C, panic, speed, screenshot, screen mode, save, load,
-    /// config. -1 = no key there.
-    /// </summary>
     private static int OriginalKeyRow(int row) => row switch
     {
         >= 161 and <= 163 => row + 61,
@@ -336,16 +267,15 @@ public partial class ScenePlayer
         _ => -1,
     };
 
-    /// <summary>Which row of a radio group is chosen when the player never picked one.</summary>
     private static int OriginalRadioDefault(int firstRow) => firstRow switch
     {
-        68 => 70,   // windowed
-        121 => 122, // skip read text only
-        137 => 139, // gradation: standard
-        144 => 146, // border: strong
-        147 => 148, // shadow: light
-        192 => 195, // Ctrl: skip all text
-        196 => 198, // Shift: skip read text
+        68 => 70,
+        121 => 122,
+        137 => 139,
+        144 => 146,
+        147 => 148,
+        192 => 195,
+        196 => 198,
         _ => firstRow,
     };
 
@@ -364,7 +294,6 @@ public partial class ScenePlayer
         var sheet = new Control { MouseFilter = MouseFilterEnum.Ignore };
         view.AddChild(sheet);
 
-        // The four pages, one under another.
         float[] pageTop = _ogPageTop;
         float y = 0;
         for (int page = 0; page < 4; page++)
@@ -419,7 +348,6 @@ public partial class ScenePlayer
                 }
                 else if (on >= 0)
                 {
-                    // One-picture buttons: font arrows (135 / 136), colour defaults (203 + 4k).
                     int pressed = row;
                     UiButton(sheet, on, at, () => OriginalConfigButton(pressed, onClosed), (string)data[6]);
                 }
@@ -438,10 +366,8 @@ public partial class ScenePlayer
         AddOriginalColorNames(sheet, pageTop[1]);
         AddOriginalFontName(sheet, pageTop[1]);
 
-        // Not in the original: text size, on the MESSAGE page's empty row.
         AddTextSizeRowOriginal(sheet, pageTop[1], () => OpenOriginalConfig(onClosed));
 
-        // Scroll bar on the right edge (animation 26 under, the bar 27-29 over it).
         var scrollBar = new Control { Position = new Vector2(770, OriginalViewTop), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(scrollBar);
         UiPicture(scrollBar, 26, Vector2.Zero);
@@ -471,7 +397,7 @@ public partial class ScenePlayer
                 Scroll(_ogConfigScroll + (wheel.ButtonIndex == MouseButton.WheelUp ? -60 : 60));
             }
         };
-        scrollBar.MouseFilter = MouseFilterEnum.Pass; // left clicks taken here; a right click closes the menu
+        scrollBar.MouseFilter = MouseFilterEnum.Pass;
         scrollBar.Size = new Vector2(30, OriginalViewHeight);
         scrollBar.GuiInput += @event =>
         {
@@ -487,7 +413,6 @@ public partial class ScenePlayer
             }
         };
 
-        // Title bar (top left) and tab bar (bottom left).
         UiPicture(menu, SystemInt(239, 74), Vector2.Zero);
         var tabs = new Control { Position = new Vector2(0, 600 - 35), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(tabs);
@@ -509,10 +434,6 @@ public partial class ScenePlayer
         AddOriginalSystemBar(menu);
     }
 
-    /// <summary>
-    /// CSystemBar: animation F189 (34) at x F190 (505), resting below the bottom edge and
-    /// rising when the mouse comes to the lower right; button.dat 27-29 (title, quit, back).
-    /// </summary>
     private void AddOriginalSystemBar(Control menu, bool allowTitle = true)
     {
         var bar = new Control { Position = new Vector2(SystemInt(190, 505), 600), MouseFilter = MouseFilterEnum.Ignore, ZIndex = 10 };
@@ -570,7 +491,6 @@ public partial class ScenePlayer
         }
     }
 
-    /// <summary>The config page (0-3) a button.dat row is placed on.</summary>
     private static int PageOf(int row)
     {
         foreach (var (first, last, page) in OriginalConfigRows)
@@ -603,10 +523,6 @@ public partial class ScenePlayer
         };
     }
 
-    /// <summary>
-    /// A button.dat slider: a knob (228) on the line drawn in the page art from the row's x
-    /// to x + width, at the row's y. Values are 0-100.
-    /// </summary>
     private void OriginalSlider(Control sheet, int row, Vector2 at, int width)
     {
         int fallback = row switch
@@ -614,7 +530,6 @@ public partial class ScenePlayer
             120 => 70,
             130 => 50,
             133 => 80,
-            // Text colour sliders: the fontcolor.dat value (0-16) as a percentage.
             >= 200 and <= 243 => FontColorDefault((row - 200) / 4, (row - 200) % 4),
             _ => 100,
         };
@@ -655,19 +570,6 @@ public partial class ScenePlayer
 
 public partial class ScenePlayer
 {
-    // --- Save / load menu ------------------------------------------------------------------------
-    //
-    // CSaveMenu rows: ten SaveMenu strips (animations F203 / F204: 42 normal, 43 marked; 770x50)
-    // at button.dat rows 15-24 (x 0, y 35 + 50n) under the title bar (F237: 72 save, 73
-    // load). The slot number sits in the strip's left cell: digits 44-53 (54-63 and the
-    // "auto" label 64 for the automatic slots), tens at +10, ones at +19, a single digit at
-    // +15. The list scrolls one strip at a time with the scroll bar on the right edge
-    // (CScrollBar: ten of the list shown). Tab bar (F201: 37) at the bottom with rows 36-40
-    // (jump to 1 / 25 / 50 / 75 / auto) and 41-43 (move / delete / rename, ON 129/131/133,
-    // OFF 130/132/134). Hovering a used slot shows its picture (or NoData, 67) beside it.
-    //
-    // Slots 0-99 are the hundred save slots; "auto" lists the autosaves (100-118) after them.
-
     private const int OgNormalSlots = 100;
     private const int OgAutoFirst = OgAutosaveFirst;
     private const int OgAutoSlots = OgAutosaveCount;
@@ -716,7 +618,6 @@ public partial class ScenePlayer
             }
         };
 
-        // Scroll bar (animation 26) with a thumb for the ten strips shown.
         var bar = new Control { Position = new Vector2(770, 35), Size = new Vector2(30, 530), MouseFilter = MouseFilterEnum.Pass };
         menu.AddChild(bar);
         UiPicture(bar, 26, Vector2.Zero);
@@ -754,7 +655,6 @@ public partial class ScenePlayer
             });
         }
 
-        // Move (41) and delete (42): ON pictures while active. Rename (43) is shown only.
         RowButton(tabs, 41, Vector2.Zero, () =>
         {
             _ogMoveMode = !_ogMoveMode;
@@ -850,7 +750,6 @@ public partial class ScenePlayer
             }
         }
 
-        // Slot number in the left cell.
         int number = auto ? slot - OgAutoFirst + 1 : slot + 1;
         int digitBase = auto ? 54 : 44;
         string digits = number.ToString();
@@ -861,7 +760,6 @@ public partial class ScenePlayer
         }
         else
         {
-            // Hundreds (100) squeeze in front of the tens.
             float x = at.X + 19 - (digits.Length - 1) * 9;
             foreach (char digit in digits)
             {
@@ -896,7 +794,6 @@ public partial class ScenePlayer
         strip.MouseExited += () => preview.Visible = false;
     }
 
-    /// <summary>The slot's picture (133x100, NoData when empty) beside the strip under the mouse.</summary>
     private void ShowOriginalSavePreview(Control preview, int slot, bool used, Vector2 stripAt)
     {
         foreach (Node child in preview.GetChildren())
@@ -949,15 +846,6 @@ public partial class ScenePlayer
 
 public partial class ScenePlayer
 {
-    // --- Backlog -----------------------------------------------------------------------------------
-    //
-    // CBackLog: one box per line, 770 wide, built from Backlog.png pieces: top (F168: 19),
-    // middle (F169: 20, stretched to the text) and bottom (F170: 21); under the mouse the
-    // cursor pieces (F171-F173: 22-24). Text at x F179 (144), F121 (620) wide; the speaker's
-    // name before it. Lines with a voice get the voice icon (F174: 25), which replays it.
-    // Boxes stack upward from the bottom of the screen; no title bar; the scroll bar fills
-    // the right edge. Wheel down past the newest line closes it.
-
     private void OpenOriginalBacklog()
     {
         Control menu = OpenMenu(null);
@@ -1041,7 +929,6 @@ public partial class ScenePlayer
             }
         }
 
-        // Scroll bar (animation 26) on the right edge, following the list.
         var bar = new Control { Position = new Vector2(770, 0), Size = new Vector2(30, 600), MouseFilter = MouseFilterEnum.Pass };
         menu.AddChild(bar);
         UiPicture(bar, 26, Vector2.Zero);
@@ -1095,7 +982,6 @@ public partial class ScenePlayer
         AddOriginalSystemBar(menu, false);
     }
 
-    /// <summary>A backlog box: top piece, middle piece stretched, bottom piece.</summary>
     private void BacklogBox(Control parent, int top, int middle, int bottom, float height)
     {
         var topTexture = UiTexture(top);
@@ -1123,18 +1009,10 @@ public partial class ScenePlayer
 
 public partial class ScenePlayer
 {
-    // --- Extra modes ------------------------------------------------------------------------------
-    //
-    // The original lays its extra-mode screens out from System.dat: six fields per mode
-    // (columns, rows, x, y, x step, y step): CG F276 (5 x 4 from 12, 64, step 152 x 116),
-    // music F282 (2 x 12 from 20, 56, step 380 x 39), replay F288, event F294. The screens
-    // sit on visual.dat row F265 (725). Majikoi S keeps its own fixed layout.
-
     private sealed record ExtraGrid(int Columns, int Rows, Vector2 Origin, Vector2 Step)
     {
         public int PerPage => Columns * Rows;
 
-        /// <summary>Cell i: across then down (thumbnails) or down then across (lists).</summary>
         public Vector2 At(int i, bool columnFirst) => columnFirst
             ? Origin + new Vector2(i / Rows * Step.X, i % Rows * Step.Y)
             : Origin + new Vector2(i % Columns * Step.X, i / Columns * Step.Y);
@@ -1145,14 +1023,12 @@ public partial class ScenePlayer
         new Vector2(SystemInt(field + 2, (int)fallback.Origin.X), SystemInt(field + 3, (int)fallback.Origin.Y)),
         new Vector2(SystemInt(field + 4, (int)fallback.Step.X), SystemInt(field + 5, (int)fallback.Step.Y)));
 
-    /// <summary>CG / replay grid: S 4 x 3 from (40, 60); the original's from its System.dat.</summary>
     private ExtraGrid ThumbnailGrid(int originalField)
     {
         var s = new ExtraGrid(4, 3, new Vector2(40, 60), new Vector2(180, 160));
         return _originalGame ? OriginalGrid(originalField, new ExtraGrid(5, 4, new Vector2(12, 64), new Vector2(152, 116))) : s;
     }
 
-    /// <summary>Music / event list: S 2 x 13 from (25, 50); the original's from its System.dat.</summary>
     private ExtraGrid ListGrid(int originalField)
     {
         var s = new ExtraGrid(2, 13, new Vector2(25, 50), new Vector2(380, 39));

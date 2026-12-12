@@ -6,10 +6,8 @@ using Nexas.Pac;
 
 namespace MajiRemake.Editor;
 
-/// <summary>The .nmv animation player and exporter, and the .mpg movie player.</summary>
 public partial class MajiMountPlugin
 {
-    /// <summary>Joins an .nmv frame's JPEG colour with its separate alpha plane on the GPU.</summary>
     private const string NmvShader = @"
 shader_type canvas_item;
 uniform sampler2D alpha_tex : filter_linear;
@@ -32,8 +30,6 @@ void fragment() {
     private ulong _nmvStarted;
     private MpegPlayer? _mpegPlayer;
 
-    // --- .mpg ------------------------------------------------------------------------------
-
     private void PlayMpeg(PacEntry entry)
     {
         byte[]? bytes = ReadEntry(entry);
@@ -51,8 +47,6 @@ void fragment() {
         StopNmv();
         _mpegPlayer.Play(bytes, entry.QualifiedPath);
     }
-
-    // --- .nmv ------------------------------------------------------------------------------
 
     private static NmvFile? ReadNmv(PacEntry entry)
     {
@@ -210,10 +204,6 @@ void fragment() {
         _nmv = null;
     }
 
-    /// <summary>
-    /// Writes every frame as NNNN.jpg (colour) and NNNN_alpha.png (alpha) plus frames.csv with
-    /// the timings (and audio.ogg if there is sound), into extracted/&lt;archive&gt;/&lt;name&gt;/.
-    /// </summary>
     private void ExportNmv(PacEntry entry)
     {
         NmvFile? nmv = ReadNmv(entry);
