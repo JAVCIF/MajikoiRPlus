@@ -85,6 +85,10 @@ public partial class ScenePlayer
         using var file = FileAccess.Open(SystemFile, FileAccess.ModeFlags.Write);
         file?.StoreString(JsonSerializer.Serialize(_system, SaveJson.Default.SystemData));
         _systemDirty = false;
+        if (_originalGame)
+        {
+            ExportOriginalProgress();
+        }
     }
 
     private void MarkSystemDirty() => _systemDirty = true;
@@ -141,6 +145,9 @@ public partial class ScenePlayer
         _system.Flags[index] = value;
         MarkSystemDirty();
     }
+
+    private double AutoWaitSeconds(int characters) =>
+        0.6 + (100 - ConfigValue(RowAutoSpeed, 50)) / 100.0 * 2.5 + characters * 0.02;
 
     private int ConfigValue(int row, int fallback)
     {
@@ -330,9 +337,7 @@ public partial class ScenePlayer
         if (_autoMode && !_typing && !_voice.Playing)
         {
             _autoWait += delta;
-            double wait = 0.6 + (100 - ConfigValue(RowAutoSpeed, 50)) / 100.0 * 2.5 +
-                          _messageText.GetTotalCharacterCount() * 0.02;
-            if (_autoWait >= wait)
+            if (_autoWait >= AutoWaitSeconds(_messageText.GetTotalCharacterCount()))
             {
                 Advance();
             }
@@ -461,6 +466,7 @@ public partial class ScenePlayer
         public string Text { get; set; } = "";
         public string Date { get; set; } = "";
         public string ReadKey { get; set; } = "";
+        public string OgFile { get; set; } = "";
     }
 
     private readonly Dictionary<int, (string File, bool Nmv, int Mode)> _layerFiles = new();
@@ -470,7 +476,7 @@ public partial class ScenePlayer
     private string _shownNameKey = "";
     private string _shownText = "";
 
-    private bool CanSave => _vm != null && _waitingClick && !_vm.InFunction && !IsSystemScript(_vm.ScriptName);
+    private bool CanSave => _vm != null && _waitingClick && !_vm.InFunction && !IsSystemScript(_vm.ScriptName) && !_ogExiting;
 
     private static int TitleLabel => _originalGame ? 30 : 11;
 
@@ -533,6 +539,12 @@ public partial class ScenePlayer
 
     private void RestoreSave(SaveData data)
     {
+        if (data.OgFile.Length > 0)
+        {
+            RestoreOriginalSlot(data.OgFile);
+            return;
+        }
+
         CloseAllMenus();
         SetAutoMode(false);
         SetSkipMode(false);
@@ -581,6 +593,11 @@ public partial class ScenePlayer
             }
         }
 
+        if (_originalGame)
+        {
+            RestoreOriginalSlotState(data);
+        }
+
         _layers.Scale = new Vector2(data.CameraScaleX, data.CameraScaleY);
         _layers.Position = new Vector2(data.CameraX, data.CameraY);
         _fade.Modulate = new Color(1, 1, 1, data.Fade);
@@ -605,6 +622,11 @@ public partial class ScenePlayer
 
     private SaveData? ReadSlot(int slot)
     {
+        if (OriginalSlotWins(slot) is string original)
+        {
+            return ReadOriginalSlot(original);
+        }
+
         string path = SlotPath(slot, "json");
         if (!FileAccess.FileExists(path))
         {
@@ -628,6 +650,14 @@ public partial class ScenePlayer
             return;
         }
 
+        if (WriteOriginalSlot(slot, thumbnail))
+        {
+            DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "json")));
+            DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "png")));
+            SaveSystemData();
+            return;
+        }
+
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(SaveDir));
         using (var file = FileAccess.Open(SlotPath(slot, "json"), FileAccess.ModeFlags.Write))
         {
@@ -644,6 +674,12 @@ public partial class ScenePlayer
 
     private Image? SlotThumbnail(int slot)
     {
+        if (OriginalSlotWins(slot) is string original)
+        {
+            return OriginalSlotThumbnail(original);
+        }
+
+
         string path = ProjectSettings.GlobalizePath(SlotPath(slot, "png"));
         if (!System.IO.File.Exists(path))
         {
@@ -1007,6 +1043,11 @@ public partial class ScenePlayer
 
     private void QuitGame()
     {
+        if (!_ogExiting && StartExitSkit())
+        {
+            return;
+        }
+
         SaveSystemData();
         if (InGameWindow)
         {
@@ -1530,6 +1571,7 @@ public partial class ScenePlayer
                 {
                     DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "json")));
                     DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "png")));
+                    DeleteOriginalSlotFile(slot);
                     OpenSaveLoad(save, onClosed);
                 });
             }
@@ -1713,6 +1755,8 @@ public partial class ScenePlayer
         {
             AddRadioGroup(page, group, () => OpenConfig(onClosed));
         }
+
+        AddExitSkitRows(page, _configTab, () => OpenConfig(onClosed));
 
         if (_configTab == 1)
         {

@@ -315,14 +315,45 @@ public partial class ScenePlayer
 
         _ogSampleTween?.Kill();
         label.VisibleRatio = 1;
-        if (!label.Visible || TypeSpeed >= double.MaxValue / 2)
+        if (!label.Visible)
         {
             return;
         }
 
-        double seconds = label.Text.Length / Math.Max(1, TypeSpeed);
+        var texts = new List<string>();
+        if (_game?.SystemTable?.Rows.Count > 0)
+        {
+            object[] system = _game.SystemTable.Rows[0];
+            for (int column = 27; column <= 31 && column < system.Length; column++)
+            {
+                if (system[column] is string { Length: > 0 } sample)
+                {
+                    texts.Add(sample);
+                }
+            }
+        }
+
+        if (texts.Count == 0)
+        {
+            texts.Add(label.Text);
+        }
+
+        bool instant = TypeSpeed >= double.MaxValue / 2;
         _ogSampleTween = label.CreateTween().SetLoops();
-        _ogSampleTween.TweenProperty(label, "visible_ratio", 1.0, seconds).From(0.0);
-        _ogSampleTween.TweenInterval(1.5);
+        foreach (string text in texts)
+        {
+            string shown = text;
+            _ogSampleTween.TweenCallback(Callable.From(() =>
+            {
+                label.Text = shown;
+                label.VisibleRatio = instant ? 1 : 0;
+            }));
+            if (!instant)
+            {
+                _ogSampleTween.TweenProperty(label, "visible_ratio", 1.0, shown.Length / Math.Max(1, TypeSpeed));
+            }
+
+            _ogSampleTween.TweenInterval(AutoWaitSeconds(shown.Length));
+        }
     }
 }

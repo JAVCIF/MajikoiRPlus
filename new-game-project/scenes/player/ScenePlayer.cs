@@ -242,6 +242,11 @@ public partial class ScenePlayer : Control, INexasHost
         _gameDirectory = directory;
         ApplyGameIcon();
         _originalGame = directory != null && GameData.IsOriginalGame(directory);
+        if (!InGameWindow)
+        {
+            GetTree().AutoAcceptQuit = false;
+        }
+
         _plusGame = !_originalGame && directory != null && GameData.IsPlusGame(directory);
         _a5Game = !_originalGame && directory != null && (GameData.IsA5Game(directory) || _plusGame);
         _a4Game = !_originalGame && directory != null && (GameData.IsA4Game(directory) || _a5Game);
@@ -295,6 +300,11 @@ public partial class ScenePlayer : Control, INexasHost
 
         _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game, A4Ops = _a4Game };
         LoadSystemData();
+        if (_originalGame)
+        {
+            ImportOriginalProgress();
+        }
+
         BuildBars();
         _bgm.Bus = "BGM";
         _voice.Bus = "Voice";
@@ -350,6 +360,11 @@ public partial class ScenePlayer : Control, INexasHost
 
     public override void _ExitTree()
     {
+        if (!InGameWindow)
+        {
+            GetTree().AutoAcceptQuit = true;
+        }
+
         ApplyGameIcon(restore: true);
         StopMovie();
         if (_vm != null)
@@ -734,6 +749,20 @@ public partial class ScenePlayer : Control, INexasHost
                     return BuiltinResult.Continue;
                 }
 
+                if (_ogExiting && id == Builtins.JumpScriptB && label >= 0)
+                {
+                    NexasVm.State back = vm.Capture();
+                    back.Ip += 1;
+                    _exitSkitReturn = back;
+                    var skitArguments = new List<ScriptValue>(a);
+                    Callable.From(() =>
+                    {
+                        LoadScript(file, label, keepScreen: true);
+                        _vm?.SetLabelArguments(label, skitArguments, 2);
+                    }).CallDeferred();
+                    return BuiltinResult.Wait;
+                }
+
                 if (!RedirectModeEnd(file))
                 {
                     var arguments = new List<ScriptValue>(a);
@@ -766,11 +795,24 @@ public partial class ScenePlayer : Control, INexasHost
 
                 return BuiltinResult.Continue;
             case Builtins.ReturnLabel:
-                if (!vm.ReturnFromLabel())
+                if (vm.ReturnFromLabel())
                 {
-                    Log($"ReturnLabel with no call pending in {vm.ScriptName}");
+                    return BuiltinResult.Continue;
                 }
 
+                if (_exitSkitReturn is NexasVm.State exitBack)
+                {
+                    _exitSkitReturn = null;
+                    Callable.From(() =>
+                    {
+                        LoadScript(exitBack.Script, -1, keepScreen: true);
+                        _vm?.Restore(exitBack);
+                        _vm?.Resume(ScriptValue.Zero);
+                    }).CallDeferred();
+                    return BuiltinResult.Wait;
+                }
+
+                Log($"ReturnLabel with no call pending in {vm.ScriptName}");
                 return BuiltinResult.Continue;
             case Builtins.StringLength:
                 return BuiltinResult.Return(Nexas.Formats.ShiftJis.Instance.GetByteCount(Str(a, 0)));
@@ -913,7 +955,7 @@ public partial class ScenePlayer : Control, INexasHost
                 OpenExtraMode(Int(a, 0), () => _vm?.Resume(ScriptValue.Zero));
                 return BuiltinResult.Wait;
             case 2:
-                if (Int(a, 0) == 1)
+                if (Int(a, 0) == 1 || _ogExiting)
                 {
                     QuitGame();
                     return BuiltinResult.Wait;
@@ -1339,9 +1381,7 @@ public partial class ScenePlayer : Control, INexasHost
     private Sprite2D? Layer(int id) => _layerSprites.GetValueOrDefault(id);
 
     private Vector2 LayerPoint(Sprite2D sprite, int x, int y) =>
-        _a1Game
-            ? new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) / 2
-            : new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) * sprite.Scale / 2;
+        new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) / 2;
 
     private BuiltinResult LayerScale(int id, int time, int sx, int sy, int wait)
     {
@@ -1351,21 +1391,15 @@ public partial class ScenePlayer : Control, INexasHost
             return BuiltinResult.Continue;
         }
 
-        Vector2 size = sprite.Texture?.GetSize() ?? Vector2.Zero;
-        Vector2 corner = sprite.Position - size * sprite.Scale / 2;
         var scale = new Vector2(sx, sy) / 100f;
-        Vector2 position = _a1Game ? sprite.Position : corner + size * scale / 2;
         Tween? tween = EffectTween(sprite, "scale", time);
         if (tween == null)
         {
             sprite.Scale = scale;
-            sprite.Position = position;
             return BuiltinResult.Continue;
         }
 
-        tween.SetParallel();
         tween.TweenProperty(sprite, "scale", scale, (time & 0xFFFF) / 100.0);
-        tween.TweenProperty(sprite, "position", position, (time & 0xFFFF) / 100.0);
         if (wait != 0)
         {
             _waitTweens.Add(tween);

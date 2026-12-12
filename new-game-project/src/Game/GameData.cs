@@ -25,6 +25,7 @@ public sealed class GameData : IDisposable
         FontColors = ReadTable("fontcolor.dat");
         Interface = LoadSpm("Interface.spm");
         Buttons = ReadTable("button.dat");
+        ButtonsEx = ReadTable("buttonex.dat");
         CgMode = ReadTable("cgmode.dat");
         MusicMode = ReadTable("musicmode.dat");
         Scenes = ReadTable("scene.dat");
@@ -51,6 +52,8 @@ public sealed class GameData : IDisposable
     public DatTable? SystemTable { get; }
 
     public DatTable? Buttons { get; }
+
+    public DatTable? ButtonsEx { get; }
 
     public DatTable? CgMode { get; }
 
@@ -162,8 +165,8 @@ public sealed class GameData : IDisposable
     public static bool IsOriginal { get; private set; }
 
     public static bool IsOriginalGame(string directory) =>
-        System.IO.File.Exists(System.IO.Path.Combine(directory, "Majikoi.exe")) &&
-        System.IO.Directory.GetFiles(directory, "MajikoiS*.exe").Length == 0;
+        Nexas.Pac.GamePath.Exists(directory, "Majikoi.exe") &&
+        System.IO.Directory.GetFiles(directory, "MajikoiS*.exe", Nexas.Pac.GamePath.AnyCase).Length == 0;
 
     public static bool IsA1 { get; private set; }
 
@@ -171,30 +174,30 @@ public sealed class GameData : IDisposable
 
     public static bool IsA2Game(string directory) =>
         !string.IsNullOrEmpty(directory) && !IsA3Game(directory) &&
-        (System.IO.File.Exists(System.IO.Path.Combine(directory, "まじこいＡ－２.exe")) ||
-         System.IO.File.Exists(System.IO.Path.Combine(directory, "Script2.pac")) &&
-         System.IO.File.Exists(System.IO.Path.Combine(directory, "System2.pac")));
+        (Nexas.Pac.GamePath.Exists(directory, "まじこいＡ－２.exe") ||
+         Nexas.Pac.GamePath.Exists(directory, "Script2.pac") &&
+         Nexas.Pac.GamePath.Exists(directory, "System2.pac"));
 
     public static bool IsA3 { get; private set; }
 
     public static bool IsA3Game(string directory) =>
         !string.IsNullOrEmpty(directory) &&
-        System.IO.File.Exists(System.IO.Path.Combine(directory, "Script3.pac")) &&
-        System.IO.File.Exists(System.IO.Path.Combine(directory, "System3.pac"));
+        Nexas.Pac.GamePath.Exists(directory, "Script3.pac") &&
+        Nexas.Pac.GamePath.Exists(directory, "System3.pac");
 
     public static bool IsA4 { get; private set; }
 
     public static bool IsA4Game(string directory) =>
         !string.IsNullOrEmpty(directory) &&
-        System.IO.File.Exists(System.IO.Path.Combine(directory, "Script4.pac")) &&
-        System.IO.File.Exists(System.IO.Path.Combine(directory, "System4.pac"));
+        Nexas.Pac.GamePath.Exists(directory, "Script4.pac") &&
+        Nexas.Pac.GamePath.Exists(directory, "System4.pac");
 
     public static bool IsA5 { get; private set; }
 
     public static bool IsA5Game(string directory) =>
         !string.IsNullOrEmpty(directory) &&
-        System.IO.File.Exists(System.IO.Path.Combine(directory, "Script5.pac")) &&
-        System.IO.File.Exists(System.IO.Path.Combine(directory, "System5.pac"));
+        Nexas.Pac.GamePath.Exists(directory, "Script5.pac") &&
+        Nexas.Pac.GamePath.Exists(directory, "System5.pac");
 
     public static bool IsPlus { get; private set; }
 
@@ -202,8 +205,8 @@ public sealed class GameData : IDisposable
 
     public static bool IsPlusGame(string directory) =>
         !string.IsNullOrEmpty(directory) &&
-        (System.IO.File.Exists(System.IO.Path.Combine(directory, "まじこいＡ－Ｐ.exe")) ||
-         System.IO.File.Exists(System.IO.Path.Combine(directory, "majikoiAplus.exe")));
+        (Nexas.Pac.GamePath.Exists(directory, "まじこいＡ－Ｐ.exe") ||
+         Nexas.Pac.GamePath.Exists(directory, "majikoiAplus.exe"));
 
     public static string? FindPlusDirectory() => GameIdentity.ChosenDirectory(GameId.Plus);
 
@@ -250,7 +253,7 @@ public sealed class GameData : IDisposable
                 continue;
             }
 
-            foreach (string path in System.IO.Directory.GetFiles(folder, "*.pac"))
+            foreach (string path in System.IO.Directory.GetFiles(folder, "*.pac", Nexas.Pac.GamePath.AnyCase))
             {
                 string name = System.IO.Path.GetFileNameWithoutExtension(path);
                 if (!name.StartsWith("Update", StringComparison.OrdinalIgnoreCase) &&
@@ -266,8 +269,8 @@ public sealed class GameData : IDisposable
 
     public static bool IsA1Game(string directory) =>
         !string.IsNullOrEmpty(directory) &&
-        (System.IO.File.Exists(System.IO.Path.Combine(directory, "majikoiA1.exe")) ||
-         System.IO.File.Exists(System.IO.Path.Combine(directory, "まじこいＡ－１.exe")));
+        (Nexas.Pac.GamePath.Exists(directory, "majikoiA1.exe") ||
+         Nexas.Pac.GamePath.Exists(directory, "まじこいＡ－１.exe"));
 
     public static string? FindSDirectory() => GameIdentity.ChosenDirectory(GameId.S);
 
@@ -353,8 +356,8 @@ public sealed class GameData : IDisposable
     {
         foreach (string path in new[]
                  {
-                     System.IO.Path.Combine(Files.GameDirectory, "Movie", name),
-                     System.IO.Path.Combine(Files.GameDirectory, name),
+                     Nexas.Pac.GamePath.Resolve(Files.GameDirectory, "Movie", name),
+                     Nexas.Pac.GamePath.Resolve(Files.GameDirectory, name),
                  })
         {
             if (System.IO.File.Exists(path))

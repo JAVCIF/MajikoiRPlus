@@ -24,13 +24,13 @@ public static class GameIcon
         }
 
         var candidates = new List<string>();
-        string main = Path.Combine(directory, "main.bin");
+        string main = Nexas.Pac.GamePath.Resolve(directory, "main.bin");
         if (File.Exists(main))
         {
             candidates.Add(main);
         }
 
-        candidates.AddRange(Directory.GetFiles(directory, "*.exe")
+        candidates.AddRange(Directory.GetFiles(directory, "*.exe", Nexas.Pac.GamePath.AnyCase)
             .Where(path =>
             {
                 string name = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();

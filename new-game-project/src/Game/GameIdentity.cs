@@ -91,7 +91,7 @@ public static class GameIdentity
 
         foreach (var known in Known)
         {
-            string path = Path.Combine(directory, known.File);
+            string path = GamePath.Resolve(directory, known.File);
             if (File.Exists(path) && new FileInfo(path).Length == known.Size && Sha256(path) == known.Sha256)
             {
                 return Checked(new Result(known.Game, directory, true));
@@ -105,7 +105,7 @@ public static class GameIdentity
             : GameData.IsA3Game(directory) ? GameId.A3
             : GameData.IsA2Game(directory) ? GameId.A2
             : GameData.IsA1Game(directory) ? GameId.A1
-            : PacFileSystem.HasArchives(directory) && File.Exists(Path.Combine(directory, "Script.pac")) ? GameId.S
+            : PacFileSystem.HasArchives(directory) && GamePath.Exists(directory, "Script.pac") ? GameId.S
             : GameId.Unknown;
         return Checked(new Result(game, directory, false));
     }
@@ -124,7 +124,7 @@ public static class GameIdentity
     {
         try
         {
-            string path = Path.Combine(directory, archiveFile);
+            string path = GamePath.Resolve(directory, archiveFile);
             if (!File.Exists(path))
             {
                 return false;
@@ -189,6 +189,28 @@ public static class GameIdentity
         var config = new ConfigFile();
         config.Load(ChosenFile);
         config.SetValue(ChosenSection, Key(game), directory);
+        config.Save(ChosenFile);
+    }
+
+    private const string SavesSection = "saves";
+
+    public static string? OriginalSaveDirectory(GameId game)
+    {
+        var config = new ConfigFile();
+        if (config.Load(ChosenFile) != Error.Ok)
+        {
+            return null;
+        }
+
+        string path = config.GetValue(SavesSection, Key(game), "").AsString();
+        return path.Length > 0 && Directory.Exists(path) ? path : null;
+    }
+
+    public static void SetOriginalSaveDirectory(GameId game, string directory)
+    {
+        var config = new ConfigFile();
+        config.Load(ChosenFile);
+        config.SetValue(SavesSection, Key(game), directory);
         config.Save(ChosenFile);
     }
 

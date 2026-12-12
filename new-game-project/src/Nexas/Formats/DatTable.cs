@@ -8,7 +8,7 @@ public sealed class DatTable
 {
     public const int TypeString = 1;
     public const int TypeInt = 2;
-    private const int MaxColumns = 256;
+    private const int MaxColumns = 4096;
 
     public int[] ColumnTypes { get; private set; } = Array.Empty<int>();
 

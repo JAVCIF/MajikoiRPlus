@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using Godot;
+using Nexas.Pac;
 
 namespace MajiRemake.Game;
 
@@ -63,7 +64,7 @@ public static class LanguagePacks
         {
             try
             {
-                if (IsEnglishScripts(Path.Combine(gameDirectory, "Update4.pac"), A4Probe))
+                if (IsEnglishScripts(GamePath.Resolve(gameDirectory, "Update4.pac"), A4Probe))
                 {
                     Copy(gameDirectory, ProjectSettings.GlobalizePath("res://lang/a4/en"), "res://lang/a4/en", A4EnglishArchives);
                 }
@@ -82,7 +83,7 @@ public static class LanguagePacks
             string sequelFolder = a3 ? "res://lang/a3/en" : "res://lang/a2/en";
             try
             {
-                if (IsEnglishScripts(Path.Combine(gameDirectory, "Update3.pac"), a3 ? A3Probe : A2Probe))
+                if (IsEnglishScripts(GamePath.Resolve(gameDirectory, "Update3.pac"), a3 ? A3Probe : A2Probe))
                 {
                     Copy(gameDirectory, ProjectSettings.GlobalizePath(sequelFolder), sequelFolder);
                 }
@@ -104,7 +105,7 @@ public static class LanguagePacks
         string folder = ProjectSettings.GlobalizePath("res://lang/en");
         try
         {
-            string scripts = Path.Combine(gameDirectory, "Update3.pac");
+            string scripts = GamePath.Resolve(gameDirectory, "Update3.pac");
             if (!File.Exists(scripts))
             {
                 return;
@@ -130,9 +131,9 @@ public static class LanguagePacks
     {
         try
         {
-            foreach (string source in new[] { Path.Combine(gameDirectory, A1PatchFolder), gameDirectory })
+            foreach (string source in new[] { GamePath.Resolve(gameDirectory, A1PatchFolder), gameDirectory })
             {
-                if (IsEnglishScripts(Path.Combine(source, "Update3.pac"), A1Probe))
+                if (IsEnglishScripts(GamePath.Resolve(source, "Update3.pac"), A1Probe))
                 {
                     Copy(source, ProjectSettings.GlobalizePath("res://lang/a1/en"), "res://lang/a1/en");
                     return;
@@ -150,7 +151,7 @@ public static class LanguagePacks
         Directory.CreateDirectory(folder);
         foreach (string name in names ?? EnglishArchives)
         {
-            string source = Path.Combine(sourceFolder, name + ".pac");
+            string source = GamePath.Resolve(sourceFolder, name + ".pac");
             string target = Path.Combine(folder, name + ".pac");
             if (File.Exists(source) &&
                 (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(source).Length))
@@ -215,21 +216,21 @@ public static class LanguagePacks
     {
         if (GameData.IsPlusGame(gameDirectory))
         {
-            return language == English || IsEnglishScripts(Path.Combine(gameDirectory, "Update1.pac"), PlusProbe)
+            return language == English || IsEnglishScripts(GamePath.Resolve(gameDirectory, "Update1.pac"), PlusProbe)
                 ? PlusEnglishArchives
                 : null;
         }
 
         if (GameData.IsA5Game(gameDirectory))
         {
-            return language == English || IsEnglishScripts(Path.Combine(gameDirectory, "Update5.pac"), A5Probe)
+            return language == English || IsEnglishScripts(GamePath.Resolve(gameDirectory, "Update5.pac"), A5Probe)
                 ? A5EnglishArchives
                 : null;
         }
 
         if (GameData.IsA4Game(gameDirectory))
         {
-            return language == English || IsEnglishScripts(Path.Combine(gameDirectory, "Update4.pac"), A4Probe)
+            return language == English || IsEnglishScripts(GamePath.Resolve(gameDirectory, "Update4.pac"), A4Probe)
                 ? A4EnglishArchives
                 : null;
         }
@@ -242,7 +243,7 @@ public static class LanguagePacks
         }
 
         string probe = a3 ? A3Probe : a2 ? A2Probe : A1Probe;
-        return IsEnglishScripts(Path.Combine(gameDirectory, "Update3.pac"), probe) ? EnglishArchives : null;
+        return IsEnglishScripts(GamePath.Resolve(gameDirectory, "Update3.pac"), probe) ? EnglishArchives : null;
     }
 
     public static List<string> Archives(string language, string? gameDirectory = null)

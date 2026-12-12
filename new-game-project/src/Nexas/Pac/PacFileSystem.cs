@@ -156,7 +156,7 @@ public sealed class PacFileSystem : IDisposable
             return entry.ReadAllBytes();
         }
 
-        string loose = Path.Combine(GameDirectory, name.Replace('/', Path.DirectorySeparatorChar));
+        string loose = GamePath.Resolve(GameDirectory, name);
         return File.Exists(loose) ? File.ReadAllBytes(loose) : null;
     }
 

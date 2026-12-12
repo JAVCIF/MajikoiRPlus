@@ -223,6 +223,7 @@ public sealed class NexasVm
         _args.Clear();
         _r[0] = _r[1] = 0;
         _paused = false;
+        LastCheckpoint = -1;
 
         Legacy = script.Legacy;
         _code = script.InitCode;
@@ -264,6 +265,7 @@ public sealed class NexasVm
         public string[] Temps { get; set; } = { "", "", "", "" };
         public int TempSlot { get; set; } = 1;
         public List<int> Calls { get; set; } = new();
+        public int Checkpoint { get; set; } = -1;
     }
 
     public State Capture()
@@ -284,6 +286,7 @@ public sealed class NexasVm
             Temps = (string[])_temps.Clone(),
             TempSlot = _tempSlot,
             Calls = calls,
+            Checkpoint = LastCheckpoint,
         };
     }
 
@@ -320,6 +323,11 @@ public sealed class NexasVm
         foreach (int value in state.Calls)
         {
             _calls.Push(value);
+        }
+
+        if (state.Checkpoint >= 0)
+        {
+            LastCheckpoint = state.Checkpoint;
         }
 
         Finished = false;

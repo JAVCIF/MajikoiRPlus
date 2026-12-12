@@ -524,8 +524,38 @@ public partial class ScenePlayer
         Confirm(19, () => RestoreSave(data), AskQuickLoad);
     }
 
+    public bool HandleCloseRequest()
+    {
+        if (_vm == null)
+        {
+            return false;
+        }
+
+        if (_ogExiting)
+        {
+            QuitGame();
+        }
+        else if (!ConfirmShowing())
+        {
+            CloseAllMenus();
+            Confirm(27, QuitGame);
+        }
+
+        return true;
+    }
+
     public override void _Notification(int what)
     {
+        if (what == NotificationWMCloseRequest && !InGameWindow)
+        {
+            if (!HandleCloseRequest())
+            {
+                GetTree().Quit();
+            }
+
+            return;
+        }
+
         if (what == NotificationWMGoBackRequest && _vm != null)
         {
             if (_menuOpen || _waitingButton || !IsSystemScript(_vm.ScriptName))

@@ -301,7 +301,7 @@ public partial class ScenePlayer
 
         int autoFirst = _originalGame ? OgAutosaveFirst : 100;
         int autoCount = _originalGame ? OgAutosaveCount : 10;
-        string[] tabNames = { "1–25", "26–50", "51–75", "76–100", MobileText("Auto", "オート") };
+        string[] tabNames = { "1–25", "26–50", "51–75", _originalGame ? $"76–{OgAutosaveFirst}" : "76–100", MobileText("Auto", "オート") };
         for (int i = 0; i < tabNames.Length; i++)
         {
             int tab = i;
@@ -328,7 +328,7 @@ public partial class ScenePlayer
         }
 
         int first = _phoneSaveTab < 4 ? _phoneSaveTab * 25 : autoFirst;
-        int count = _phoneSaveTab < 4 ? 25 : autoCount;
+        int count = _phoneSaveTab < 4 ? Math.Min(25, autoFirst - first) : autoCount;
         Vector2 thumbSize = new Vector2(144, 108) * (u * 0.75f);
         for (int index = 0; index < count; index++)
         {
@@ -384,6 +384,7 @@ public partial class ScenePlayer
                         {
                             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "json")));
                             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "png")));
+                            DeleteOriginalSlotFile(slot);
                             Reopen();
                         });
                     }
@@ -493,6 +494,23 @@ public partial class ScenePlayer
                         Reopen();
                     }),
                 });
+                {
+                    bool skit = ExitSkitEnabled;
+                    PhoneChoiceRow(body, u, MobileText("Exit skit", "終了時の寸劇"), new (string, bool, Action)[]
+                    {
+                        (MobileText("On", "オン"), skit, () =>
+                        {
+                            ExitSkitEnabled = true;
+                            Reopen();
+                        }),
+                        (MobileText("Off", "オフ"), !skit, () =>
+                        {
+                            ExitSkitEnabled = false;
+                            Reopen();
+                        }),
+                    });
+                }
+
                 if (!_originalGame)
                 {
                     string language = _system.Language;

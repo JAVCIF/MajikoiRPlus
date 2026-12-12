@@ -54,6 +54,52 @@ public partial class ScenePlayer
 
     private Tween? _originalBackgroundTween;
 
+    private bool _ogExiting;
+
+    private bool StartOriginalExitSkit()
+    {
+        if (_vm == null || _game == null || OgConfig(118, 118) != 118 || _game.SystemTable?.Rows.Count is not > 0)
+        {
+            return false;
+        }
+
+        object[] system = _game.SystemTable.Rows[0];
+        if (system.Length <= 70 || system[69] is not string { Length: > 0 } script || _game.LoadScript(script) == null)
+        {
+            return false;
+        }
+
+        int label = system[70] is int value ? value : 0;
+        SaveSystemData();
+        _ogExiting = true;
+        CloseAllMenus();
+        SetAutoMode(false);
+        SetSkipMode(false);
+        Callable.From(() =>
+        {
+            ResetScreen();
+            ResetOriginalScreen();
+            FadeOut(_bgm, 0);
+            LoadScript(script, label);
+        }).CallDeferred();
+        return true;
+    }
+
+    private void ShowOriginalBackground(int row)
+    {
+        _originalBackgroundTween?.Kill();
+        _originalBackgroundTween = null;
+        LayerLoadImage(OriginalBackground, VisualPrefix + row, 0, 0, 0);
+        _ogBackgroundRow = row;
+        if (Layer(OriginalBackground) is Sprite2D background)
+        {
+            background.Scale = Vector2.One;
+            background.Position = (background.Texture?.GetSize() ?? Vector2.Zero) / 2;
+        }
+
+        MarkVisualSeen(row);
+    }
+
     private void ResetOriginalScreen()
     {
         if (_originalCover != null && IsInstanceValid(_originalCover))
@@ -66,6 +112,7 @@ public partial class ScenePlayer
         _originalBackgroundTween = null;
         _originalCalls.Clear();
         _ogAutosavePending = false;
+        ResetOriginalSlotState();
         ShowOriginalFace(-1);
     }
 
@@ -116,8 +163,8 @@ public partial class ScenePlayer
         return BuiltinResult.Wait;
     }
 
-    private const int OgAutosaveFirst = 100;
-    private const int OgAutosaveCount = 19;
+    private const int OgAutosaveFirst = 99;
+    private const int OgAutosaveCount = 20;
     private bool _ogAutosavePending;
 
     private void OriginalAutosave()
@@ -129,6 +176,7 @@ public partial class ScenePlayer
 
         for (int slot = OgAutosaveFirst + OgAutosaveCount - 2; slot >= OgAutosaveFirst; slot--)
         {
+            RotateOriginalSlotFile(slot);
             foreach (string extension in new[] { "json", "png" })
             {
                 string from = ProjectSettings.GlobalizePath(SlotPath(slot, extension));
@@ -236,6 +284,7 @@ public partial class ScenePlayer
         switch (id)
         {
             case 345:
+                RememberOriginalLine(Int(a, 0), Int(a, 1), Str(a, 2), Str(a, 3));
                 SetSpeakerName(Str(a, 2));
                 ShowOriginalFace(Int(a, 1));
                 return CallS(vm, Builtins.ShowMessage, new[] { a.Count > 0 ? a[0] : V(0), V(Int(a, 1) < 0 ? -1 : Int(a, 1)), V(""), V(Str(a, 3)) });
@@ -271,27 +320,21 @@ public partial class ScenePlayer
             case 245:
                 return CallS(vm, Builtins.ScreenShake, a);
             case 346:
+                RememberOriginalLine(-1, -1, "", Str(a, 0));
                 return CallS(vm, Builtins.ShowMessage, new[] { V(0), V(-1), V(""), V(Str(a, 0)) });
             case 398:
+                _ogBgmRow = -1;
                 FadeOut(_bgm, 0);
                 return BuiltinResult.Continue;
             case 52:
                 return BuiltinResult.Return(0);
 
             case 174:
-                _originalBackgroundTween?.Kill();
-                _originalBackgroundTween = null;
-                LayerLoadImage(OriginalBackground, VisualPrefix + Int(a, 0), 0, 0, 0);
-                if (Layer(OriginalBackground) is Sprite2D background)
-                {
-                    background.Scale = Vector2.One;
-                    background.Position = (background.Texture?.GetSize() ?? Vector2.Zero) / 2;
-                }
-
-                MarkVisualSeen(Int(a, 0));
+                ShowOriginalBackground(Int(a, 0));
                 return BuiltinResult.Continue;
             case 175:
                 ClearLayer(OriginalBackground);
+                _ogBackgroundRow = -1;
                 return BuiltinResult.Continue;
 
             case >= 186 and <= 239 when OriginalTransition(id) is { } colour:
@@ -304,8 +347,10 @@ public partial class ScenePlayer
 
             case 384:
                 PlayBgm(Int(a, 0));
+                _ogBgmRow = Int(a, 0);
                 return BuiltinResult.Continue;
             case 386:
+                _ogBgmRow = -1;
                 FadeOut(_bgm, Int(a, 0));
                 return BuiltinResult.Continue;
             case 372:
@@ -536,7 +581,7 @@ public partial class ScenePlayer
             case 8:
                 return CallS(vm, 21, new[] { V(8), V(0) });
             case 10:
-                if (Int(a, 0) != 0)
+                if (Int(a, 0) != 0 && !_ogExiting)
                 {
                     Confirm(27, QuitGame);
                 }

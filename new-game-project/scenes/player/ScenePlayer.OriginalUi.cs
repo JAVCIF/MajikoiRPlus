@@ -156,7 +156,12 @@ public partial class ScenePlayer
     {
         string name = _game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0].Length > 13 &&
                       _game.SystemTable.Rows[0][13] is string s && s.Length > 0 ? s : "MotoyaLMaruM";
-        foreach (string file in new[] { $"{_gameDirectory}/font/{name}.ttf", $"{_gameDirectory}/font/{name}.otf", $"{_gameDirectory}/{name}.ttf" })
+        foreach (string file in _gameDirectory == null ? Array.Empty<string>() : new[]
+                 {
+                     Nexas.Pac.GamePath.Resolve(_gameDirectory, "font", name + ".ttf"),
+                     Nexas.Pac.GamePath.Resolve(_gameDirectory, "font", name + ".otf"),
+                     Nexas.Pac.GamePath.Resolve(_gameDirectory, name + ".ttf"),
+                 })
         {
             if (!FileAccess.FileExists(file))
             {
@@ -570,7 +575,7 @@ public partial class ScenePlayer
 
 public partial class ScenePlayer
 {
-    private const int OgNormalSlots = 100;
+    private const int OgNormalSlots = OgAutosaveFirst;
     private const int OgAutoFirst = OgAutosaveFirst;
     private const int OgAutoSlots = OgAutosaveCount;
     private int _ogSaveScroll;
@@ -700,6 +705,7 @@ public partial class ScenePlayer
                             DirAccess.RenameAbsolute(ProjectSettings.GlobalizePath(SlotPath(from, extension)), target);
                         }
 
+                        MoveOriginalSlotFile(from, slot);
                         _ogMoveFrom = -1;
                         reopen();
                     });
@@ -711,6 +717,7 @@ public partial class ScenePlayer
                 {
                     DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "json")));
                     DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "png")));
+                    DeleteOriginalSlotFile(slot);
                     reopen();
                 });
             }
