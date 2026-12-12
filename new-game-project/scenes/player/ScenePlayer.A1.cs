@@ -46,7 +46,25 @@ public partial class ScenePlayer
 
     private BuiltinResult CallA1(NexasVm vm, int id, IReadOnlyList<ScriptValue> a)
     {
-        if (_a2Game)
+        if (_a3Game)
+        {
+            if (id == 76 || id == 77)
+            {
+                // A-3 only: the place (1-based, 0 if none) of the current entry of an engine
+                // list (dword_68A740), and how many it holds. Only the event-mode script reads
+                // them, once each; the port keeps no such list, so: none.
+                Trace($"{vm.ScriptName}:{vm.InstructionPointer} a3_{id}() = 0");
+                return BuiltinResult.Return(0);
+            }
+
+            id = A3ToA2(id);
+            if (id < 0)
+            {
+                return BuiltinResult.Continue;
+            }
+        }
+
+        if (_a2Game || _a3Game)
         {
             if (id == 38)
             {
@@ -199,8 +217,8 @@ public partial class ScenePlayer
     private void ApplyA1Layout()
     {
         // A-2's System.dat lists the same fields 59 earlier (its archive list moved out to
-        // packlist.dat).
-        int d = _a2Game ? -59 : 0;
+        // packlist.dat), A-3's 46 earlier.
+        int d = _a3Game ? -46 : _a2Game ? -59 : 0;
         var window = new Vector2(0, SystemInt(299 + d, 436));
         _window.Position = window;
         _messageText.Position = window + new Vector2(SystemInt(300 + d, 170), SystemInt(301 + d, 34));
@@ -214,8 +232,8 @@ public partial class ScenePlayer
     /// </summary>
     private static int A1Field(int s) => s switch
     {
-        342 => _a2Game ? 295 : 354,
-        343 => _a2Game ? 296 : 355,
+        342 => _a3Game ? 308 : _a2Game ? 295 : 354,
+        343 => _a3Game ? 309 : _a2Game ? 296 : 355,
         _ => s,
     };
 
@@ -308,7 +326,7 @@ public partial class ScenePlayer
     /// <summary>A-1's per-character voice switches (Majikoi S: 309-384); A-2 has more.</summary>
     private const int A1VoiceFirst = 335;
 
-    private static int A1VoiceLast => _a2Game ? 401 : 393;
+    private static int A1VoiceLast => _a3Game ? 403 : _a2Game ? 401 : 393;
 
     /// <summary>A-1's rows on each config tab (Majikoi S: ConfigRows).</summary>
     private static (int First, int Last)[][] A1ConfigRanges => new[]
@@ -327,7 +345,7 @@ public partial class ScenePlayer
         >= 111 and <= 166 => s + 9,
         >= 167 and <= 208 => s + 13,
         >= 209 and <= 308 => s + 14,
-        >= 385 and <= 441 => s + (_a2Game ? 17 : 9),
+        >= 385 and <= 441 => s + (_a3Game ? 19 : _a2Game ? 17 : 9),
         _ => -1,
     };
 
@@ -339,7 +357,22 @@ public partial class ScenePlayer
         >= 120 and <= 175 => a1 - 9,
         >= 180 and <= 221 => a1 - 13,
         >= 223 and <= 322 => a1 - 14,
-        >= 394 and <= 450 when !_a2Game => a1 - 9,
+        >= 394 and <= 450 when !_a2Game && !_a3Game => a1 - 9,
         _ => A1ConfigRow + a1,
+    };
+
+    // --- A-3 ---------------------------------------------------------------------------------
+    //
+    // A-3's dispatcher (main.bin sub_586C50, 445 cases) is A-2's with two built-ins slotted in
+    // at 76 and 77 (an engine list's current place and size); the rest is A-2's, two higher from
+    // 78 on. Checked case by case against A-2's handlers (instruction fingerprints), and by the
+    // scripts: A-3's messages use 443 / 441 / 442 / 94 / 97, A-2's 441 / 439 / 440 / 92 / 95.
+
+    /// <summary>The A-2 built-in for an A-3 one; -1 for the ones only A-3 has.</summary>
+    private static int A3ToA2(int id) => id switch
+    {
+        >= 0 and <= 75 => id,
+        >= 78 and <= 444 => id - 2,
+        _ => -1,
     };
 }

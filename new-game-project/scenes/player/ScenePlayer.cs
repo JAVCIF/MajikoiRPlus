@@ -78,6 +78,7 @@ public partial class ScenePlayer : Control, INexasHost
         string? originalDirectory = GameData.FindOriginalDirectory();
         string? a1Directory = GameData.FindA1Directory();
         string? a2Directory = GameData.FindA2Directory();
+        string? a3Directory = GameData.FindA3Directory();
         var games = new List<(string Name, string Directory)>();
         if (sDirectory != null)
         {
@@ -99,6 +100,11 @@ public partial class ScenePlayer : Control, INexasHost
             games.Add(("Majikoi! A-2", a2Directory));
         }
 
+        if (a3Directory != null)
+        {
+            games.Add(("Majikoi! A-3", a3Directory));
+        }
+
         string? last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : null;
         if (FileAccess.FileExists(ResumeFile) && last != null && games.Exists(game => game.Directory == last))
         {
@@ -110,7 +116,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
         else
         {
-            BeginGame(sDirectory ?? originalDirectory ?? a1Directory ?? a2Directory);
+            BeginGame(sDirectory ?? originalDirectory ?? a1Directory ?? a2Directory ?? a3Directory);
         }
     }
 
@@ -126,8 +132,9 @@ public partial class ScenePlayer : Control, INexasHost
         _originalGame = directory != null && GameData.IsOriginalGame(directory);
         // A-2 is A-1's engine with its own numbering on top (see ScenePlayer.A1.cs): everything
         // A-1 does applies to it too.
+        _a3Game = !_originalGame && directory != null && GameData.IsA3Game(directory);
         _a2Game = !_originalGame && directory != null && GameData.IsA2Game(directory);
-        _a1Game = !_originalGame && directory != null && (GameData.IsA1Game(directory) || _a2Game);
+        _a1Game = !_originalGame && directory != null && (GameData.IsA1Game(directory) || _a2Game || _a3Game);
         if (directory != null)
         {
             using var file = FileAccess.Open(LastGameFile, FileAccess.ModeFlags.Write);
@@ -1161,7 +1168,10 @@ public partial class ScenePlayer : Control, INexasHost
 
         ClearLayer(id);
         var sprite = new Sprite2D { ZIndex = LayerZ(id, flags & 0xFF) };
-        if ((flags & 0x10000) != 0)
+        // Animations on black are drawn added onto the picture: Majikoi S marks them with
+        // 0x10000; A-3 also with 0x2000000 / 0x4000000 (its muzzle flashes, speed lines and
+        // dust, "..._AH.nmv" / "..._H.nmv" with 0x2000001 / 0x2000005, dust with 0x4000401).
+        if ((flags & 0x10000) != 0 || (flags & 0x6000000) != 0)
         {
             sprite.Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
         }
@@ -1782,7 +1792,7 @@ public partial class ScenePlayer : Control, INexasHost
         StartTyping();
         _nameText.Text = _speaker;
         _nameText.Visible = _speaker.Length > 0;
-        Color? color = _originalGame ? OriginalSpeakerColor(_speakerKey) : _game?.SpeakerColor(_speakerKey);
+        Color? color = _originalGame ? OriginalSpeakerColor(_speakerKey) : SpeakerTextColor(_speakerKey);
         _nameText.AddThemeColorOverride("font_color", color ?? Colors.White);
         if (_originalGame)
         {

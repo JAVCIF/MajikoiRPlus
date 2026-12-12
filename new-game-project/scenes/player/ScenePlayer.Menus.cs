@@ -56,8 +56,11 @@ public partial class ScenePlayer
     /// <summary>True while playing Majikoi A-2 (also _a1Game: same engine family).</summary>
     private static bool _a2Game;
 
-    private static string SystemFile => _originalGame ? "user://original/system.json" : _a2Game ? "user://a2/system.json" : _a1Game ? "user://a1/system.json" : "user://system.json";
-    private static string SaveDir => _originalGame ? "user://original/save" : _a2Game ? "user://a2/save" : _a1Game ? "user://a1/save" : "user://save";
+    /// <summary>True while playing Majikoi A-3 (also _a1Game; not _a2Game).</summary>
+    private static bool _a3Game;
+
+    private static string SystemFile => _originalGame ? "user://original/system.json" : _a3Game ? "user://a3/system.json" : _a2Game ? "user://a2/system.json" : _a1Game ? "user://a1/system.json" : "user://system.json";
+    private static string SaveDir => _originalGame ? "user://original/save" : _a3Game ? "user://a3/save" : _a2Game ? "user://a2/save" : _a1Game ? "user://a1/save" : "user://save";
     private SystemData _system = new();
     private bool _systemDirty;
     private double _systemSaveTimer;
@@ -194,6 +197,10 @@ public partial class ScenePlayer
         _system.Config[row] = value;
         MarkSystemDirty();
         ApplyConfig();
+        if (!_originalGame)
+        {
+            ColorChanged(row);
+        }
     }
 
     private const int RowScreenMode = 88;      // 88 full screen, 89 fixed full screen, 90 window
@@ -1781,7 +1788,7 @@ public partial class ScenePlayer
                 }
                 else if ((int)data[2] > 0)
                 {
-                    Slider(page, row, Vector2.Zero, row, row is RowAutoSpeed ? 50 : row is RowSkipSpeed ? 80 : row is RowTextSpeed ? 70 : 100);
+                    Slider(page, row, Vector2.Zero, row, ColorSliderDefault(row) ?? (row is RowAutoSpeed ? 50 : row is RowSkipSpeed ? 80 : row is RowTextSpeed ? 70 : 100));
                 }
                 else if ((int)data[3] == UiAnim(250))
                 {
@@ -1798,7 +1805,7 @@ public partial class ScenePlayer
 
                     group.Add(row);
                 }
-                else if ((int)data[3] >= 0)
+                else if ((int)data[3] >= 0 && !AddColorReset(page, row, data, () => OpenConfig(onClosed)))
                 {
                     UiPicture(page, (int)data[3], new Vector2((int)data[0], (int)data[1])).TooltipText = (string)data[6];
                 }
@@ -1808,6 +1815,11 @@ public partial class ScenePlayer
         foreach (List<int> group in groups.Values)
         {
             AddRadioGroup(page, group, () => OpenConfig(onClosed));
+        }
+
+        if (_configTab == 1)
+        {
+            AddColorNames(page);
         }
 
         if (_configTab == 0 && _a1Game)
@@ -1834,13 +1846,14 @@ public partial class ScenePlayer
     {
         object[] data = ButtonRow(row);
         var at = new Vector2((int)data[0], (int)data[1]);
-        bool on = ConfigValue(row, 1) != 0;
+        int fallback = row == RowAllOtherColor ? 0 : 1; // "one colour for all text" starts off
+        bool on = ConfigValue(row, fallback) != 0;
         TextureRect box = UiButton(page, UiAnim(on ? 250 : 251), at, () => { }, (string)data[6]);
         box.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
             {
-                bool now = ConfigValue(row, 1) == 0;
+                bool now = ConfigValue(row, fallback) == 0;
                 SetConfig(row, now ? 1 : 0);
                 var texture = UiTexture(UiAnim(now ? 250 : 251));
                 if (texture != null)
