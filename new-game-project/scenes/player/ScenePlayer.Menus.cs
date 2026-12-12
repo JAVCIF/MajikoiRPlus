@@ -358,7 +358,53 @@ public partial class ScenePlayer
 
     // --- Backlog -----------------------------------------------------------------------------------
 
-    private sealed record LogEntry(string Name, string Text, string Voice);
+    private sealed record LogEntry(string Name, string Text, string Voice)
+    {
+        /// <summary>Where the story was when this line showed: clicking it in the backlog goes back there.</summary>
+        public SaveData? Point { get; set; }
+    }
+
+    /// <summary>Only the newest lines keep a way back (each is a whole save state).</summary>
+    private const int BacklogJumpPoints = 200;
+
+    /// <summary>The line on screen becomes a way back for its backlog entry.</summary>
+    private void MarkBacklogPoint(SaveData? point)
+    {
+        if (_backlog.Count == 0 || point == null)
+        {
+            return;
+        }
+
+        _backlog[^1].Point = point;
+        if (_backlog.Count > BacklogJumpPoints)
+        {
+            _backlog[^(BacklogJumpPoints + 1)].Point = null;
+        }
+    }
+
+    /// <summary>Back to a backlog line: later lines leave the backlog and the line plays again.</summary>
+    private void JumpToBacklogLine(LogEntry entry)
+    {
+        int index = _backlog.IndexOf(entry);
+        if (index < 0 || entry.Point == null)
+        {
+            return;
+        }
+
+        SaveData point = entry.Point;
+        // The original: its "Okay?" window (animation 13) retitled "Rewind to this point?";
+        // Majikoi S: its jump window (animation 25).
+        Confirm(_originalGame ? 22 : 25, () =>
+        {
+            int at = _backlog.IndexOf(entry);
+            if (at >= 0)
+            {
+                _backlog.RemoveRange(at, _backlog.Count - at);
+            }
+
+            RestoreSave(point);
+        }, AskBacklogJump);
+    }
 
     private readonly List<LogEntry> _backlog = new();
 
@@ -492,6 +538,14 @@ public partial class ScenePlayer
         CloseAllMenus();
         SetAutoMode(false);
         SetSkipMode(false);
+        // The original's scripts keep the screen when loaded, so clear it here: a load or a
+        // jump back to a choice starts from what the save holds, not from what is showing.
+        ResetScreen();
+        if (_originalGame)
+        {
+            ResetOriginalScreen();
+        }
+
         LoadScript(data.Vm.Script);
         if (_vm == null)
         {
@@ -544,6 +598,8 @@ public partial class ScenePlayer
         _restoring = true;
         ShowMessage(-1, data.Text);
         _restoring = false;
+        MarkBacklogPoint(data);
+        _lastMessagePoint = data;
         FinishTyping();
         _currentReadKey = data.ReadKey;
         _waitingClick = true;
@@ -840,7 +896,13 @@ public partial class ScenePlayer
 
     // Confirmation kinds, in the order of the config rows 137-160 (two rows each: ask / don't ask).
     private const int AskSave = 0, AskLoad = 1, AskQuickSave = 2, AskQuickLoad = 3, AskMove = 4, AskDelete = 5,
-        AskDefault = 6, AskPreviousChoice = 7, AskNextChoice = 8, AskQuickJump = 9, AskTitle = 10, AskQuit = 11;
+        AskDefault = 6, AskPreviousChoice = 7, AskNextChoice = 8, AskQuickJump = 9, AskTitle = 10, AskQuit = 11,
+        AskBacklogJump = 12; // not in either game: going back to a backlog line
+
+    private const string RewindWindowArt = "res://assets/ui/og_checkwindow_rewind.png";
+
+    /// <summary>The "don't ask" setting of the backlog jump: a key of its own in both games.</summary>
+    private const int ConfigAskBacklogJump = 900002;
 
     private static int AskKindOf(int windowAnimation) => windowAnimation switch
     {
@@ -857,7 +919,10 @@ public partial class ScenePlayer
         _ => -1,
     };
 
-    private bool ShouldAsk(int kind) => kind < 0 || ConfigValue(137 + kind * 2, 137 + kind * 2) == 137 + kind * 2;
+    private bool ShouldAsk(int kind) => kind < 0 ||
+        (kind == AskBacklogJump
+            ? _system.Config.GetValueOrDefault(ConfigAskBacklogJump) == 0
+            : ConfigValue(137 + kind * 2, 137 + kind * 2) == 137 + kind * 2);
 
     /// <summary>
     /// A yes / no box over the current screen, laid out as the original: CheckWindow picture
@@ -880,13 +945,25 @@ public partial class ScenePlayer
         var box = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 900 };
         _ui.AddChild(box);
         var origin = new Vector2(SystemInt(UiField(342), 185), SystemInt(UiField(343), 245));
-        UiPicture(box, UiAnim(windowAnimation), origin);
+        TextureRect window = UiPicture(box, UiAnim(windowAnimation), origin);
+        if (_originalGame && kind == AskBacklogJump && ResourceLoader.Exists(RewindWindowArt) &&
+            GD.Load<Texture2D>(RewindWindowArt) is Texture2D rewind)
+        {
+            // Not in the original: its "Okay?" window retitled "Rewind to this point?" with
+            // letters taken from its other windows (w from two v's).
+            window.Texture = rewind;
+        }
         bool dontAsk = false;
 
         RowButton(box, UiRow(85), origin, () =>
         {
             box.QueueFree();
-            if (dontAsk && kind >= 0)
+            if (dontAsk && kind == AskBacklogJump)
+            {
+                _system.Config[ConfigAskBacklogJump] = 1;
+                MarkSystemDirty();
+            }
+            else if (dontAsk && kind >= 0)
             {
                 SetConfig(137 + kind * 2, 138 + kind * 2);
             }
@@ -1616,6 +1693,12 @@ public partial class ScenePlayer
         view.AddChild(page);
         TextureRect background = UiPicture(page, 84 + _configTab, Vector2.Zero);
         float height = background.Texture?.GetHeight() ?? 525;
+        if (_configTab == 1)
+        {
+            // Not in the original: text size buttons on the Font Type row.
+            AddTextSizeRowS(page, () => OpenConfig(onClosed));
+        }
+
         if (_configTab == 0)
         {
             // Not in the original: a Language row under Display (see ScenePlayer.Language.cs).
@@ -1735,6 +1818,11 @@ public partial class ScenePlayer
     /// <summary>Whether the config lets this voice play (sound tab, button.dat 309 + char.dat button).</summary>
     private bool VoiceAllowed(string voice)
     {
+        if (_originalGame)
+        {
+            return OriginalVoiceAllowed(voice);
+        }
+
         int button = _game?.VoiceButton(voice) ?? -1;
         return button < 0 || ConfigValue(309 + button, 1) != 0;
     }
@@ -1790,6 +1878,24 @@ public partial class ScenePlayer
         {
             var line = new HBoxContainer();
             list.AddChild(line);
+            if (entry.Point != null)
+            {
+                // Clicking a line goes back to it.
+                LogEntry clicked = entry;
+                line.MouseFilter = MouseFilterEnum.Pass; // Pass: the wheel still reaches the scroll box
+                line.TooltipText = _system.Language == MajiRemake.Game.LanguagePacks.Japanese ? "この行に戻る" : "Go back to this line";
+                line.MouseEntered += () => line.Modulate = new Color(1.2f, 1.2f, 1.35f);
+                line.MouseExited += () => line.Modulate = Colors.White;
+                line.GuiInput += @event =>
+                {
+                    if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                    {
+                        line.AcceptEvent();
+                        Callable.From(() => JumpToBacklogLine(clicked)).CallDeferred();
+                    }
+                };
+            }
+
             var voiceSlot = new Control { CustomMinimumSize = new Vector2(30, 24), MouseFilter = MouseFilterEnum.Ignore };
             line.AddChild(voiceSlot);
             if (entry.Voice.Length > 0)

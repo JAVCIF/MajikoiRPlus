@@ -19,8 +19,13 @@ public partial class ScenePlayer
     // has no window (F138 = -1); it is written at F140/F141 (140, 410). Text uses the game's
     // own font, System.dat F13 (MotoyaLMaruM), shipped in the game's font folder.
 
-    private const int OriginalTextSize = 20;
-    private const int OriginalLineHeight = 27;
+    // Measured on the original at 800x600: 22 px text, lines 36 apart, the first baseline
+    // at y 489 (three lines to a window), each line ruled 9 px under its baseline by the
+    // MessageLine picture (animation F116: 2, 586 x 2) from the text's left edge.
+    private int OriginalTextSize => (int)Math.Round(22 * TextScale);
+    private int OriginalLineHeight => (int)Math.Round(36 * TextScale);
+    private int OriginalFirstBaseline => 61 + (int)Math.Round(22 * (TextScale - 1)); // below the window's top
+    private const int OriginalRuleBelowBaseline = 9;
 
     private Font? _originalFont;
 
@@ -29,16 +34,36 @@ public partial class ScenePlayer
         var window = new Vector2(SystemInt(117, 19), SystemInt(118, 428));
         _window.Position = window;
 
-        _originalFont = LoadOriginalFont();
-        Font font = _originalFont ?? _font;
+        _originalFont ??= LoadOriginalFont();
+        Font font = OriginalTextFont;
 
-        _messageText.Position = window + new Vector2(SystemInt(119, 145), SystemInt(120, 30));
+        float ascent = font.GetAscent(OriginalTextSize);
+        _messageText.Position = window + new Vector2(SystemInt(119, 145), OriginalFirstBaseline - ascent);
         _messageText.Size = new Vector2(SystemInt(121, 620), 4 * OriginalLineHeight + 6);
         StyleOriginalText(_messageText, font);
 
-        // The name: name window F140/F141 (140, 410) + text offset F146/F147 (25, 21).
-        _nameText.Position = new Vector2(SystemInt(140, 140) + SystemInt(146, 25), SystemInt(141, 410) + SystemInt(147, 21) - 4);
+        // The name: name window F140/F141 (140, 410) + text offset F146/F147 (25, 21); its
+        // capitals start at y 434 on the original.
+        _nameText.Position = new Vector2(SystemInt(140, 140) + SystemInt(146, 25), 434 - (ascent - OriginalTextSize * 0.7f));
         _nameText.Size = new Vector2(400, OriginalLineHeight);
+
+        // Line rules under each line of text (config row 125 on / 126 off).
+        for (int i = 0; i < 4; i++)
+        {
+            if (_ogRules.Count <= i)
+            {
+                var created = new Sprite2D { Centered = false, Visible = false, ZIndex = 1 };
+                if (UiTexture(SystemInt(116, 2)) is { } line)
+                {
+                    created.Texture = line.Texture;
+                }
+
+                _stage.AddChild(created);
+                _ogRules.Add(created);
+            }
+
+            _ogRules[i].Position = window + new Vector2(SystemInt(119, 145), OriginalFirstBaseline + OriginalRuleBelowBaseline + i * OriginalLineHeight);
+        }
         _nameText.HorizontalAlignment = HorizontalAlignment.Left;
         StyleOriginalText(_nameText, font);
 
@@ -47,8 +72,11 @@ public partial class ScenePlayer
 
         // CFace: the speaker's face picture (stand.dat column 2, F_*.png) at the window +
         // F133/F134 (-24, -46), over the window's left end.
-        _ogFace = new Sprite2D { Centered = false, Position = window + new Vector2(SystemInt(133, -24), SystemInt(134, -46)), Visible = false, ZIndex = 1 };
-        _stage.AddChild(_ogFace);
+        if (_ogFace == null)
+        {
+            _ogFace = new Sprite2D { Centered = false, Position = window + new Vector2(SystemInt(133, -24), SystemInt(134, -46)), Visible = false, ZIndex = 1 };
+            _stage.AddChild(_ogFace);
+        }
     }
 
     private Sprite2D? _ogFace;
@@ -99,23 +127,68 @@ public partial class ScenePlayer
     /// <summary>Keeps the face with the window: hidden whenever the text is.</summary>
     private void UpdateOriginalFace()
     {
+        UpdateOriginalRules();
         if (_ogFace != null)
         {
             _ogFace.Visible = _ogFaceWanted && _messageText.Visible && _window.Visible;
         }
     }
 
+    private readonly List<Sprite2D> _ogRules = new();
+    private int _ogRuleCount;
+
+    /// <summary>
+    /// Per line: the text takes the speaker's fontcolor.dat colour (the name's), white for
+    /// narration, edged in a dark shade of it; the line rules follow the number of lines.
+    /// </summary>
+    private void StyleOriginalMessage(Color? speaker)
+    {
+        // Narration takes the "Other" colour (fontcolor.dat row 10, white unless changed).
+        Color colour = speaker ?? OriginalFontColor(10);
+        Color edge = speaker == null ? new Color(0.08f, 0.12f, 0.12f) : colour.Darkened(0.78f);
+        foreach (Label label in new[] { _messageText, _nameText })
+        {
+            label.AddThemeColorOverride("font_color", colour);
+            label.AddThemeColorOverride("font_outline_color", edge);
+            label.AddThemeColorOverride("font_shadow_color", edge with { A = 0.7f });
+        }
+
+        Font font = OriginalTextFont;
+        Vector2 size = font.GetMultilineStringSize(_messageText.Text, HorizontalAlignment.Left, _messageText.Size.X, OriginalTextSize);
+        _ogRuleCount = Math.Clamp((int)Math.Ceiling(size.Y / Math.Max(1, font.GetHeight(OriginalTextSize)) - 0.01), 1, _ogRules.Count);
+        // Only the lines that fit in the window get a rule.
+        float room = 600 - 8 - (_window.Position.Y + OriginalFirstBaseline);
+        _ogRuleCount = Math.Min(_ogRuleCount, 1 + (int)(room / Math.Max(1, OriginalLineHeight)));
+    }
+
+    private void UpdateOriginalRules()
+    {
+        bool show = OgConfig(125, 125) == 125 && _messageText.Visible && _messageText.Text.Length > 0;
+        for (int i = 0; i < _ogRules.Count; i++)
+        {
+            _ogRules[i].Visible = show && i < _ogRuleCount;
+        }
+    }
+
+    /// <summary>
+    /// Story text in the original's look, following its config: the chosen font (arrows,
+    /// row 135), bold (141-143), border (144-146), shadow (147-149) and gradation (137-140).
+    /// The font argument is kept for callers; the configured font is used.
+    /// </summary>
     private void StyleOriginalText(Label label, Font font)
     {
+        font = OriginalTextFont;
         label.AddThemeFontOverride("font", font);
         label.AddThemeFontSizeOverride("font_size", OriginalTextSize);
         label.AddThemeConstantOverride("line_spacing", Math.Max(0, OriginalLineHeight - (int)font.GetHeight(OriginalTextSize)));
         label.AddThemeColorOverride("font_color", Colors.White);
-        label.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.9f));
-        label.AddThemeConstantOverride("outline_size", 4);
-        label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.6f));
-        label.AddThemeConstantOverride("shadow_offset_x", 2);
-        label.AddThemeConstantOverride("shadow_offset_y", 2);
+        label.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.12f, 0.12f));
+        label.AddThemeConstantOverride("outline_size", OriginalBorderSize);
+        int shadow = OriginalShadowOffset;
+        label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, shadow == 0 ? 0 : 0.5f));
+        label.AddThemeConstantOverride("shadow_offset_x", shadow);
+        label.AddThemeConstantOverride("shadow_offset_y", shadow);
+        label.Material = OriginalGradation(OriginalLineHeight);
     }
 
     /// <summary>The game's font file (font/&lt;System.dat F13&gt;.ttf), or null.</summary>
@@ -168,6 +241,12 @@ public partial class ScenePlayer
             case 217: return (156, Same, Same); // system sounds
         }
 
+        // What right click, middle click, B, C, Ctrl and Shift do: S 237-260 = 176-199.
+        if (sRow >= 237 && sRow <= 260)
+        {
+            return (sRow - 61, v => v + 61, v => v - 61);
+        }
+
         // Confirmation rows: S 137 + 2k (ask) / 138 + 2k (don't), k = AskSave ... AskQuit.
         if (sRow >= 137 && sRow <= 159 && (sRow - 137) % 2 == 0)
         {
@@ -205,6 +284,15 @@ public partial class ScenePlayer
         _system.Config[row] = value;
         MarkSystemDirty();
         ApplyConfig();
+        if (row >= 120 && row <= 151 || row >= 200 && row <= 243)
+        {
+            RefreshOriginalTextLook();
+        }
+
+        if (row >= 200 && row <= 243)
+        {
+            UpdateOriginalColorName((row - 200) / 4);
+        }
     }
 
     // --- Config menu -----------------------------------------------------------------------------
@@ -251,6 +339,11 @@ public partial class ScenePlayer
     {
         68 => 70,   // windowed
         121 => 122, // skip read text only
+        137 => 139, // gradation: standard
+        144 => 146, // border: strong
+        147 => 148, // shadow: light
+        192 => 195, // Ctrl: skip all text
+        196 => 198, // Shift: skip read text
         _ => firstRow,
     };
 
@@ -324,8 +417,13 @@ public partial class ScenePlayer
                 }
                 else if (on >= 0)
                 {
-                    // One-picture buttons (font arrows, colour defaults): shown; actions later.
-                    UiPicture(sheet, on, at).TooltipText = (string)data[6];
+                    // One-picture buttons: font arrows (135 / 136), colour defaults (203 + 4k).
+                    int pressed = row;
+                    UiButton(sheet, on, at, () => OriginalConfigButton(pressed, onClosed), (string)data[6]);
+                }
+                else if (extra == 220)
+                {
+                    AddOriginalSample(sheet, row, at);
                 }
             }
         }
@@ -334,6 +432,12 @@ public partial class ScenePlayer
         {
             OriginalRadioGroup(sheet, group);
         }
+
+        AddOriginalColorNames(sheet, pageTop[1]);
+        AddOriginalFontName(sheet, pageTop[1]);
+
+        // Not in the original: text size, on the MESSAGE page's empty row.
+        AddTextSizeRowOriginal(sheet, pageTop[1], () => OpenOriginalConfig(onClosed));
 
         // Scroll bar on the right edge (animation 26 under, the bar 27-29 over it).
         var scrollBar = new Control { Position = new Vector2(770, OriginalViewTop), MouseFilter = MouseFilterEnum.Ignore };
@@ -508,14 +612,10 @@ public partial class ScenePlayer
             120 => 70,
             130 => 50,
             133 => 80,
-            >= 200 and <= 243 => -1,
+            // Text colour sliders: the fontcolor.dat value (0-16) as a percentage.
+            >= 200 and <= 243 => FontColorDefault((row - 200) / 4, (row - 200) % 4),
             _ => 100,
         };
-        if (fallback < 0)
-        {
-            // Text colour sliders: the speaker's fontcolor.dat value (0-16) as a percentage.
-            fallback = 100;
-        }
 
         var track = new Control
         {
@@ -885,12 +985,18 @@ public partial class ScenePlayer
                 MouseFilter = MouseFilterEnum.Ignore,
             };
             StyleOriginalText(text, font);
+            if (entry.Name.Length > 0 && OriginalSpeakerColor(entry.Name) is Color speaker)
+            {
+                text.AddThemeColorOverride("font_color", speaker);
+                text.AddThemeColorOverride("font_outline_color", speaker.Darkened(0.78f));
+            }
+
             Vector2 measured = font.GetMultilineStringSize(entry.Text, HorizontalAlignment.Left, textWidth, OriginalTextSize);
             int lines = Math.Max(1, (int)Math.Ceiling(measured.Y / Math.Max(1, font.GetHeight(OriginalTextSize)) - 0.01));
             float textHeight = lines * OriginalLineHeight;
             float height = Math.Max(textHeight + 22, 49);
 
-            var box = new Control { CustomMinimumSize = new Vector2(770, height), MouseFilter = MouseFilterEnum.Stop };
+            var box = new Control { CustomMinimumSize = new Vector2(770, height), MouseFilter = MouseFilterEnum.Pass };
             list.AddChild(box);
             var pieces = new Control { MouseFilter = MouseFilterEnum.Ignore };
             var hover = new Control { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
@@ -900,12 +1006,25 @@ public partial class ScenePlayer
             BacklogBox(hover, SystemInt(171, 22), SystemInt(172, 23), SystemInt(173, 24), height);
             box.MouseEntered += () => hover.Visible = true;
             box.MouseExited += () => hover.Visible = false;
+            if (entry.Point != null)
+            {
+                LogEntry line = entry;
+                box.TooltipText = "Go back to this line";
+                box.GuiInput += @event =>
+                {
+                    if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                    {
+                        box.AcceptEvent();
+                        Callable.From(() => JumpToBacklogLine(line)).CallDeferred();
+                    }
+                };
+            }
 
             if (entry.Name.Length > 0)
             {
                 Label name = OgLabel(box, entry.Name, new Vector2(24, 12), 18, font, textX - 50);
                 name.HorizontalAlignment = HorizontalAlignment.Right;
-                Color? colour = _game?.SpeakerColor(entry.Name);
+                Color? colour = OriginalSpeakerColor(entry.Name);
                 if (colour != null)
                 {
                     name.AddThemeColorOverride("font_color", colour.Value);

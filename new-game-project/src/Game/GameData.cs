@@ -139,6 +139,11 @@ public sealed class GameData : IDisposable
         return frames;
     }
 
+    /// <summary>standpos.dat column 2: 1 marks an off-screen exit spot (the original).</summary>
+    public bool StandExit(int slot) =>
+        StandPositions != null && slot >= 0 && slot < StandPositions.Rows.Count &&
+        StandPositions.Rows[slot].Length > 2 && StandPositions.Rows[slot][2] is int flag && flag == 1;
+
     /// <summary>The point a character in this slot stands on (standpos.dat).</summary>
     public Vector2 StandPosition(int slot)
     {

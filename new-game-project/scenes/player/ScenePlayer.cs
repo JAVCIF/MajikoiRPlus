@@ -125,6 +125,7 @@ public partial class ScenePlayer : Control, INexasHost
         _bgm.Bus = "BGM";
         _voice.Bus = "Voice";
         ApplyConfig();
+        ApplyTextSize();
 
         // After a language change the scene restarts and picks up where it was (ResumeFile).
         if (FileAccess.FileExists(ResumeFile))
@@ -1593,6 +1594,20 @@ public partial class ScenePlayer : Control, INexasHost
         sprite.ZIndex = -2000 + to;
         Tween tween = sprite.CreateTween().SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.InOut);
         tween.TweenProperty(sprite, "position", StandHome(to), Math.Max((packed & 0xFFFF) / 100.0, 1 / 60.0));
+
+        // The original's standpos.dat marks its off-screen exit spots (column 2 = 1, e.g.
+        // 29 / 30 at x -400 / 1200): a character walked there has left and is taken off, so
+        // a later move into that spot does not swap them back in.
+        if (_originalGame && _game?.StandExit(to) == true)
+        {
+            tween.TweenCallback(Callable.From(() =>
+            {
+                if (_stands.TryGetValue(to, out Sprite2D? there) && there == sprite)
+                {
+                    StandHide(to, 0);
+                }
+            }));
+        }
     }
 
     private void StandHide(int slot, int time)
@@ -1656,15 +1671,25 @@ public partial class ScenePlayer : Control, INexasHost
         StartTyping();
         _nameText.Text = _speaker;
         _nameText.Visible = _speaker.Length > 0;
-        Color? color = _game?.SpeakerColor(_speakerKey);
+        Color? color = _originalGame ? OriginalSpeakerColor(_speakerKey) : _game?.SpeakerColor(_speakerKey);
         _nameText.AddThemeColorOverride("font_color", color ?? Colors.White);
+        if (_originalGame)
+        {
+            StyleOriginalMessage(color);
+        }
+
         SetWindowVisible(true);
         _clickIcon.Visible = true;
         _clickFrame = 0;
         _clickTime = 0;
         _speaker = "";
         _speakerKey = "";
+        SaveData? previousPoint = _lastMessagePoint;
         RememberMessagePoint();
+        if (!_restoring && !ReferenceEquals(previousPoint, _lastMessagePoint))
+        {
+            MarkBacklogPoint(_lastMessagePoint);
+        }
     }
 
     private void CloseMessageWindow()
@@ -1718,9 +1743,9 @@ public partial class ScenePlayer : Control, INexasHost
     }
 
     /// <summary>A 560-wide plate from three SelectMenu pieces (left cap, stretched middle, right cap).</summary>
-    private Control ChoicePlate(int firstAnimation, int height)
+    private Control ChoicePlate(int firstAnimation, int height, float width = 560)
     {
-        var plate = new Control { Size = new Vector2(560, height), MouseFilter = MouseFilterEnum.Ignore };
+        var plate = new Control { Size = new Vector2(width, height), MouseFilter = MouseFilterEnum.Ignore };
         var left = UiTexture(firstAnimation);
         var middle = UiTexture(firstAnimation + 1);
         var right = UiTexture(firstAnimation + 2);
@@ -1731,12 +1756,12 @@ public partial class ScenePlayer : Control, INexasHost
         {
             Texture = middle?.Texture,
             Position = new Vector2(leftWidth, 0),
-            Size = new Vector2(560 - leftWidth - rightWidth, height),
+            Size = new Vector2(width - leftWidth - rightWidth, height),
             StretchMode = TextureRect.StretchModeEnum.Scale,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             MouseFilter = MouseFilterEnum.Ignore,
         });
-        plate.AddChild(new TextureRect { Texture = right?.Texture, Position = new Vector2(560 - rightWidth, 0), Size = new Vector2(rightWidth, height), MouseFilter = MouseFilterEnum.Ignore });
+        plate.AddChild(new TextureRect { Texture = right?.Texture, Position = new Vector2(width - rightWidth, 0), Size = new Vector2(rightWidth, height), MouseFilter = MouseFilterEnum.Ignore });
         return plate;
     }
 
@@ -1752,12 +1777,36 @@ public partial class ScenePlayer : Control, INexasHost
 
         // SelectMenu.png pieces from Interface.spm: 96 / 97 / 98 = left, middle, right of a
         // choice, 99 / 100 / 101 = the same for the highlighted choice.
+        // The original (CSelectMenuManager): as wide as the longest choice + 20, at least 300,
+        // centred; one every 50 px, the column centred on y 180 (260 with no message window).
+        float width = 560;
+        if (_originalGame)
+        {
+            Font choiceFont = OriginalTextFont;
+            float longest = 0;
+            foreach (string text in _choices)
+            {
+                longest = Math.Max(longest, choiceFont.GetStringSize(text, HorizontalAlignment.Left, -1, OriginalTextSize).X);
+            }
+
+            width = Math.Max(300, longest + 40);
+            int count = 0;
+            foreach (string text in _choices)
+            {
+                count += text.Length > 0 ? 1 : 0;
+            }
+
+            float centre = _window.Visible ? 180 : 260;
+            _choiceBox.AddThemeConstantOverride("separation", 3);
+            _choiceBox.Position = new Vector2((800 - width) / 2, centre - 47 / 2f - (count - 1) * 50 / 2f);
+        }
+
         for (int i = 0; i < _choices.Count; i++)
         {
             int picked = i;
-            var choice = new Control { CustomMinimumSize = new Vector2(560, 47), MouseFilter = MouseFilterEnum.Stop };
-            Control normal = ChoicePlate(UiAnim(96), 47);
-            Control lit = ChoicePlate(UiAnim(99), 40);
+            var choice = new Control { CustomMinimumSize = new Vector2(width, 47), MouseFilter = MouseFilterEnum.Stop };
+            Control normal = ChoicePlate(UiAnim(96), 47, width);
+            Control lit = ChoicePlate(UiAnim(99), 40, width);
             lit.Position = new Vector2(0, 3);
             lit.Visible = false;
             choice.AddChild(normal);
@@ -1765,12 +1814,19 @@ public partial class ScenePlayer : Control, INexasHost
             var label = new Label
             {
                 Text = _choices[i],
-                Size = new Vector2(560, 47),
+                Size = new Vector2(width, 47),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 MouseFilter = MouseFilterEnum.Ignore,
             };
-            StyleText(label);
+            if (_originalGame)
+            {
+                StyleOriginalText(label, _originalFont ?? _font);
+            }
+            else
+            {
+                StyleText(label);
+            }
             choice.AddChild(label);
             choice.MouseEntered += () => lit.Visible = true;
             choice.MouseExited += () => lit.Visible = false;
@@ -2014,8 +2070,8 @@ public partial class ScenePlayer : Control, INexasHost
     private void StyleText(Label label)
     {
         label.AddThemeFontOverride("font", _font);
-        label.AddThemeFontSizeOverride("font_size", 22);
-        label.AddThemeConstantOverride("line_spacing", Math.Max(0, 30 - (int)_font.GetHeight(22)));
+        label.AddThemeFontSizeOverride("font_size", (int)Math.Round(22 * TextScale));
+        label.AddThemeConstantOverride("line_spacing", Math.Max(0, (int)Math.Round(30 * TextScale) - (int)_font.GetHeight((int)Math.Round(22 * TextScale))));
         label.AddThemeColorOverride("font_color", Colors.White);
         label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.8f));
         label.AddThemeConstantOverride("shadow_offset_x", 1);

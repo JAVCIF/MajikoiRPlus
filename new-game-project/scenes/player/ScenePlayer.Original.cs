@@ -69,6 +69,23 @@ public partial class ScenePlayer
 
     private Tween? _originalBackgroundTween;
 
+    /// <summary>What the original keeps outside the shared screen state: the colour cover,
+    /// the background zoom, cross-script calls, the face picture.</summary>
+    private void ResetOriginalScreen()
+    {
+        if (_originalCover != null && IsInstanceValid(_originalCover))
+        {
+            EffectTween(_originalCover, "color:a", 0);
+            _originalCover.Visible = false;
+        }
+
+        _originalBackgroundTween?.Kill();
+        _originalBackgroundTween = null;
+        _originalCalls.Clear();
+        _ogAutosavePending = false;
+        ShowOriginalFace(-1);
+    }
+
     /// <summary>
     /// Runs file at label as a call: 367 there comes back here. Arguments are the call's
     /// (file, label, then the label's parameters).
@@ -457,8 +474,23 @@ public partial class ScenePlayer
             case 69: // LayerLoadSpm (layer, file.spm, animation, x, y, mode): sub_445C20
                 ShowSpmLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
                 return BuiltinResult.Continue;
-            case 78: // LayerClear (layer or -1, ?): sub_446D80
-                ClearLayer(Int(a, 0));
+            case 78: // LayerClear (layer or -1, ?): sub_446D80. -1 clears the picture layers;
+                     // the background (174) is a separate object in Majikoi.exe and stays.
+                if (Int(a, 0) < 0)
+                {
+                    foreach (int layer in new List<int>(_layerSprites.Keys))
+                    {
+                        if (layer != OriginalBackground)
+                        {
+                            ClearLayer(layer);
+                        }
+                    }
+                }
+                else
+                {
+                    ClearLayer(Int(a, 0));
+                }
+
                 return BuiltinResult.Continue;
             case 100: // LayerFade (layer, time, curve, alpha %, ?, wait): sub_448940
                 return CallS(vm, Builtins.LayerFade, a);
