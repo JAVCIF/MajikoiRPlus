@@ -8,7 +8,7 @@ namespace MajiRemake.Game;
 /// Majikoi S and Majikoi A-1 ship in Japanese. Each English translation is two patch archives:
 /// Update2.pac (translated interface pictures and tables) and Update3.pac (translated scripts,
 /// same code as the Japanese ones, only the text differs). Copies live in the project so they
-/// ship with the build: Majikoi S in res://lang/en, A-1 in res://lang/a1/en. Japanese mounts
+/// ship with the build: Majikoi S in res://lang/en, A-1 in res://lang/a1/en, A-2 in res://lang/a2/en. Japanese mounts
 /// the game without them. (The original Majikoi is English only and has no packs.)
 /// </summary>
 public static class LanguagePacks
@@ -27,7 +27,13 @@ public static class LanguagePacks
 
     /// <summary>Project folder (under res://lang) holding a game's English archives.</summary>
     public static string Folder(string? gameDirectory) =>
-        gameDirectory != null && GameData.IsA1Game(gameDirectory) ? "a1/en" : "en";
+        gameDirectory == null ? "en"
+        : GameData.IsA2Game(gameDirectory) ? "a2/en"
+        : GameData.IsA1Game(gameDirectory) ? "a1/en"
+        : "en";
+
+    /// <summary>A script the A-2 patch translates.</summary>
+    private const string A2Probe = "d1_0612_0.bin";
 
     /// <summary>
     /// Editor only: copies the English patch archives from the game folder into the project
@@ -38,6 +44,24 @@ public static class LanguagePacks
     {
         if (!OS.HasFeature("editor") || string.IsNullOrEmpty(gameDirectory))
         {
+            return;
+        }
+
+        if (GameData.IsA2Game(gameDirectory))
+        {
+            // A-2: the patch is copied over the game's own Update2 / Update3.
+            try
+            {
+                if (IsEnglishScripts(Path.Combine(gameDirectory, "Update3.pac"), A2Probe))
+                {
+                    Copy(gameDirectory, ProjectSettings.GlobalizePath("res://lang/a2/en"), "res://lang/a2/en");
+                }
+            }
+            catch (System.Exception exception)
+            {
+                GD.PushWarning("[lang] could not store the A-2 English archives: " + exception.Message);
+            }
+
             return;
         }
 
@@ -174,12 +198,13 @@ public static class LanguagePacks
     /// </summary>
     public static ICollection<string>? Skipped(string language, string gameDirectory)
     {
-        if (!GameData.IsA1Game(gameDirectory) || language == English)
+        bool a2 = GameData.IsA2Game(gameDirectory);
+        if (!a2 && !GameData.IsA1Game(gameDirectory) || language == English)
         {
             return EnglishArchives;
         }
 
-        return IsEnglishScripts(Path.Combine(gameDirectory, "Update3.pac"), A1Probe) ? EnglishArchives : null;
+        return IsEnglishScripts(Path.Combine(gameDirectory, "Update3.pac"), a2 ? A2Probe : A1Probe) ? EnglishArchives : null;
     }
 
     /// <summary>Real file paths of a game's shipped archives for a language (empty for Japanese).</summary>

@@ -53,8 +53,11 @@ public partial class ScenePlayer
     /// <summary>True while playing Majikoi A-1: it keeps its own settings and saves too.</summary>
     private static bool _a1Game;
 
-    private static string SystemFile => _originalGame ? "user://original/system.json" : _a1Game ? "user://a1/system.json" : "user://system.json";
-    private static string SaveDir => _originalGame ? "user://original/save" : _a1Game ? "user://a1/save" : "user://save";
+    /// <summary>True while playing Majikoi A-2 (also _a1Game: same engine family).</summary>
+    private static bool _a2Game;
+
+    private static string SystemFile => _originalGame ? "user://original/system.json" : _a2Game ? "user://a2/system.json" : _a1Game ? "user://a1/system.json" : "user://system.json";
+    private static string SaveDir => _originalGame ? "user://original/save" : _a2Game ? "user://a2/save" : _a1Game ? "user://a1/save" : "user://save";
     private SystemData _system = new();
     private bool _systemDirty;
     private double _systemSaveTimer;
@@ -220,6 +223,8 @@ public partial class ScenePlayer
             _window.SelfModulate = new Color(1, 1, 1, ConfigValue(RowWindowAlpha, 100) / 100f);
         }
 
+        ApplyCursor();
+
         bool fullScreen = ConfigValue(RowScreenMode, 90) != 90;
         DisplayServer.WindowMode current = DisplayServer.WindowGetMode();
         bool isFull = current is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
@@ -227,6 +232,41 @@ public partial class ScenePlayer
         {
             DisplayServer.WindowSetMode(fullScreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
         }
+    }
+
+    private const int RowCursor = 118; // 118-121 cursor types A-D, 122 the system cursor
+    private int _cursorShown = -2;
+
+    /// <summary>
+    /// The mouse cursor chosen under Config → Mouse: types A-D are Interface.spm animations
+    /// 111-114 ("マウスカーソル（TYPE1-4）", 45×45, point at the top-left); the last choice is
+    /// the system's own arrow. The original Majikoi has only TYPE1 and TYPE2 (95, 96).
+    /// </summary>
+    private void ApplyCursor()
+    {
+        if (_game == null)
+        {
+            return;
+        }
+
+        int type = Math.Clamp(RadioValue(RowCursor) - RowCursor, 0, 4);
+        int animation = _originalGame ? (type < 2 ? 95 + type : -1) : (type < 4 ? UiAnim(111 + type) : -1);
+        if (animation == _cursorShown)
+        {
+            return;
+        }
+
+        _cursorShown = animation;
+        var picture = animation >= 0 ? UiTexture(animation) : null;
+        if (picture == null)
+        {
+            Input.SetCustomMouseCursor(null);
+            return;
+        }
+
+        Image image = picture.Value.Texture.GetImage();
+        image.Decompress();
+        Input.SetCustomMouseCursor(ImageTexture.CreateFromImage(image), Input.CursorShape.Arrow, Vector2.Zero);
     }
 
     private static void EnsureBuses()
@@ -769,6 +809,11 @@ public partial class ScenePlayer
 
     private object[] ButtonRow(int row)
     {
+        if (_a1Game)
+        {
+            row = row >= A1ConfigRow ? row - A1ConfigRow : SRowToA1(row);
+        }
+
         DatTable? table = _game?.Buttons;
         return table != null && row >= 0 && row < table.Rows.Count
             ? table.Rows[row]
@@ -1702,7 +1747,7 @@ public partial class ScenePlayer
             AddTextSizeRowS(page, () => OpenConfig(onClosed));
         }
 
-        if (_configTab == 0)
+        if (_configTab == 0 && !_a1Game)
         {
             // Not in the original: a Language row under Display (see ScenePlayer.Language.cs).
             AddLanguageRow(page);
@@ -1711,10 +1756,13 @@ public partial class ScenePlayer
         page.Position = new Vector2(0, -_configScroll);
 
         var groups = new Dictionary<int, List<int>>();
-        foreach (var (first, last) in ConfigRows[_configTab])
+        foreach (var (first, last) in _a1Game ? A1ConfigRanges[_configTab] : ConfigRows[_configTab])
         {
-            for (int row = first; row <= last; row++)
+            for (int at = first; at <= last; at++)
             {
+                // A-1: its own rows, as Majikoi S's row where it has the same option (so the
+                // game reads it as usual), else as one of its own (A1ConfigRow + row).
+                int row = _a1Game ? A1PortRow(at) : at;
                 object[] data = ButtonRow(row);
                 if ((int)data[3] < 0 && (int)data[5] < 0)
                 {
@@ -1727,7 +1775,7 @@ public partial class ScenePlayer
                     continue;
                 }
 
-                if (row >= 309 && row <= 384)
+                if (_a1Game ? at >= A1VoiceFirst && at <= A1VoiceLast : row >= 309 && row <= 384)
                 {
                     AddToggle(page, row);
                 }
@@ -1735,7 +1783,7 @@ public partial class ScenePlayer
                 {
                     Slider(page, row, Vector2.Zero, row, row is RowAutoSpeed ? 50 : row is RowSkipSpeed ? 80 : row is RowTextSpeed ? 70 : 100);
                 }
-                else if ((int)data[3] == 250)
+                else if ((int)data[3] == UiAnim(250))
                 {
                     AddCheckBox(page, row);
                 }
@@ -1762,6 +1810,12 @@ public partial class ScenePlayer
             AddRadioGroup(page, group, () => OpenConfig(onClosed));
         }
 
+        if (_configTab == 0 && _a1Game)
+        {
+            // A-1's page has no free band under Display: one is made (see ScenePlayer.Language.cs).
+            height += AddA1LanguageRow(page, background);
+        }
+
         view.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true } wheel &&
@@ -1781,14 +1835,14 @@ public partial class ScenePlayer
         object[] data = ButtonRow(row);
         var at = new Vector2((int)data[0], (int)data[1]);
         bool on = ConfigValue(row, 1) != 0;
-        TextureRect box = UiButton(page, on ? 250 : 251, at, () => { }, (string)data[6]);
+        TextureRect box = UiButton(page, UiAnim(on ? 250 : 251), at, () => { }, (string)data[6]);
         box.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
             {
                 bool now = ConfigValue(row, 1) == 0;
                 SetConfig(row, now ? 1 : 0);
-                var texture = UiTexture(now ? 250 : 251);
+                var texture = UiTexture(UiAnim(now ? 250 : 251));
                 if (texture != null)
                 {
                     box.Texture = texture.Value.Texture;
@@ -1827,6 +1881,11 @@ public partial class ScenePlayer
         }
 
         int button = _game?.VoiceButton(voice) ?? -1;
+        if (_a1Game)
+        {
+            return button < 0 || ConfigValue(A1ConfigRow + A1VoiceFirst + button, 1) != 0;
+        }
+
         return button < 0 || ConfigValue(309 + button, 1) != 0;
     }
 

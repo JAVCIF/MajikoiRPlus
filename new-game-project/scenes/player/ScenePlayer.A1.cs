@@ -46,6 +46,44 @@ public partial class ScenePlayer
 
     private BuiltinResult CallA1(NexasVm vm, int id, IReadOnlyList<ScriptValue> a)
     {
+        if (_a2Game)
+        {
+            if (id == 38)
+            {
+                // A-2 only, sub_580390 (n): 0 the running program's file name
+                // (GetModuleFileName, folder stripped): main.bin, which A-2's loader starts;
+                // 1-4 the names in System.dat fields 1-4 (StartUpTool.exe, Filechk.exe,
+                // AutoUpdate.exe, Uninstall.exe). The scripts check the CRC-32 of field 1's file
+                // and, when the program is main.bin, of main.bin.
+                int n = Int(a, 0);
+                string text = n == 0 ? "main.bin"
+                    : n >= 1 && n <= 4 && _game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0][n] is string field ? field
+                    : "";
+                Trace($"{vm.ScriptName}:{vm.InstructionPointer} a2_38({n}) = {text}");
+                return BuiltinResult.Return(text);
+            }
+
+            if (id == 111)
+            {
+                // A-2 only, sub_5161D0: an engine flag (byte_642724) that is set only while the
+                // engine replays recorded input; never set in normal play.
+                return BuiltinResult.Return(0);
+            }
+
+            int a1 = A2ToA1(id);
+            if (a1 < 0)
+            {
+                if (_a1Unknown.Add(id + 1000))
+                {
+                    Log($"A-2 built-in {id} not handled yet ({string.Join(", ", a)})");
+                }
+
+                return BuiltinResult.Continue;
+            }
+
+            id = a1;
+        }
+
         int s = A1ToS(id);
         switch (s)
         {
@@ -56,6 +94,26 @@ public partial class ScenePlayer
                 Vector2 size = Layer(Int(a, 0))?.Texture?.GetSize() ?? Vector2.Zero;
                 Trace($"{vm.ScriptName}:{vm.InstructionPointer} Layer{(s == 359 ? "Width" : "Height")}({Int(a, 0)}) = {(s == 359 ? size.X : size.Y)}");
                 return BuiltinResult.Return((int)(s == 359 ? size.X : size.Y));
+        }
+
+        if (s == Builtins.WaitButton)
+        {
+            // (sound, hover label, ...): the label is run on each hover change, see A1Hover.
+            // A new wait starts with nothing hovered: the button the pointer was on in the last
+            // wait (the title's "Start", say) is not a button of this screen, and "leaving" it
+            // here would run this screen's label on another layer (layer 100's + 3 is the
+            // route select's third panel, which it would throw to x 580).
+            _a1HoverLabel = Int(a, 1);
+            _hoverButton = -1;
+        }
+
+        if (s == 285)
+        {
+            // LayerLoadSpm (layer, file.spm, animation, x, y, mode): sub_58BE30 in Majikoi S
+            // (the animation goes in its own field, then x, y and the mode like LayerLoadImage).
+            Trace($"{vm.ScriptName}:{vm.InstructionPointer} LayerLoadSpm({string.Join(", ", a)})");
+            ShowSpmLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
+            return BuiltinResult.Continue;
         }
 
         if (s >= 0)
@@ -140,10 +198,148 @@ public partial class ScenePlayer
     /// </summary>
     private void ApplyA1Layout()
     {
-        var window = new Vector2(0, SystemInt(299, 436));
+        // A-2's System.dat lists the same fields 59 earlier (its archive list moved out to
+        // packlist.dat).
+        int d = _a2Game ? -59 : 0;
+        var window = new Vector2(0, SystemInt(299 + d, 436));
         _window.Position = window;
-        _messageText.Position = window + new Vector2(SystemInt(300, 170), SystemInt(301, 34));
-        _nameText.Position = window + new Vector2(SystemInt(332, 108) - 150, SystemInt(333, 24) - 15);
-        _clickIcon.Position = window + new Vector2(SystemInt(307, 760), SystemInt(308, 130));
+        _messageText.Position = window + new Vector2(SystemInt(300 + d, 170), SystemInt(301 + d, 34));
+        _nameText.Position = window + new Vector2(SystemInt(332 + d, 108) - 150, SystemInt(333 + d, 24) - 15);
+        _clickIcon.Position = window + new Vector2(SystemInt(307 + d, 760), SystemInt(308 + d, 130));
     }
+
+    /// <summary>
+    /// Majikoi S System.dat fields used in the shared UI code, as A-1 and A-2 number them
+    /// (only the confirm window's place, 342 / 343, is read by number).
+    /// </summary>
+    private static int A1Field(int s) => s switch
+    {
+        342 => _a2Game ? 295 : 354,
+        343 => _a2Game ? 296 : 355,
+        _ => s,
+    };
+
+    // --- A-2 ---------------------------------------------------------------------------------
+    //
+    // A-2's dispatcher (main.bin sub_584740, 443 cases) is A-1's with two built-ins slotted in:
+    // 38 (a file name) and 111 (an engine flag). Checked case by case against A-1's handlers
+    // (instruction fingerprints): the numbers agree up to 37, are one higher from 39 to 110 and
+    // two higher from 112 on, as the scripts' arguments also show.
+
+    /// <summary>The A-1 built-in for an A-2 one; -1 for the ones only A-2 has.</summary>
+    private static int A2ToA1(int id) => id switch
+    {
+        >= 0 and <= 37 => id,
+        >= 39 and <= 110 => id - 1,
+        >= 112 and <= 442 => id - 2,
+        _ => -1,
+    };
+
+    // --- Button hover --------------------------------------------------------------------
+    //
+    // WaitButton's second argument is a label in the running script that the engine calls
+    // whenever the pointer moves onto or off a button, with (nAction, nObjectNo): 0 and the
+    // button's layer on entering, 1 on leaving. System.bin's label 98 grows a title button to
+    // 120% on hover; label 99 slides in the character picture (button + 3) and her name
+    // (button + 6) on the route select. The label ends at op 28; the script then carries on
+    // waiting for the click.
+
+    private int _a1HoverLabel = -1;
+
+    /// <summary>True when the hover is handled by the script's own label.</summary>
+    private bool A1Hover(int left, int entered)
+    {
+        if (!_a1Game || _vm == null || _a1HoverLabel < 0 || !_waitingButton)
+        {
+            return false;
+        }
+
+        if (left >= 0 && _buttons.Contains(left))
+        {
+            RunA1HoverLabel(1, left);
+        }
+
+        if (entered >= 0)
+        {
+            RunA1HoverLabel(0, entered);
+        }
+
+        return true;
+    }
+
+    private void RunA1HoverLabel(int action, int button)
+    {
+        NexasVm vm = _vm!;
+        NexasVm.State state = vm.Capture();
+        vm.SetLabelArguments(_a1HoverLabel, new List<ScriptValue> { ScriptValue.Of(_a1HoverLabel), ScriptValue.Of(action), ScriptValue.Of(button) }, 1);
+        if (!vm.JumpLabel(_a1HoverLabel))
+        {
+            vm.Restore(state);
+            _a1HoverLabel = -1;
+            return;
+        }
+
+        Trace($"## hover label {_a1HoverLabel} ({action}, {button})");
+        vm.Resume(ScriptValue.Zero);
+        vm.Run(20000); // stops at the label's op 28
+        vm.Restore(state);
+    }
+
+    // --- Interface pictures and config rows ---------------------------------------------------
+    //
+    // A-1's Interface.spm has Majikoi S's animations, same names and pictures, with 12
+    // window-size buttons added after 244 and character voice buttons after 366 and 410.
+    // Its button.dat likewise has S's rows with new ones slotted in (window sizes, a Program
+    // option, new text-colour and voice rows). Both maps were found by lining the two files
+    // up (animation names; row x, width and pictures).
+
+    /// <summary>A Majikoi S Interface.spm animation number as A-1 numbers it.</summary>
+    private static int A1Anim(int s) => s switch
+    {
+        < 245 => s,
+        <= 366 => s + 12,
+        <= 410 => s + 14,
+        _ => s + 16,
+    };
+
+    /// <summary>Config rows only A-1 has are stored under this plus their A-1 row.</summary>
+    private const int A1ConfigRow = 100000;
+
+    /// <summary>A-1's per-character voice switches (Majikoi S: 309-384); A-2 has more.</summary>
+    private const int A1VoiceFirst = 335;
+
+    private static int A1VoiceLast => _a2Game ? 401 : 393;
+
+    /// <summary>A-1's rows on each config tab (Majikoi S: ConfigRows).</summary>
+    private static (int First, int Last)[][] A1ConfigRanges => new[]
+    {
+        new[] { (88, 175) },
+        new[] { (176, 224), (275, 334) },
+        new[] { (225, 235), (A1VoiceFirst, A1VoiceLast) },
+        new[] { (236, 274) },
+    };
+
+    /// <summary>A Majikoi S button.dat row as A-1 numbers it; -1 where A-1 has no such row.</summary>
+    private static int SRowToA1(int s) => s switch
+    {
+        >= 0 and <= 90 => s,
+        >= 91 and <= 110 => s + 8,
+        >= 111 and <= 166 => s + 9,
+        >= 167 and <= 208 => s + 13,
+        >= 209 and <= 308 => s + 14,
+        >= 385 and <= 441 => s + (_a2Game ? 17 : 9),
+        _ => -1,
+    };
+
+    /// <summary>The row the port stores an A-1 config row under (see A1ConfigRow).</summary>
+    private static int A1PortRow(int a1) => a1 switch
+    {
+        <= 90 => a1,
+        >= 99 and <= 118 => a1 - 8,
+        >= 120 and <= 175 => a1 - 9,
+        >= 180 and <= 221 => a1 - 13,
+        >= 223 and <= 322 => a1 - 14,
+        >= 394 and <= 450 when !_a2Game => a1 - 9,
+        _ => A1ConfigRow + a1,
+    };
 }

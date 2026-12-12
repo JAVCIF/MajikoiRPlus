@@ -228,6 +228,8 @@ public partial class ScenePlayer
         {
             case 88: // screen mode: S 88 full / 89 fixed full / 90 window = 68 / 69 / 70
                 return (68, v => v + 20, v => v - 20);
+            case 118: // mouse cursor: S 118 A / 119 B / 122 system = 71 type 1 / 72 type 2 / 73 system
+                return (71, v => v switch { 71 => 118, 72 => 119, _ => 122 }, v => v switch { 118 => 71, 119 => 72, _ => 73 });
             case 167: return (120, Same, Same); // message speed
             case 168: // skip: S 168 all / 169 read only = 121 / 122
                 return (121, v => v + 47, v => v - 47);

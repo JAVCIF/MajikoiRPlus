@@ -32,7 +32,7 @@ public partial class ScenePlayer
     /// Majikoi S Interface.spm animation numbers used in the UI code, as the original's
     /// Interface.spm numbers them (same pictures, older list). Others pass through.
     /// </summary>
-    private static int UiAnim(int s) => !_originalGame ? s : s switch
+    private static int UiAnim(int s) => !_originalGame ? (_a1Game ? A1Anim(s) : s) : s switch
     {
         10 => 5, 11 => 6, 12 => 7, 13 => 8, 28 => 18, 41 => 25,
         18 => 9, 19 => 10, 20 => 11, 21 => 12, 22 => 13, 23 => 14, 24 => 15, 25 => 15, 26 => 16, 27 => 17,
@@ -61,7 +61,7 @@ public partial class ScenePlayer
     };
 
     /// <summary>Majikoi S System.dat fields used in the UI code, as the original numbers them.</summary>
-    private static int UiField(int s) => !_originalGame ? s : s switch
+    private static int UiField(int s) => !_originalGame ? (_a1Game ? A1Field(s) : s) : s switch
     {
         342 => 163, 343 => 164,
         _ => s,
@@ -676,12 +676,14 @@ public partial class ScenePlayer
         title.AddThemeFontOverride("font", _font);
         title.AddThemeFontSizeOverride("font_size", 26);
         picker.AddChild(title);
-        // Buttons 240 wide, 20 apart, centred as a row.
-        float left = (800 - (games.Count * 240 + (games.Count - 1) * 20)) / 2f;
+        // Buttons 240 wide, 20 apart, up to three to a row, each row centred.
         for (int i = 0; i < games.Count; i++)
         {
+            int row = i / 3;
+            int inRow = Math.Min(3, games.Count - row * 3);
+            float left = (800 - (inRow * 240 + (inRow - 1) * 20)) / 2f;
             string directory = games[i].Directory;
-            PickerButton(picker, games[i].Name, new Vector2(left + i * 260, 270), () =>
+            PickerButton(picker, games[i].Name, new Vector2(left + i % 3 * 260, 250 + row * 100), () =>
             {
                 picker.QueueFree();
                 BeginGame(directory);

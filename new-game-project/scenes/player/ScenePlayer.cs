@@ -77,6 +77,7 @@ public partial class ScenePlayer : Control, INexasHost
         string? sDirectory = GameData.FindSDirectory();
         string? originalDirectory = GameData.FindOriginalDirectory();
         string? a1Directory = GameData.FindA1Directory();
+        string? a2Directory = GameData.FindA2Directory();
         var games = new List<(string Name, string Directory)>();
         if (sDirectory != null)
         {
@@ -93,6 +94,11 @@ public partial class ScenePlayer : Control, INexasHost
             games.Add(("Majikoi! A-1", a1Directory));
         }
 
+        if (a2Directory != null)
+        {
+            games.Add(("Majikoi! A-2", a2Directory));
+        }
+
         string? last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : null;
         if (FileAccess.FileExists(ResumeFile) && last != null && games.Exists(game => game.Directory == last))
         {
@@ -104,7 +110,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
         else
         {
-            BeginGame(sDirectory ?? originalDirectory ?? a1Directory);
+            BeginGame(sDirectory ?? originalDirectory ?? a1Directory ?? a2Directory);
         }
     }
 
@@ -118,7 +124,10 @@ public partial class ScenePlayer : Control, INexasHost
     {
         _gameDirectory = directory;
         _originalGame = directory != null && GameData.IsOriginalGame(directory);
-        _a1Game = !_originalGame && directory != null && GameData.IsA1Game(directory);
+        // A-2 is A-1's engine with its own numbering on top (see ScenePlayer.A1.cs): everything
+        // A-1 does applies to it too.
+        _a2Game = !_originalGame && directory != null && GameData.IsA2Game(directory);
+        _a1Game = !_originalGame && directory != null && (GameData.IsA1Game(directory) || _a2Game);
         if (directory != null)
         {
             using var file = FileAccess.Open(LastGameFile, FileAccess.ModeFlags.Write);
@@ -733,8 +742,8 @@ public partial class ScenePlayer : Control, INexasHost
                 return StartShake(Layer(Int(a, 0)), Int(a, 1) & 0xFFFF, Int(a, 3) / 2f + 1, Int(a, 6) != 0);
             case 306: // layer 3-D turn (layer, time, x°, y°, ?, wait)
                 return LayerFlip(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
-            case 178: // second screen fade (time, alpha, wait)
-                return Animate(_fade, "modulate:a", 1f - Int(a, 1) / 100f, Int(a, 0), Int(a, 2));
+            case 178: // screen flash (time, white %, wait)
+                return ScreenFadeMode(2, Int(a, 0), Int(a, 1), Int(a, 2));
             case 0: case 1: case 9: case 13: case 14: case 15: case 17: case 25: case 31: case 53:
             case 55: case 56: case 74: case 75: case 84: case 85: case 104: case 105: case 106:
             case 110: case 121: case 159: case 160: case 175: case 254: case 353: case 354:
@@ -750,8 +759,8 @@ public partial class ScenePlayer : Control, INexasHost
                 return BuiltinResult.Continue;
             case Builtins.Wait:
                 return WaitTime(Int(a, 0));
-            case Builtins.ScreenFade:
-                return Animate(_fade, "modulate:a", 1f - Int(a, 1) / 100f, Int(a, 0), Int(a, 2));
+            case Builtins.ScreenFade: // (time, brightness %, wait)
+                return ScreenFadeMode(1, Int(a, 0), Int(a, 1), Int(a, 2));
             case Builtins.CameraZoom:
                 return CameraZoom(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
             case Builtins.LayerLoadNmv:
@@ -840,7 +849,10 @@ public partial class ScenePlayer : Control, INexasHost
         Tween? tween = EffectTween(node, property, time);
         if (tween == null)
         {
-            node.Set(property, target);
+            // SetIndexed, not Set: Set ignores sub-property paths such as "modulate:a", so
+            // an instant fade (time 0) did nothing and pictures meant to start hidden stayed
+            // visible (A-1's route select loads all three girls at alpha 0 this way).
+            node.SetIndexed(property, target);
             return BuiltinResult.Continue;
         }
 
@@ -865,6 +877,29 @@ public partial class ScenePlayer : Control, INexasHost
     /// later instant change: the black screens while skipping). Null when the change should
     /// just happen at once: no time given, or skipping.
     /// </summary>
+    private int _fadeMode;
+
+    /// <summary>
+    /// fn 177 / fn 178 share one screen effect whose mode is whichever ran last
+    /// (dword_8295C4 in MajikoiS.exe): 177 is brightness, starting from full when it takes
+    /// over (100 = normal, 0 = black); 178 is a white flash, starting from none (0 = none).
+    /// Every scene starts with 177 (0, 0) then 178 (0, 0): black, then straight back to
+    /// normal; a scene change fades with 177 (25, 0) and back with 177 (25, 100).
+    /// </summary>
+    private BuiltinResult ScreenFadeMode(int mode, int time, int amount, int wait)
+    {
+        if (_fadeMode != mode)
+        {
+            _fadeMode = mode;
+            EffectTween(_fade, "modulate:a", 0);
+            _fade.Color = mode == 1 ? Colors.Black : Colors.White;
+            _fade.Modulate = _fade.Modulate with { A = 0 };
+        }
+
+        float alpha = mode == 1 ? 1f - amount / 100f : amount / 100f;
+        return Animate(_fade, "modulate:a", Mathf.Clamp(alpha, 0f, 1f), time, wait);
+    }
+
     private Tween? EffectTween(Node node, string property, int time)
     {
         var key = (node.GetInstanceId(), property);
@@ -983,6 +1018,12 @@ public partial class ScenePlayer : Control, INexasHost
     {
         if (id == _hoverButton)
         {
+            return;
+        }
+
+        if (A1Hover(_hoverButton, id))
+        {
+            _hoverButton = id;
             return;
         }
 
@@ -1654,8 +1695,29 @@ public partial class ScenePlayer : Control, INexasHost
         }
     }
 
+    /// <summary>Characters fading out after StandHide: no longer in a slot, still on screen.</summary>
+    private readonly HashSet<Sprite2D> _leavingStands = new();
+
     private void StandHide(int slot, int time)
     {
+        // The time can carry a curve in its high 16 bits ((1 << 16) | 25 in A-1's scripts):
+        // only the low 16 are hundredths of a second. Unmasked, that was a 655-second fade,
+        // and the character stayed on screen through the next scenes.
+        time &= 0xFFFF;
+        if (slot < 0)
+        {
+            // Clearing every slot also ends any character still fading out.
+            foreach (Sprite2D leaving in _leavingStands)
+            {
+                if (IsInstanceValid(leaving))
+                {
+                    leaving.QueueFree();
+                }
+            }
+
+            _leavingStands.Clear();
+        }
+
         var slots = slot < 0 ? new List<int>(_stands.Keys) : new List<int> { slot };
         foreach (int s in slots)
         {
@@ -1670,11 +1732,16 @@ public partial class ScenePlayer : Control, INexasHost
                 info.Motion?.Kill();
             }
 
-            if (time > 0)
+            if (time > 0 && !Skipping)
             {
+                _leavingStands.Add(sprite);
                 Tween tween = sprite.CreateTween();
                 tween.TweenProperty(sprite, "modulate:a", 0.0f, time / 100.0);
-                tween.TweenCallback(Callable.From(sprite.QueueFree));
+                tween.TweenCallback(Callable.From(() =>
+                {
+                    _leavingStands.Remove(sprite);
+                    sprite.QueueFree();
+                }));
             }
             else
             {
@@ -2169,9 +2236,16 @@ public partial class ScenePlayer : Control, INexasHost
         _trace = FileAccess.Open(DebugDir + "/trace.txt", FileAccess.ModeFlags.Write);
     }
 
+    private int _traceLines;
+
     private void Trace(string line)
     {
         _trace?.StoreLine(line);
+        // Flushed every 50 lines so the file can be read while the game is still running.
+        if (_trace != null && ++_traceLines % 50 == 0)
+        {
+            _trace.Flush();
+        }
     }
 
     /// <summary>

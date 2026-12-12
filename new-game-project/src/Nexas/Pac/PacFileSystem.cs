@@ -298,9 +298,27 @@ public sealed class PacFileSystem : IDisposable
 
     private static int Rank(string archiveName)
     {
+        // A-2's own archives carry a 2 (System2, Stand2, ...) and come just before the A-1
+        // archive of the same name (A-2's packlist.dat: System2, System, Script2, Script, ...).
         int index = Array.FindIndex(SearchOrder,
             n => string.Equals(n, archiveName, StringComparison.OrdinalIgnoreCase));
-        return index >= 0 ? index : SearchOrder.Length;
+        if (index >= 0)
+        {
+            return index * 2 + 1;
+        }
+
+        if (archiveName.EndsWith('2'))
+        {
+            string baseName = archiveName[..^1];
+            index = Array.FindIndex(SearchOrder,
+                n => string.Equals(n, baseName, StringComparison.OrdinalIgnoreCase));
+            if (index >= 0 && !baseName.StartsWith("Update", StringComparison.OrdinalIgnoreCase))
+            {
+                return index * 2;
+            }
+        }
+
+        return SearchOrder.Length * 2 + 1;
     }
 
     /// <summary>The game keeps its archives next to the exe, so only the top folder is searched.</summary>

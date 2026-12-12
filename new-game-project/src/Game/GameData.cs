@@ -201,6 +201,76 @@ public sealed class GameData : IDisposable
     /// A-1 ships majikoiA1.exe (the game) and まじこいＡ－１.exe (its loader), with main.bin
     /// beside them; neither Majikoi S nor the original has these.
     /// </summary>
+    public static bool IsA2 { get; private set; }
+
+    /// <summary>
+    /// A-2 (an append to A-1) ships まじこいＡ－２.exe, its loader, and archives named with a 2
+    /// (System2.pac, Script2.pac, ...); the base archives (System.pac, Stand.pac, ...) are
+    /// A-1's and are read from A-1's folder (A-2's packlist.dat lists both).
+    /// </summary>
+    public static bool IsA2Game(string directory) =>
+        !string.IsNullOrEmpty(directory) &&
+        (System.IO.File.Exists(System.IO.Path.Combine(directory, "まじこいＡ－２.exe")) ||
+         System.IO.File.Exists(System.IO.Path.Combine(directory, "Script2.pac")) &&
+         System.IO.File.Exists(System.IO.Path.Combine(directory, "System2.pac")));
+
+    /// <summary>A-1's engine family: A-1 itself or its append A-2.</summary>
+    public static bool IsA1Family(string directory) => IsA1Game(directory) || IsA2Game(directory);
+
+    /// <summary>Where Majikoi A-2 is: Project Settings (maji/paths/a2_directory) or Documents\majikoi.</summary>
+    public static string? FindA2Directory()
+    {
+        var candidates = new List<string>
+        {
+            ProjectSettings.GetSetting("maji/paths/a2_directory", "").AsString().Trim(),
+            ProjectSettings.GetSetting("maji/paths/game_directory", "").AsString().Trim(),
+        };
+        if (!OS.HasFeature("editor"))
+        {
+            candidates.Add(OS.GetExecutablePath().GetBaseDir());
+        }
+
+        candidates.Add(OS.GetSystemDir(OS.SystemDir.Documents).PathJoin("majikoi/Maji de Watashi ni Koishinasai! A-2"));
+        candidates.Add(@"C:\Program Files (x86)\MinatoSoft\Maji de Watashi ni Koishinasai! A-2");
+        candidates.Add(@"C:\Program Files (x86)\MinatoSoft\まじこいＡ－２");
+        foreach (string candidate in candidates)
+        {
+            if (candidate.Length > 0 && System.IO.Directory.Exists(candidate) && IsA2Game(candidate) && PacFileSystem.HasArchives(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// A-1's base archives for an A-2 mount: everything in A-1's folder except its own updates
+    /// and config (A-2 has its own), so System.pac, Stand.pac, Voice.pac and the rest.
+    /// </summary>
+    private static List<string> A1BaseArchives()
+    {
+        var paths = new List<string>();
+        string? a1 = FindA1Directory();
+        if (a1 == null)
+        {
+            GD.PushWarning("[game] A-2 needs Majikoi A-1 installed: its base archives come from A-1's folder.");
+            return paths;
+        }
+
+        foreach (string path in System.IO.Directory.GetFiles(a1, "*.pac"))
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(path);
+            if (!name.StartsWith("Update", StringComparison.OrdinalIgnoreCase) &&
+                !name.Equals("Config", StringComparison.OrdinalIgnoreCase))
+            {
+                paths.Add(path);
+            }
+        }
+
+        return paths;
+    }
+
     public static bool IsA1Game(string directory) =>
         !string.IsNullOrEmpty(directory) &&
         (System.IO.File.Exists(System.IO.Path.Combine(directory, "majikoiA1.exe")) ||
@@ -210,11 +280,11 @@ public sealed class GameData : IDisposable
     public static string? FindSDirectory()
     {
         string configured = ProjectSettings.GetSetting("maji/paths/game_directory", "").AsString().Trim();
-        string? directory = configured.Length > 0 && PacFileSystem.HasArchives(configured) && !IsOriginalGame(configured) && !IsA1Game(configured) ? configured : null;
+        string? directory = configured.Length > 0 && PacFileSystem.HasArchives(configured) && !IsOriginalGame(configured) && !IsA1Family(configured) ? configured : null;
         if (directory == null && !OS.HasFeature("editor"))
         {
             string beside = OS.GetExecutablePath().GetBaseDir();
-            directory = PacFileSystem.HasArchives(beside) && !IsOriginalGame(beside) && !IsA1Game(beside) ? beside : null;
+            directory = PacFileSystem.HasArchives(beside) && !IsOriginalGame(beside) && !IsA1Family(beside) ? beside : null;
         }
 
         return directory ?? PacFileSystem.AutoDetect(ProjectSettings.GlobalizePath("res://").PathJoin("..").SimplifyPath());
@@ -316,7 +386,8 @@ public sealed class GameData : IDisposable
         // The original Majikoi (Majikoi.exe) is English only and has its own files: the S
         // language packs are never mixed into it.
         IsOriginal = IsOriginalGame(directory);
-        IsA1 = !IsOriginal && IsA1Game(directory);
+        IsA2 = !IsOriginal && IsA2Game(directory);
+        IsA1 = !IsOriginal && (IsA1Game(directory) || IsA2);
         if (IsOriginal)
         {
             language = null;
@@ -327,15 +398,17 @@ public sealed class GameData : IDisposable
         }
 
         PacFileSystem files;
+        List<string> baseArchives = IsA2 ? A1BaseArchives() : new List<string>();
         if (language == null)
         {
-            files = PacFileSystem.Mount(directory);
+            files = PacFileSystem.Mount(directory, baseArchives, null);
         }
         else
         {
             List<string> shipped = LanguagePacks.Archives(language, directory);
             bool fallBack = language == LanguagePacks.English && shipped.Count == 0;
-            files = PacFileSystem.Mount(directory, shipped, fallBack ? null : LanguagePacks.Skipped(language, directory));
+            baseArchives.AddRange(shipped);
+            files = PacFileSystem.Mount(directory, baseArchives, fallBack ? null : LanguagePacks.Skipped(language, directory));
         }
         return files.Archives.Count == 0 ? null : new GameData(files);
     }

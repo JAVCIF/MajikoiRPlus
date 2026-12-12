@@ -266,6 +266,14 @@ public partial class ScenePlayer
         caption.AddThemeFontOverride("font", latin ? LatinUiFont : JapaneseUiFont);
         caption.AddThemeFontSizeOverride("font_size", latin ? 14 : 12);
         caption.AddThemeColorOverride("font_color", on ? Colors.White : new Color(0.8f, 0.84f, 0.9f));
+        if (_a1Game)
+        {
+            // A-1's option buttons are pale with dark lettering ("Yes" black on the lit one,
+            // grey on the other), and their words sit 2 px above the middle.
+            caption.AddThemeColorOverride("font_color", on ? new Color(0.08f, 0.08f, 0.08f) : new Color(0.42f, 0.4f, 0.36f));
+            caption.AddThemeFontSizeOverride("font_size", latin ? 13 : 12);
+            caption.Position = new Vector2(0, -2);
+        }
         button.AddChild(caption);
 
         button.MouseEntered += () => button.SelfModulate = new Color(1.3f, 1.3f, 1.3f);
@@ -278,5 +286,102 @@ public partial class ScenePlayer
                 Callable.From(() => SwitchLanguage(language)).CallDeferred();
             }
         };
+    }
+
+    // --- A-1 ------------------------------------------------------------------------------
+    //
+    // A-1's System page has no empty band under "Play end-game skits": the Program heading
+    // follows straight after the row line at y 349. So a 20-pixel row is made there: the page
+    // picture gets a copy of the "Play end-game skits" band (y 330-349, its line included)
+    // with the label wiped (each pixel row refilled from further right on the same row,
+    // where the paper is bare), and everything below moves down 20. The label is drawn like
+    // A-1's own: black with a white edge, right-aligned at x 296.
+
+    private const int A1LanguageBandTop = 330;
+    private const string A1LanguageArt = "res://assets/ui/a1_config_language.png";
+    private const int A1LanguageBandHeight = 20;
+
+    /// <summary>Adds the row; returns how much taller the page became.</summary>
+    private float AddA1LanguageRow(Control page, TextureRect background)
+    {
+        if (background.Texture?.GetImage() is not Image source)
+        {
+            return 0;
+        }
+
+        source.Decompress();
+        int width = source.GetWidth();
+        int height = source.GetHeight();
+        int insertAt = A1LanguageBandTop + A1LanguageBandHeight;
+        if (insertAt > height)
+        {
+            return 0;
+        }
+
+        Image band = Image.CreateEmpty(width, A1LanguageBandHeight, false, source.GetFormat());
+        band.BlitRect(source, new Rect2I(0, A1LanguageBandTop, width, A1LanguageBandHeight), Vector2I.Zero);
+        for (int y = 0; y < A1LanguageBandHeight - 1; y++) // the last row is the row line
+        {
+            for (int x = 90; x < 300; x++)
+            {
+                band.SetPixel(x, y, band.GetPixel(x + 300, y));
+            }
+        }
+
+        Image picture = Image.CreateEmpty(width, height + A1LanguageBandHeight, false, source.GetFormat());
+        picture.BlitRect(source, new Rect2I(0, 0, width, insertAt), Vector2I.Zero);
+        picture.BlitRect(band, new Rect2I(0, 0, width, A1LanguageBandHeight), new Vector2I(0, insertAt));
+        picture.BlitRect(source, new Rect2I(0, insertAt, width, height - insertAt), new Vector2I(0, insertAt + A1LanguageBandHeight));
+        background.Texture = ImageTexture.CreateFromImage(picture);
+        background.Size = picture.GetSize();
+
+        float top = background.Position.Y + insertAt;
+        foreach (Node child in page.GetChildren())
+        {
+            // Only what lies below the new band moves: the "Play end-game skits" buttons
+            // (centred on y 340, buttonex.dat) stay; the Program rows start at y 398.
+            if (child is Control control && control != background && control.Position.Y >= top + 10)
+            {
+                control.Position += new Vector2(0, A1LanguageBandHeight);
+            }
+        }
+
+        float rowY = top + A1LanguageBandHeight / 2f;
+        bool japanese = _system.Language == LanguagePacks.Japanese;
+        if (!japanese && ResourceLoader.Exists(A1LanguageArt) && GD.Load<Texture2D>(A1LanguageArt) is Texture2D art)
+        {
+            // "Language" put together from the page's own letters (L, a, n, g from "Loading",
+            // u from "Background", e from "Play end-game skits"), so it is the same lettering:
+            // its top is 2 px above the capitals, which sit 4 px under the row's top, and it
+            // ends where the other labels end (x 297).
+            page.AddChild(new TextureRect
+            {
+                Texture = art,
+                Position = new Vector2(background.Position.X + 297 - art.GetWidth(), top + 4 - 2),
+                MouseFilter = MouseFilterEnum.Ignore,
+            });
+        }
+        else
+        {
+            var label = new Label
+            {
+                Text = japanese ? "言語" : "Language",
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Position = new Vector2(96, rowY - 11),
+                Size = new Vector2(201, 20),
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            label.AddThemeFontOverride("font", japanese ? JapaneseUiFont : LatinUiFont);
+            label.AddThemeFontSizeOverride("font_size", 13);
+            label.AddThemeColorOverride("font_color", new Color(0.06f, 0.06f, 0.06f));
+            label.AddThemeColorOverride("font_outline_color", new Color(1, 1, 1, 0.9f));
+            label.AddThemeConstantOverride("outline_size", 3);
+            page.AddChild(label);
+        }
+
+        LanguageButton(page, "English", LanguagePacks.English, new Vector2(360, rowY));
+        LanguageButton(page, "日本語", LanguagePacks.Japanese, new Vector2(440, rowY));
+        return A1LanguageBandHeight;
     }
 }
