@@ -177,6 +177,15 @@ public sealed class NexasVm
     /// <summary>Written for every call the host does not handle, and for VM problems.</summary>
     public Action<string>? Log { get; set; }
 
+    /// <summary>
+    /// A call takes only its own arguments off the argument stack, leaving the ones pushed
+    /// before it for the call that encloses it, as the engine's op 7 does (majikoiA1.exe
+    /// sub_4ED1A0 pops exactly argc values). Needed for nested calls such as
+    /// LayerMove(0, 0, (800 - LayerWidth(0)) / 2, ...). Set for Majikoi A-1; Majikoi S and the
+    /// original still clear the whole stack after a call, as they always have here.
+    /// </summary>
+    public bool PopOnlyCallArgs { get; set; }
+
     private readonly Stack<int> _calls = new();
 
     /// <summary>
@@ -657,7 +666,14 @@ public sealed class NexasVm
             args.Add(_args[i]);
         }
 
-        _args.Clear();
+        if (PopOnlyCallArgs)
+        {
+            _args.RemoveRange(first, _args.Count - first);
+        }
+        else
+        {
+            _args.Clear();
+        }
 
         if ((function & 0x8000) != 0)
         {

@@ -5,23 +5,34 @@ using Godot;
 namespace MajiRemake.Game;
 
 /// <summary>
-/// The game ships in Japanese. The English translation is two patch archives: Update2.pac
-/// (translated interface pictures and tables) and Update3.pac (translated scripts, same code as
-/// the Japanese ones, only the text differs). Copies live in res://lang/en so they ship with
-/// the build; Japanese simply mounts the game without them.
+/// Majikoi S and Majikoi A-1 ship in Japanese. Each English translation is two patch archives:
+/// Update2.pac (translated interface pictures and tables) and Update3.pac (translated scripts,
+/// same code as the Japanese ones, only the text differs). Copies live in the project so they
+/// ship with the build: Majikoi S in res://lang/en, A-1 in res://lang/a1/en. Japanese mounts
+/// the game without them. (The original Majikoi is English only and has no packs.)
 /// </summary>
 public static class LanguagePacks
 {
     public const string English = "en";
     public const string Japanese = "ja";
 
-    /// <summary>Archive names that make up the English translation.</summary>
+    /// <summary>Archive names that make up an English translation.</summary>
     public static readonly string[] EnglishArchives = { "Update2", "Update3" };
 
+    /// <summary>A script the A-1 patch translates, used to tell the patch from Japanese files.</summary>
+    private const string A1Probe = "a1_0612_0.bin";
+
+    /// <summary>The A-1 patch as it comes, in its own folder inside the game folder.</summary>
+    private const string A1PatchFolder = "a-1 eng patch";
+
+    /// <summary>Project folder (under res://lang) holding a game's English archives.</summary>
+    public static string Folder(string? gameDirectory) =>
+        gameDirectory != null && GameData.IsA1Game(gameDirectory) ? "a1/en" : "en";
+
     /// <summary>
-    /// Editor only: copies the English patch archives from the game folder into res://lang/en
-    /// when they are not there yet, so they are part of the project and ship with exports.
-    /// Only copies when Update3 really holds the scripts (a1_0500_0.bin), i.e. is the patch.
+    /// Editor only: copies the English patch archives from the game folder into the project
+    /// (res://lang/en for Majikoi S, res://lang/a1/en for A-1) when they are not there yet, so
+    /// they are part of the project and ship with exports.
     /// </summary>
     public static void StoreEnglish(string gameDirectory)
     {
@@ -30,6 +41,13 @@ public static class LanguagePacks
             return;
         }
 
+        if (GameData.IsA1Game(gameDirectory))
+        {
+            StoreA1English(gameDirectory);
+            return;
+        }
+
+        // Majikoi S: only copies when Update3 really holds the scripts (a1_0500_0.bin), i.e. is the patch.
         string folder = ProjectSettings.GlobalizePath("res://lang/en");
         try
         {
@@ -47,18 +65,7 @@ public static class LanguagePacks
                 }
             }
 
-            Directory.CreateDirectory(folder);
-            foreach (string name in EnglishArchives)
-            {
-                string source = Path.Combine(gameDirectory, name + ".pac");
-                string target = Path.Combine(folder, name + ".pac");
-                if (File.Exists(source) &&
-                    (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(source).Length))
-                {
-                    File.Copy(source, target, true);
-                    GD.Print($"[lang] stored {name}.pac in res://lang/en");
-                }
-            }
+            Copy(gameDirectory, folder, "res://lang/en");
         }
         catch (System.Exception exception)
         {
@@ -66,9 +73,119 @@ public static class LanguagePacks
         }
     }
 
-    /// <summary>Real file paths of the shipped archives for a language (empty for Japanese).</summary>
-    public static List<string> Archives(string language)
+    /// <summary>
+    /// A-1: the patch comes in "a-1 eng patch" and is usually also copied over the game's own
+    /// Update2/Update3. Takes whichever holds English scripts, the patch folder first.
+    /// </summary>
+    private static void StoreA1English(string gameDirectory)
     {
+        try
+        {
+            foreach (string source in new[] { Path.Combine(gameDirectory, A1PatchFolder), gameDirectory })
+            {
+                if (IsEnglishScripts(Path.Combine(source, "Update3.pac"), A1Probe))
+                {
+                    Copy(source, ProjectSettings.GlobalizePath("res://lang/a1/en"), "res://lang/a1/en");
+                    return;
+                }
+            }
+        }
+        catch (System.Exception exception)
+        {
+            GD.PushWarning("[lang] could not store the A-1 English archives: " + exception.Message);
+        }
+    }
+
+    private static void Copy(string sourceFolder, string folder, string shown)
+    {
+        Directory.CreateDirectory(folder);
+        foreach (string name in EnglishArchives)
+        {
+            string source = Path.Combine(sourceFolder, name + ".pac");
+            string target = Path.Combine(folder, name + ".pac");
+            if (File.Exists(source) &&
+                (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(source).Length))
+            {
+                File.Copy(source, target, true);
+                GD.Print($"[lang] stored {name}.pac in {shown}");
+            }
+        }
+    }
+
+    private static readonly Dictionary<string, bool> _englishScripts = new();
+
+    /// <summary>
+    /// True when the archive's copy of <paramref name="probe"/> is English text: the Japanese
+    /// script has no " the " at all, the translated one has dozens.
+    /// </summary>
+    private static bool IsEnglishScripts(string path, string probe)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        string key = path + "|" + new FileInfo(path).Length;
+        if (_englishScripts.TryGetValue(key, out bool known))
+        {
+            return known;
+        }
+
+        bool english = false;
+        try
+        {
+            using Nexas.Pac.PacArchive archive = Nexas.Pac.PacArchive.Open(path);
+            if (archive.TryGetEntry(probe, out Nexas.Pac.PacEntry entry))
+            {
+                byte[] data = archive.Read(entry);
+                byte[] word = System.Text.Encoding.ASCII.GetBytes(" the ");
+                int count = 0;
+                for (int at = 0; at + word.Length <= data.Length && count < 5; at++)
+                {
+                    int k = 0;
+                    while (k < word.Length && data[at + k] == word[k])
+                    {
+                        k++;
+                    }
+
+                    if (k == word.Length)
+                    {
+                        count++;
+                    }
+                }
+
+                english = count >= 5;
+            }
+        }
+        catch (System.Exception)
+        {
+            english = false;
+        }
+
+        _englishScripts[key] = english;
+        return english;
+    }
+
+    /// <summary>
+    /// Game-folder archives left out of the mount. Majikoi S: its Update2/Update3 always (English
+    /// comes from the project, Japanese goes without). A-1: in English its Update2/Update3 give
+    /// way to the project's copies; in Japanese they are left out only when they are the English
+    /// patch copied over the game (otherwise they are A-1's own Japanese updates and stay).
+    /// </summary>
+    public static ICollection<string>? Skipped(string language, string gameDirectory)
+    {
+        if (!GameData.IsA1Game(gameDirectory) || language == English)
+        {
+            return EnglishArchives;
+        }
+
+        return IsEnglishScripts(Path.Combine(gameDirectory, "Update3.pac"), A1Probe) ? EnglishArchives : null;
+    }
+
+    /// <summary>Real file paths of a game's shipped archives for a language (empty for Japanese).</summary>
+    public static List<string> Archives(string language, string? gameDirectory = null)
+    {
+        string folder = Folder(gameDirectory);
         var paths = new List<string>();
         if (language != English)
         {
@@ -77,7 +194,7 @@ public static class LanguagePacks
 
         foreach (string name in EnglishArchives)
         {
-            string? path = RealPath($"res://lang/en/{name}.pac", $"user://lang/en/{name}.pac");
+            string? path = RealPath($"res://lang/{folder}/{name}.pac", $"user://lang/{folder}/{name}.pac");
             if (path != null)
             {
                 paths.Add(path);

@@ -194,18 +194,61 @@ public sealed class GameData : IDisposable
         System.IO.File.Exists(System.IO.Path.Combine(directory, "Majikoi.exe")) &&
         System.IO.Directory.GetFiles(directory, "MajikoiS*.exe").Length == 0;
 
+    /// <summary>True when the mounted folder is Majikoi A-1 (Maji de Watashi ni Koishinasai! A-1).</summary>
+    public static bool IsA1 { get; private set; }
+
+    /// <summary>
+    /// A-1 ships majikoiA1.exe (the game) and まじこいＡ－１.exe (its loader), with main.bin
+    /// beside them; neither Majikoi S nor the original has these.
+    /// </summary>
+    public static bool IsA1Game(string directory) =>
+        !string.IsNullOrEmpty(directory) &&
+        (System.IO.File.Exists(System.IO.Path.Combine(directory, "majikoiA1.exe")) ||
+         System.IO.File.Exists(System.IO.Path.Combine(directory, "まじこいＡ－１.exe")));
+
     /// <summary>Where Majikoi S is: Project Settings, beside the exe, or the usual install folders.</summary>
     public static string? FindSDirectory()
     {
         string configured = ProjectSettings.GetSetting("maji/paths/game_directory", "").AsString().Trim();
-        string? directory = configured.Length > 0 && PacFileSystem.HasArchives(configured) && !IsOriginalGame(configured) ? configured : null;
+        string? directory = configured.Length > 0 && PacFileSystem.HasArchives(configured) && !IsOriginalGame(configured) && !IsA1Game(configured) ? configured : null;
         if (directory == null && !OS.HasFeature("editor"))
         {
             string beside = OS.GetExecutablePath().GetBaseDir();
-            directory = PacFileSystem.HasArchives(beside) && !IsOriginalGame(beside) ? beside : null;
+            directory = PacFileSystem.HasArchives(beside) && !IsOriginalGame(beside) && !IsA1Game(beside) ? beside : null;
         }
 
         return directory ?? PacFileSystem.AutoDetect(ProjectSettings.GlobalizePath("res://").PathJoin("..").SimplifyPath());
+    }
+
+    /// <summary>
+    /// Where Majikoi A-1 is: Project Settings (maji/paths/a1_directory, or game_directory if
+    /// that points at it), beside the exe, or Documents\majikoi.
+    /// </summary>
+    public static string? FindA1Directory()
+    {
+        var candidates = new List<string>
+        {
+            ProjectSettings.GetSetting("maji/paths/a1_directory", "").AsString().Trim(),
+            ProjectSettings.GetSetting("maji/paths/game_directory", "").AsString().Trim(),
+        };
+        if (!OS.HasFeature("editor"))
+        {
+            candidates.Add(OS.GetExecutablePath().GetBaseDir());
+        }
+
+        string documents = OS.GetSystemDir(OS.SystemDir.Documents);
+        candidates.Add(documents.PathJoin("majikoi/Maji de Watashi ni Koishinasai! A-1"));
+        candidates.Add(@"C:\Program Files (x86)\MinatoSoft\Maji de Watashi ni Koishinasai! A-1");
+        candidates.Add(@"C:\Program Files (x86)\MinatoSoft\まじこいＡ－１");
+        foreach (string candidate in candidates)
+        {
+            if (candidate.Length > 0 && System.IO.Directory.Exists(candidate) && IsA1Game(candidate) && PacFileSystem.HasArchives(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -273,6 +316,7 @@ public sealed class GameData : IDisposable
         // The original Majikoi (Majikoi.exe) is English only and has its own files: the S
         // language packs are never mixed into it.
         IsOriginal = IsOriginalGame(directory);
+        IsA1 = !IsOriginal && IsA1Game(directory);
         if (IsOriginal)
         {
             language = null;
@@ -289,9 +333,9 @@ public sealed class GameData : IDisposable
         }
         else
         {
-            List<string> shipped = LanguagePacks.Archives(language);
+            List<string> shipped = LanguagePacks.Archives(language, directory);
             bool fallBack = language == LanguagePacks.English && shipped.Count == 0;
-            files = PacFileSystem.Mount(directory, shipped, fallBack ? null : LanguagePacks.EnglishArchives);
+            files = PacFileSystem.Mount(directory, shipped, fallBack ? null : LanguagePacks.Skipped(language, directory));
         }
         return files.Archives.Count == 0 ? null : new GameData(files);
     }

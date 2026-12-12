@@ -660,7 +660,7 @@ public partial class ScenePlayer
 
     // --- Choosing the game, and a chapter list for the original (until its title works) ---------
 
-    private void ShowGamePicker(string sDirectory, string originalDirectory)
+    private void ShowGamePicker(List<(string Name, string Directory)> games)
     {
         var picker = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 4000 };
         _stage.AddChild(picker);
@@ -676,16 +676,17 @@ public partial class ScenePlayer
         title.AddThemeFontOverride("font", _font);
         title.AddThemeFontSizeOverride("font_size", 26);
         picker.AddChild(title);
-        PickerButton(picker, "Majikoi! S", new Vector2(130, 270), () =>
+        // Buttons 240 wide, 20 apart, centred as a row.
+        float left = (800 - (games.Count * 240 + (games.Count - 1) * 20)) / 2f;
+        for (int i = 0; i < games.Count; i++)
         {
-            picker.QueueFree();
-            BeginGame(sDirectory);
-        });
-        PickerButton(picker, "Majikoi!", new Vector2(430, 270), () =>
-        {
-            picker.QueueFree();
-            BeginGame(originalDirectory);
-        });
+            string directory = games[i].Directory;
+            PickerButton(picker, games[i].Name, new Vector2(left + i * 260, 270), () =>
+            {
+                picker.QueueFree();
+                BeginGame(directory);
+            });
+        }
     }
 
     /// <summary>

@@ -50,8 +50,11 @@ public partial class ScenePlayer
     /// <summary>True while playing the original Majikoi: it keeps its own settings and saves.</summary>
     private static bool _originalGame;
 
-    private static string SystemFile => _originalGame ? "user://original/system.json" : "user://system.json";
-    private static string SaveDir => _originalGame ? "user://original/save" : "user://save";
+    /// <summary>True while playing Majikoi A-1: it keeps its own settings and saves too.</summary>
+    private static bool _a1Game;
+
+    private static string SystemFile => _originalGame ? "user://original/system.json" : _a1Game ? "user://a1/system.json" : "user://system.json";
+    private static string SaveDir => _originalGame ? "user://original/save" : _a1Game ? "user://a1/save" : "user://save";
     private SystemData _system = new();
     private bool _systemDirty;
     private double _systemSaveTimer;

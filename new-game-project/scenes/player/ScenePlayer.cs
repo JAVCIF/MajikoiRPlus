@@ -72,18 +72,44 @@ public partial class ScenePlayer : Control, INexasHost
     {
         OpenDebugRun();
         BuildUi();
-        // Two games: Majikoi S and the original Majikoi. With both installed, ask which.
+        // Three games: Majikoi S, the original Majikoi and Majikoi A-1. With more than one
+        // installed, ask which. After a language change the scene restarts into the same game.
         string? sDirectory = GameData.FindSDirectory();
         string? originalDirectory = GameData.FindOriginalDirectory();
-        if (sDirectory != null && originalDirectory != null && !FileAccess.FileExists(RunFile) && !FileAccess.FileExists(ResumeFile))
+        string? a1Directory = GameData.FindA1Directory();
+        var games = new List<(string Name, string Directory)>();
+        if (sDirectory != null)
         {
-            ShowGamePicker(sDirectory, originalDirectory);
+            games.Add(("Majikoi! S", sDirectory));
+        }
+
+        if (originalDirectory != null)
+        {
+            games.Add(("Majikoi!", originalDirectory));
+        }
+
+        if (a1Directory != null)
+        {
+            games.Add(("Majikoi! A-1", a1Directory));
+        }
+
+        string? last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : null;
+        if (FileAccess.FileExists(ResumeFile) && last != null && games.Exists(game => game.Directory == last))
+        {
+            BeginGame(last);
+        }
+        else if (games.Count > 1 && !FileAccess.FileExists(RunFile) && !FileAccess.FileExists(ResumeFile))
+        {
+            ShowGamePicker(games);
         }
         else
         {
-            BeginGame(sDirectory ?? originalDirectory);
+            BeginGame(sDirectory ?? originalDirectory ?? a1Directory);
         }
     }
+
+    /// <summary>The folder of the game last started, so a language change comes back to it.</summary>
+    private const string LastGameFile = "user://maji_game.txt";
 
     private string? _gameDirectory;
 
@@ -92,6 +118,13 @@ public partial class ScenePlayer : Control, INexasHost
     {
         _gameDirectory = directory;
         _originalGame = directory != null && GameData.IsOriginalGame(directory);
+        _a1Game = !_originalGame && directory != null && GameData.IsA1Game(directory);
+        if (directory != null)
+        {
+            using var file = FileAccess.Open(LastGameFile, FileAccess.ModeFlags.Write);
+            file?.StoreString(directory);
+        }
+
         LoadSystemData();
         if (_originalGame || _system.Language is LanguagePacks.English or LanguagePacks.Japanese)
         {
@@ -118,8 +151,12 @@ public partial class ScenePlayer : Control, INexasHost
         {
             ApplyOriginalLayout();
         }
+        else if (_a1Game)
+        {
+            ApplyA1Layout();
+        }
 
-        _vm = new NexasVm(this) { Log = Log };
+        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game };
         LoadSystemData();
         BuildBars();
         _bgm.Bus = "BGM";
@@ -458,7 +495,8 @@ public partial class ScenePlayer : Control, INexasHost
     {
         // The original Majikoi's scripts number their built-ins differently: they are
         // translated to the Majikoi S ones in ScenePlayer.Original.cs.
-        return vm.Legacy ? CallOriginal(vm, id, a) : CallS(vm, id, a);
+        // Majikoi A-1's are shifted by the built-ins it added: see ScenePlayer.A1.cs.
+        return vm.Legacy ? CallOriginal(vm, id, a) : _a1Game ? CallA1(vm, id, a) : CallS(vm, id, a);
     }
 
     private BuiltinResult CallS(NexasVm vm, int id, IReadOnlyList<ScriptValue> a)
@@ -1193,7 +1231,12 @@ public partial class ScenePlayer : Control, INexasHost
 
     /// <summary>Layer positions name the picture's top-left corner (at its current scale).</summary>
     private Vector2 LayerPoint(Sprite2D sprite, int x, int y) =>
-        new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) * sprite.Scale / 2;
+        // A-1: (x, y) is the picture's unscaled top-left and scaling turns about its centre
+        // (the engine's default scale centre is width / 2, height / 2: majikoiA1.exe
+        // sub_419F90 / sub_419FB0), so the centre sits at (x, y) + size / 2 at any scale.
+        _a1Game
+            ? new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) / 2
+            : new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) * sprite.Scale / 2;
 
     /// <summary>
     /// fn 301 (layer, time, x%, y%, ?, wait): scales a picture about its top-left corner, as the
@@ -1210,7 +1253,8 @@ public partial class ScenePlayer : Control, INexasHost
         Vector2 size = sprite.Texture?.GetSize() ?? Vector2.Zero;
         Vector2 corner = sprite.Position - size * sprite.Scale / 2;
         var scale = new Vector2(sx, sy) / 100f;
-        Vector2 position = corner + size * scale / 2;
+        // A-1 scales about the picture's centre (see LayerPoint): the centre stays put.
+        Vector2 position = _a1Game ? sprite.Position : corner + size * scale / 2;
         Tween? tween = EffectTween(sprite, "scale", time);
         if (tween == null)
         {
