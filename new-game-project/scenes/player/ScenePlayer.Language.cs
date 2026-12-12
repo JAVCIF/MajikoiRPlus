@@ -85,7 +85,7 @@ public partial class ScenePlayer
         string resume = "title";
         if (_vm != null && !IsSystemScript(_vm.ScriptName) && CanSave)
         {
-            resume = JsonSerializer.Serialize(CaptureSave());
+            resume = JsonSerializer.Serialize(CaptureSave(), SaveJson.Default.SaveData);
         }
 
         using (var file = FileAccess.Open(ResumeFile, FileAccess.ModeFlags.Write))

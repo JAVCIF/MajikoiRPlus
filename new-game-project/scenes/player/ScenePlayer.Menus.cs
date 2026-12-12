@@ -50,7 +50,7 @@ public partial class ScenePlayer
         {
             if (FileAccess.FileExists(SystemFile))
             {
-                _system = JsonSerializer.Deserialize<SystemData>(FileAccess.GetFileAsString(SystemFile)) ?? new SystemData();
+                _system = JsonSerializer.Deserialize(FileAccess.GetFileAsString(SystemFile), SaveJson.Default.SystemData) ?? new SystemData();
             }
         }
         catch (Exception exception)
@@ -83,7 +83,7 @@ public partial class ScenePlayer
 
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(SystemFile.GetBaseDir()));
         using var file = FileAccess.Open(SystemFile, FileAccess.ModeFlags.Write);
-        file?.StoreString(JsonSerializer.Serialize(_system));
+        file?.StoreString(JsonSerializer.Serialize(_system, SaveJson.Default.SystemData));
         _systemDirty = false;
     }
 
@@ -613,7 +613,7 @@ public partial class ScenePlayer
 
         try
         {
-            return JsonSerializer.Deserialize<SaveData>(FileAccess.GetFileAsString(path));
+            return JsonSerializer.Deserialize(FileAccess.GetFileAsString(path), SaveJson.Default.SaveData);
         }
         catch (Exception)
         {
@@ -631,7 +631,7 @@ public partial class ScenePlayer
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(SaveDir));
         using (var file = FileAccess.Open(SlotPath(slot, "json"), FileAccess.ModeFlags.Write))
         {
-            file?.StoreString(JsonSerializer.Serialize(CaptureSave()));
+            file?.StoreString(JsonSerializer.Serialize(CaptureSave(), SaveJson.Default.SaveData));
         }
 
         if (thumbnail != null)
@@ -1014,6 +1014,12 @@ public partial class ScenePlayer
             return;
         }
 
+        if (OS.HasFeature("mobile"))
+        {
+            GetTree().ChangeSceneToFile(ProjectSettings.GetSetting("application/run/main_scene").AsString());
+            return;
+        }
+
         GetTree().Quit();
     }
 
@@ -1064,6 +1070,7 @@ public partial class ScenePlayer
 
         _modeBar = new Control { Position = new Vector2(430, 570), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         _ui.AddChild(_modeBar);
+        BuildMobileUi();
     }
 
     private Control _quickBar = null!;
@@ -1448,6 +1455,12 @@ public partial class ScenePlayer
             return;
         }
 
+        if (_mobile)
+        {
+            OpenPhoneSaveLoad(save, onClosed);
+            return;
+        }
+
         if (_originalGame)
         {
             OpenOriginalSaveLoad(save, onClosed);
@@ -1594,6 +1607,12 @@ public partial class ScenePlayer
 
     private void OpenConfig(Action? onClosed)
     {
+        if (_mobile)
+        {
+            OpenPhoneConfig(onClosed);
+            return;
+        }
+
         if (_originalGame)
         {
             OpenOriginalConfig(onClosed);
@@ -1805,6 +1824,12 @@ public partial class ScenePlayer
             return;
         }
 
+        if (_mobile)
+        {
+            OpenPhoneBacklog();
+            return;
+        }
+
         if (_originalGame)
         {
             OpenOriginalBacklog();
@@ -1892,6 +1917,12 @@ public partial class ScenePlayer
     {
         _extraMode = mode;
         _menuClosed = null;
+        if (_mobile)
+        {
+            OpenPhoneExtra(mode);
+            return;
+        }
+
         Control menu = OpenMenu(() =>
         {
             _extraMode = 0;

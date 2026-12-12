@@ -16,12 +16,19 @@ public partial class GameLauncher : Control
     private static readonly Vector2 Design = new(1280, 720);
     private static readonly Vector2I GameSize = new(800, 600);
 
-    private const float BandLeft = 48;
-    private const float BandWidth = 1184;
-    private const float BandTop = 132;
-    private const float BandHeight = 508;
+    private static readonly Vector2 PortraitDesign = new(720, 1280);
+
+    private bool _portrait;
+    private Vector2 DesignNow => _portrait ? PortraitDesign : Design;
+    private float BandLeft => _portrait ? 40 : 48;
+    private float BandWidth => _portrait ? 640 : 1184;
+    private float BandTop => _portrait ? 176 : 132;
+    private float BandHeight => _portrait ? 1064 : 508;
+    private float TitleY => _portrait ? 40 : 0;
+    private float BarTop => _portrait ? 24 : 44;
     private const float Gap = 12;
     private const float OpenWidth = 380;
+    private const float OpenHeight = 560;
 
     private sealed class Entry
     {
@@ -90,7 +97,8 @@ public partial class GameLauncher : Control
     public override void _Ready()
     {
         Window root = GetTree().Root;
-        root.GuiEmbedSubwindows = false;
+        root.GuiEmbedSubwindows = OS.HasFeature("mobile");
+        root.ContentScaleMode = Window.ContentScaleModeEnum.CanvasItems;
         root.ContentScaleSize = new Vector2I((int)Design.X, (int)Design.Y);
         root.ContentScaleAspect = Window.ContentScaleAspectEnum.Expand;
         if (!Engine.IsEmbeddedInEditor() && root.Mode == Window.ModeEnum.Windowed)
@@ -145,8 +153,12 @@ public partial class GameLauncher : Control
                 }
                 else if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
                 {
+                    bool opening = OS.HasFeature("mobile") && entry.Open < 0.95f;
                     _selected = index;
-                    Start(entry);
+                    if (!opening)
+                    {
+                        Start(entry);
+                    }
                 }
             };
             panel.MouseExited += () => entry.PlayHover = false;
@@ -283,9 +295,19 @@ public partial class GameLauncher : Control
     private void Layout()
     {
         Vector2 window = Size;
-        float scale = Mathf.Min(window.X / Design.X, window.Y / Design.Y);
+        bool portrait = window.Y > window.X;
+        if (portrait != _portrait)
+        {
+            _portrait = portrait;
+            PlaceTopBar();
+        }
+
+        Vector2 design = DesignNow;
+        float scale = Mathf.Min(window.X / design.X, window.Y / design.Y);
+        _stage.Size = design;
         _stage.Scale = new Vector2(scale, scale);
-        _stage.Position = ((window - Design * scale) / 2).Floor();
+        _stage.Position = ((window - design * scale) / 2).Floor();
+        FitOverlay();
 
         float open = 0;
         foreach (Entry entry in _entries)
@@ -294,6 +316,22 @@ public partial class GameLauncher : Control
         }
 
         int count = _entries.Count;
+        if (_portrait)
+        {
+            float tall = BandHeight - Gap * (count - 1);
+            float shut = (tall - OpenHeight * open) / (count - open);
+            float y = BandTop;
+            foreach (Entry entry in _entries)
+            {
+                float height = shut + (OpenHeight - shut) * entry.Open;
+                entry.Panel.Position = new Vector2(BandLeft, y);
+                entry.Panel.Size = new Vector2(BandWidth, height);
+                y += height + Gap;
+            }
+
+            return;
+        }
+
         float room = BandWidth - Gap * (count - 1);
         float closed = (room - OpenWidth * open) / (count - open);
         float x = BandLeft;
@@ -303,6 +341,23 @@ public partial class GameLauncher : Control
             entry.Panel.Position = new Vector2(x, BandTop);
             entry.Panel.Size = new Vector2(width, BandHeight);
             x += width + Gap;
+        }
+    }
+
+    private void FitOverlay()
+    {
+        if (_settings == null || !IsInstanceValid(_settings))
+        {
+            return;
+        }
+
+        float fit = _portrait ? PortraitDesign.X / Design.X : 1f;
+        _settings.Scale = new Vector2(fit, fit);
+        _settings.Position = _portrait ? new Vector2(0, (PortraitDesign.Y - Design.Y * fit) / 2) : Vector2.Zero;
+        if (_settings.GetChildCount() > 0 && _settings.GetChild(0) is ColorRect dim)
+        {
+            dim.Position = new Vector2(0, -_settings.Position.Y / fit);
+            dim.Size = new Vector2(Design.X, (_portrait ? PortraitDesign.Y : Design.Y) / fit);
         }
     }
 
@@ -330,17 +385,17 @@ public partial class GameLauncher : Control
 
         if (_jp)
         {
-            _stage.DrawString(_japaneseFont, new Vector2(BandLeft, 80), "まじこい！", HorizontalAlignment.Left, -1, 48, Colors.White);
-            _stage.DrawString(_latinLight, new Vector2(BandLeft + 3, 108), "Majikoi! Love Me Seriously!!", HorizontalAlignment.Left, -1, 16, new Color(1, 1, 1, 0.6f));
+            _stage.DrawString(_japaneseFont, new Vector2(BandLeft, 80 + TitleY), "まじこい！", HorizontalAlignment.Left, -1, 48, Colors.White);
+            _stage.DrawString(_latinLight, new Vector2(BandLeft + 3, 108 + TitleY), "Majikoi! Love Me Seriously!!", HorizontalAlignment.Left, -1, 16, new Color(1, 1, 1, 0.6f));
         }
         else
         {
-            _stage.DrawString(_latin, new Vector2(BandLeft, 80), "MAJIKOI!", HorizontalAlignment.Left, -1, 50, Colors.White);
+            _stage.DrawString(_latin, new Vector2(BandLeft, 80 + TitleY), "MAJIKOI!", HorizontalAlignment.Left, -1, 50, Colors.White);
             float titleWidth = _latin.GetStringSize("MAJIKOI!", HorizontalAlignment.Left, -1, 50).X;
-            _stage.DrawString(_latinLight, new Vector2(BandLeft + titleWidth + 16, 80), "Love Me Seriously!!", HorizontalAlignment.Left, -1, 22, new Color(1, 1, 1, 0.75f));
-            _stage.DrawString(_japaneseFont, new Vector2(BandLeft + 3, 108), "真剣で私に恋しなさい！", HorizontalAlignment.Left, -1, 17, new Color(1, 1, 1, 0.6f));
+            _stage.DrawString(_latinLight, new Vector2(BandLeft + titleWidth + 16, 80 + TitleY), "Love Me Seriously!!", HorizontalAlignment.Left, -1, 22, new Color(1, 1, 1, 0.75f));
+            _stage.DrawString(_japaneseFont, new Vector2(BandLeft + 3, 108 + TitleY), "真剣で私に恋しなさい！", HorizontalAlignment.Left, -1, 17, new Color(1, 1, 1, 0.6f));
         }
-        _stage.DrawLine(new Vector2(BandLeft, 118), new Vector2(BandLeft + BandWidth, 118), new Color(1, 1, 1, 0.18f), 1);
+        _stage.DrawLine(new Vector2(BandLeft, 118 + TitleY), new Vector2(BandLeft + BandWidth, 118 + TitleY), new Color(1, 1, 1, 0.18f), 1);
 
         for (int i = 0; i < _entries.Count; i++)
         {
@@ -401,7 +456,9 @@ public partial class GameLauncher : Control
 
         if (entry.Art != null && entry.ArtFade > 0)
         {
-            float scale = inner.Size.Y / entry.Art.GetHeight();
+            float scale = _portrait
+                ? Mathf.Max(inner.Size.Y / entry.Art.GetHeight(), inner.Size.X / entry.Art.GetWidth())
+                : inner.Size.Y / entry.Art.GetHeight();
             Vector2 drawn = entry.Art.GetSize() * scale;
             float x = size.X / 2 - drawn.X * entry.ArtFocus;
             if (drawn.X >= inner.Size.X)
@@ -409,7 +466,13 @@ public partial class GameLauncher : Control
                 x = Mathf.Clamp(x, inner.End.X - drawn.X, inner.Position.X);
             }
 
-            panel.DrawTextureRect(entry.Art, new Rect2(new Vector2(x, inner.Position.Y), drawn), false, new Color(1, 1, 1, entry.ArtFade));
+            float top = inner.Position.Y;
+            if (_portrait && drawn.Y > inner.Size.Y)
+            {
+                top = Mathf.Clamp(size.Y / 2 - drawn.Y * 0.16f, inner.End.Y - drawn.Y, inner.Position.Y);
+            }
+
+            panel.DrawTextureRect(entry.Art, new Rect2(new Vector2(x, top), drawn), false, new Color(1, 1, 1, entry.ArtFade));
             Shade(panel, inner.End.Y - 260, inner.End.Y, 0f, 0.75f * entry.ArtFade, inner);
             Shade(panel, inner.Position.Y, inner.Position.Y + 170, 0.6f * entry.ArtFade * open, 0f, inner);
         }
@@ -418,7 +481,15 @@ public partial class GameLauncher : Control
         {
             var color = new Color(1, 1, 1, (installed ? 0.95f : 0.55f) * (1 - open));
             const int fontSize = 28;
-            panel.DrawSetTransform(new Vector2(size.X / 2 + fontSize * 0.36f, size.Y - 30), -Mathf.Pi / 2);
+            if (_portrait)
+            {
+                panel.DrawSetTransform(new Vector2(24, size.Y / 2 + fontSize * 0.36f));
+            }
+            else
+            {
+                panel.DrawSetTransform(new Vector2(size.X / 2 + fontSize * 0.36f, size.Y - 30), -Mathf.Pi / 2);
+            }
+
             if (_jp)
             {
                 Shadowed(panel, _japaneseFont, Vector2.Zero, entry.TitleJa, HorizontalAlignment.Left, -1, fontSize - 2, color);
@@ -435,7 +506,7 @@ public partial class GameLauncher : Control
             float alpha = Mathf.Clamp((open - 0.35f) / 0.65f, 0, 1);
             var white = new Color(1, 1, 1, alpha);
             float left = 28;
-            float width = OpenWidth - 56;
+            float width = (_portrait ? size.X : OpenWidth) - 56;
             if (_jp)
             {
                 string main = entry.Subtitle.Length > 0 ? entry.Subtitle : entry.TitleJa;
@@ -498,7 +569,7 @@ public partial class GameLauncher : Control
         return size;
     }
 
-    private static Rect2 PlayRect(Vector2 panelSize) => new(28, panelSize.Y - 100, OpenWidth - 56, 64);
+    private Rect2 PlayRect(Vector2 panelSize) => new(28, panelSize.Y - 100, (_portrait ? panelSize.X : OpenWidth) - 56, 64);
 
     private static void Shadowed(CanvasItem canvas, Font font, Vector2 position, string text, HorizontalAlignment alignment, float width, int fontSize, Color color)
     {
@@ -726,9 +797,23 @@ public partial class GameLauncher : Control
         };
     }
 
+    private void PlaceTopBar()
+    {
+        if (_cog == null || _japanese == null || _english == null || _credits == null)
+        {
+            return;
+        }
+
+        float top = BarTop;
+        _cog.Position = new Vector2(BandLeft + BandWidth - 46, top);
+        _japanese.Position = new Vector2(_cog.Position.X - 12 - 88, top);
+        _english.Position = new Vector2(_japanese.Position.X - 96, top);
+        _credits.Position = new Vector2(_english.Position.X - 12 - 116, top);
+    }
+
     private void AddTopBar()
     {
-        const float Top = 44;
+        float Top = BarTop;
         const float Height = 42;
         var cog = MakeButton("", new Vector2(46, Height));
         _cog = cog;
@@ -938,6 +1023,7 @@ public partial class GameLauncher : Control
         _settings = overlay;
         _creditsOpen = true;
         _stage.AddChild(overlay);
+        FitOverlay();
     }
 
     private void ShowSettings() => ShowSettings(quiet: false);
@@ -1046,6 +1132,7 @@ public partial class GameLauncher : Control
 
         _settings = overlay;
         _stage.AddChild(overlay);
+        FitOverlay();
         RefreshSettings();
     }
 
@@ -1091,18 +1178,46 @@ public partial class GameLauncher : Control
         }
     }
 
+    private const string AllFilesPermission = "android.permission.MANAGE_EXTERNAL_STORAGE";
+
     private void ChooseFolder(Entry entry)
     {
+        bool android = OS.HasFeature("android");
+        if (android && System.Array.IndexOf(OS.GetGrantedPermissions(), AllFilesPermission) < 0)
+        {
+            OS.RequestPermission(AllFilesPermission);
+            SettingsMessage(T(
+                "Allow \"All files access\" for MajiLauncher in the screen that opened, then come back and tap Browse… again.",
+                "開いた画面でMajiLauncherの「すべてのファイルへのアクセス」を許可してから、もう一度「参照…」をタップしてください。"));
+            return;
+        }
+
+        bool ios = OS.HasFeature("ios");
+        if (ios)
+        {
+            SettingsMessage(T(
+                "On iPhone/iPad, copy each game's folder into Files › On My iPhone › MajiLauncher first (or with Finder on a Mac), then choose it here.",
+                "iPhone／iPadでは、先に各ゲームのフォルダーを「ファイル」アプリの「このiPhone内 › MajiLauncher」に（またはMacのFinderで）コピーしてから、ここで選んでください。"));
+        }
+
         var dialog = new FileDialog
         {
             FileMode = FileDialog.FileModeEnum.OpenDir,
             Access = FileDialog.AccessEnum.Filesystem,
-            UseNativeDialog = true,
+            UseNativeDialog = !android && !ios,
             Title = T("Choose the " + entry.Title + " folder", entry.TitleJa + "のフォルダーを選択"),
         };
         if (entry.Directory != null)
         {
             dialog.CurrentDir = entry.Directory;
+        }
+        else if (android)
+        {
+            dialog.CurrentDir = OS.GetSystemDir(OS.SystemDir.Documents).GetBaseDir();
+        }
+        else if (ios)
+        {
+            dialog.CurrentDir = OS.GetUserDataDir();
         }
 
         dialog.DirSelected += path =>
@@ -1161,6 +1276,23 @@ public partial class GameLauncher : Control
         if (directory != null)
         {
             LoadArtInBackground(new[] { entry });
+        }
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMGoBackRequest)
+        {
+            return;
+        }
+
+        if (_settings != null)
+        {
+            CloseSettings();
+        }
+        else
+        {
+            GetTree().Quit();
         }
     }
 
@@ -1225,6 +1357,12 @@ public partial class GameLauncher : Control
 
         ScenePlayer.LaunchDirectory = entry.Directory;
         ScenePlayer.LaunchLanguage = GameIdentity.PreferredLanguage;
+        if (OS.HasFeature("mobile"))
+        {
+            GetTree().ChangeSceneToFile(ScenePlayer.ScenePath);
+            return;
+        }
+
         OpenGameWindow(entry.Directory, entry.Title);
     }
 

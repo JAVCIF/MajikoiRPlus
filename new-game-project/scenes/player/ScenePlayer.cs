@@ -52,7 +52,7 @@ public partial class ScenePlayer : Control, INexasHost
     private Label _messageText = null!;
     private Label _nameText = null!;
     private Sprite2D _clickIcon = null!;
-    private SystemFont _font = null!;
+    private Font _font = null!;
 
     private Font? _proportionalFont;
 
@@ -141,6 +141,7 @@ public partial class ScenePlayer : Control, INexasHost
             root.ContentScaleAspect = Window.ContentScaleAspectEnum.Keep;
         }
 
+        PrepareMobileWindow();
         OpenDebugRun();
         BuildUi();
         string? sDirectory = GameData.FindSDirectory();
@@ -217,9 +218,29 @@ public partial class ScenePlayer : Control, INexasHost
 
     private string? _gameDirectory;
 
+    private void ApplyGameIcon(bool restore = false)
+    {
+        if (OS.HasFeature("mobile"))
+        {
+            return;
+        }
+
+        Image? icon = restore ? null : GameIcon.ForDirectory(_gameDirectory);
+        if (icon == null && restore && ResourceLoader.Exists("res://icon.svg"))
+        {
+            icon = GD.Load<Texture2D>("res://icon.svg").GetImage();
+        }
+
+        if (icon != null)
+        {
+            DisplayServer.SetIcon(icon);
+        }
+    }
+
     private void BeginGame(string? directory)
     {
         _gameDirectory = directory;
+        ApplyGameIcon();
         _originalGame = directory != null && GameData.IsOriginalGame(directory);
         _plusGame = !_originalGame && directory != null && GameData.IsPlusGame(directory);
         _a5Game = !_originalGame && directory != null && (GameData.IsA5Game(directory) || _plusGame);
@@ -287,7 +308,7 @@ public partial class ScenePlayer : Control, INexasHost
             SaveData? data = null;
             try
             {
-                data = resume.Trim() == "title" ? null : System.Text.Json.JsonSerializer.Deserialize<SaveData>(resume);
+                data = resume.Trim() == "title" ? null : System.Text.Json.JsonSerializer.Deserialize(resume, SaveJson.Default.SaveData);
             }
             catch (Exception)
             {
@@ -329,6 +350,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     public override void _ExitTree()
     {
+        ApplyGameIcon(restore: true);
         StopMovie();
         if (_vm != null)
         {
@@ -379,6 +401,7 @@ public partial class ScenePlayer : Control, INexasHost
         UpdateSystemSave(delta);
         UpdateMovie();
         UpdateBars(delta);
+        UpdateMobile();
         UpdateTextAndModes(delta);
         if (_vm.Finished)
         {
@@ -447,6 +470,11 @@ public partial class ScenePlayer : Control, INexasHost
     public override void _Input(InputEvent @event)
     {
         if (CaptureBinding(@event))
+        {
+            return;
+        }
+
+        if (MobileButtonAt(@event))
         {
             return;
         }
@@ -547,6 +575,12 @@ public partial class ScenePlayer : Control, INexasHost
         if (_waitingButton && @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
         {
             int hit = ButtonAt();
+            if (MobileFirstTap(hit))
+            {
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
             if (hit >= 0)
             {
                 _waitingButton = false;
@@ -2203,6 +2237,12 @@ public partial class ScenePlayer : Control, INexasHost
     private void FitStage()
     {
         Vector2 size = GetViewportRect().Size;
+        if (_mobile)
+        {
+            MobileFit(size);
+            return;
+        }
+
         float scale = Math.Min(size.X / Screen.X, size.Y / Screen.Y);
         _stage.Scale = new Vector2(scale, scale);
         _stage.Position = (size - Screen * scale) / 2;
