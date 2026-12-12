@@ -102,6 +102,7 @@ public partial class ScenePlayer
 
     private void ResetOriginalScreen()
     {
+        CancelOriginalEffect();
         if (_originalCover != null && IsInstanceValid(_originalCover))
         {
             EffectTween(_originalCover, "color:a", 0);
@@ -338,6 +339,11 @@ public partial class ScenePlayer
                 return BuiltinResult.Continue;
 
             case >= 186 and <= 239 when OriginalTransition(id) is { } colour:
+                if (OriginalEffect(id) != null)
+                {
+                    return OriginalTransitionEffect(id, a, colour.A > 0 ? colour : null);
+                }
+
                 return colour.A > 0
                     ? CoverWithColour(colour, Int(a, 0), Int(a, a.Count - 1) == 0)
                     : Reveal(Int(a, 0), Int(a, a.Count - 1) == 0);

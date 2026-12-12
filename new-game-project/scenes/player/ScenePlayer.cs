@@ -833,9 +833,9 @@ public partial class ScenePlayer : Control, INexasHost
                 _waitingButton = true;
                 return BuiltinResult.Wait;
             case Builtins.TransitionB:
-                return Transition(Int(a, 0), false);
+                return Transition(Int(a, 0), Int(a, 1) == 0);
             case Builtins.TransitionA:
-                return Transition(Int(a, 0), Int(a, 2) == 0);
+                return Transition(Int(a, 0), Int(a, 2) == 0, rule: Int(a, 1));
             case Builtins.BgmPlayB:
                 PlayBgm(Int(a, 0));
                 return BuiltinResult.Continue;
@@ -1178,8 +1178,14 @@ public partial class ScenePlayer : Control, INexasHost
         }
     }
 
-    private BuiltinResult Transition(int time, bool wait, Color? through = null, Vector2? zoom = null, Vector2? center = null)
+    private BuiltinResult Transition(int time, bool wait, Color? through = null, Vector2? zoom = null, Vector2? center = null, int rule = -1)
     {
+        if ((time & 0x30000) != 0)
+        {
+            return BuiltinResult.Continue;
+        }
+
+        time &= 0xFFFF;
         if (time <= 0 || Skipping)
         {
             return BuiltinResult.Continue;
@@ -1221,7 +1227,16 @@ public partial class ScenePlayer : Control, INexasHost
                 tween.TweenProperty(cover, "scale", scale, seconds);
             }
 
-            tween.TweenProperty(cover, "modulate:a", 0f, seconds);
+            if (rule >= 0 && RuleMaterial(rule) is ShaderMaterial material)
+            {
+                cover.Material = material;
+                tween.TweenProperty(material, "shader_parameter/progress", 1f, seconds);
+            }
+            else
+            {
+                tween.TweenProperty(cover, "modulate:a", 0f, seconds);
+            }
+
             tween.SetParallel(false);
         }
 
