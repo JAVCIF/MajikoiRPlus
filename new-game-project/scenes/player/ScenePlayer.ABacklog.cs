@@ -1,0 +1,193 @@
+using System;
+using Godot;
+
+namespace MajiRemake.Player;
+
+public partial class ScenePlayer
+{
+    private (int TextTop, int VoiceTop, int Icon, int ScrollBase, int X, int TextOffset, int Padding) ABacklogLayout()
+    {
+        object[]? row = _game?.SystemTable is { Rows.Count: > 0 } table ? table.Rows[0] : null;
+        if (row != null)
+        {
+            for (int i = 3; i + 9 < row.Length; i++)
+            {
+                if (row[i - 1] is -1 && row[i - 2] is -1 && row[i - 3] is -1 && row[i] is int first && first > 0 &&
+                    row[i + 5] is int last && last == first + 5 && row[i + 6] is int x && row[i + 7] is int offset &&
+                    row[i + 8] is int padding)
+                {
+                    return (first, first - 6, first + 6, first + 7, x, offset, padding);
+                }
+            }
+        }
+
+        return (35, 29, 41, 42, 135, 10, 12);
+    }
+
+    private Control ABacklogPanel(int top, int width, int height, int x)
+    {
+        var panel = new Control { Position = new Vector2(x, 0), Size = new Vector2(width, height), MouseFilter = MouseFilterEnum.Ignore };
+        var upper = UiTexture(top);
+        var middle = UiTexture(top + 1);
+        var lower = UiTexture(top + 2);
+        float topHeight = upper?.Texture.GetHeight() ?? 0;
+        float bottomHeight = lower?.Texture.GetHeight() ?? 0;
+        if (upper is { } u)
+        {
+            panel.AddChild(new TextureRect { Texture = u.Texture, Position = Vector2.Zero, MouseFilter = MouseFilterEnum.Ignore });
+        }
+
+        if (middle is { } m)
+        {
+            panel.AddChild(new TextureRect
+            {
+                Texture = m.Texture,
+                Position = new Vector2(0, topHeight),
+                Size = new Vector2(m.Texture.GetWidth(), Math.Max(0, height - topHeight - bottomHeight)),
+                StretchMode = TextureRect.StretchModeEnum.Tile,
+                MouseFilter = MouseFilterEnum.Ignore,
+            });
+        }
+
+        if (lower is { } l)
+        {
+            panel.AddChild(new TextureRect { Texture = l.Texture, Position = new Vector2(0, height - bottomHeight), MouseFilter = MouseFilterEnum.Ignore });
+        }
+
+        return panel;
+    }
+
+    private void OpenABacklog()
+    {
+        var layout = ABacklogLayout();
+        Control menu = OpenMenu(null);
+        float textWidth = UiTexture(layout.TextTop)?.Texture.GetWidth() ?? 635;
+        float rowWidth = layout.X + textWidth;
+        var scroll = new ScrollContainer
+        {
+            Position = Vector2.Zero,
+            Size = new Vector2(rowWidth, Screen.Y),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever,
+        };
+        menu.AddChild(scroll);
+        var list = new VBoxContainer { CustomMinimumSize = new Vector2(rowWidth, Screen.Y) };
+        list.AddThemeConstantOverride("separation", 0);
+        list.Alignment = BoxContainer.AlignmentMode.End;
+        scroll.AddChild(list);
+
+        foreach (LogEntry entry in _backlog)
+        {
+            var text = new Label
+            {
+                Text = (entry.Name.Length > 0 ? $"【{entry.Name}】\n" : "") + entry.Text,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                Position = new Vector2(layout.X + layout.TextOffset, layout.Padding),
+                Size = new Vector2(textWidth - layout.TextOffset * 2, 0),
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            StyleText(text);
+            float textHeight = text.GetMinimumSize().Y;
+            if (textHeight <= 0)
+            {
+                textHeight = 30;
+            }
+
+            int height = (int)Math.Ceiling(textHeight) + layout.Padding * 2;
+            var row = new Control { CustomMinimumSize = new Vector2(rowWidth, height), MouseFilter = MouseFilterEnum.Pass };
+            list.AddChild(row);
+            Control voiceNormal = ABacklogPanel(layout.VoiceTop, layout.X, height, 0);
+            Control voiceHover = ABacklogPanel(layout.VoiceTop + 3, layout.X, height, 0);
+            Control textNormal = ABacklogPanel(layout.TextTop, (int)textWidth, height, layout.X);
+            Control textHover = ABacklogPanel(layout.TextTop + 3, (int)textWidth, height, layout.X);
+            voiceHover.Visible = textHover.Visible = false;
+            row.AddChild(voiceNormal);
+            row.AddChild(voiceHover);
+            row.AddChild(textNormal);
+            row.AddChild(textHover);
+            row.AddChild(text);
+
+            if (entry.Voice.Length > 0 && UiTexture(layout.Icon) is { } icon)
+            {
+                string voice = entry.Voice;
+                Vector2 size = icon.Texture.GetSize();
+                UiButton(row, layout.Icon, new Vector2((layout.X - size.X) / 2, (height - size.Y) / 2) - icon.Origin, () => PlayVoice(voice));
+            }
+
+            row.MouseEntered += () =>
+            {
+                voiceNormal.Visible = textNormal.Visible = false;
+                voiceHover.Visible = textHover.Visible = true;
+            };
+            row.MouseExited += () =>
+            {
+                voiceNormal.Visible = textNormal.Visible = true;
+                voiceHover.Visible = textHover.Visible = false;
+            };
+
+            if (entry.Point != null)
+            {
+                LogEntry clicked = entry;
+                row.TooltipText = _system.Language == MajiRemake.Game.LanguagePacks.Japanese ? "この行に戻る" : "Go back to this line";
+                row.GuiInput += @event =>
+                {
+                    if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                    {
+                        row.AcceptEvent();
+                        Callable.From(() => JumpToBacklogLine(clicked)).CallDeferred();
+                    }
+                };
+            }
+        }
+
+        float barX = rowWidth;
+        if (UiTexture(layout.ScrollBase) is { } bar)
+        {
+            menu.AddChild(new TextureRect { Texture = bar.Texture, Position = new Vector2(barX, 0) + bar.Origin, MouseFilter = MouseFilterEnum.Ignore });
+        }
+
+        float arrowHeight = UiTexture(128)?.Texture.GetHeight() ?? 35;
+        float trackTop = arrowHeight;
+        float trackHeight = 570 - arrowHeight * 2;
+        var thumb = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        menu.AddChild(thumb);
+        void UpdateThumb()
+        {
+            foreach (Node child in thumb.GetChildren())
+            {
+                child.QueueFree();
+            }
+
+            VScrollBar vbar = scroll.GetVScrollBar();
+            double total = Math.Max(vbar.MaxValue, 1);
+            float height = (float)Math.Clamp(trackHeight * vbar.Page / total, 20, trackHeight);
+            float top = trackTop + (float)((trackHeight - height) * (total - vbar.Page <= 0 ? 1 : vbar.Value / (total - vbar.Page)));
+            Control piece = ABacklogPanel(layout.ScrollBase + 1, 30, (int)height, 0);
+            thumb.Position = new Vector2(barX, top);
+            thumb.AddChild(piece);
+        }
+
+        scroll.GetVScrollBar().ValueChanged += _ => UpdateThumb();
+        scroll.GetVScrollBar().Changed += UpdateThumb;
+        Callable.From(() =>
+        {
+            scroll.ScrollVertical = (int)scroll.GetVScrollBar().MaxValue;
+            UpdateThumb();
+        }).CallDeferred();
+        UiButton(menu, 128, new Vector2(barX, 0), () => scroll.ScrollVertical = Math.Max(0, scroll.ScrollVertical - 120));
+        UiButton(menu, 129, new Vector2(barX, 570 - arrowHeight), () => scroll.ScrollVertical += 120);
+        scroll.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown })
+            {
+                VScrollBar vbar = scroll.GetVScrollBar();
+                if (scroll.ScrollVertical >= vbar.MaxValue - vbar.Page - 1)
+                {
+                    scroll.AcceptEvent();
+                    Callable.From(CloseMenu).CallDeferred();
+                }
+            }
+        };
+        AddSystemBar(menu);
+    }
+}

@@ -1880,6 +1880,12 @@ public partial class ScenePlayer
             return;
         }
 
+        if (_a1Game)
+        {
+            OpenABacklog();
+            return;
+        }
+
         Control menu = OpenMenu(null);
         var scroll = new ScrollContainer
         {
