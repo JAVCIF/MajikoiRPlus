@@ -257,6 +257,12 @@ public sealed class GameData : IDisposable
     /// <summary>Where Majikoi A-5 is: Project Settings (maji/paths/a5_directory) or Documents\majikoi.</summary>
     public static string? FindA5Directory()
     {
+        if (GameIdentity.ChosenDirectory(GameId.A5) is string chosen)
+        {
+            // Chosen in the launcher's settings (checked when chosen).
+            return chosen;
+        }
+
         var candidates = new List<string>
         {
             ProjectSettings.GetSetting("maji/paths/a5_directory", "").AsString().Trim(),
@@ -291,6 +297,12 @@ public sealed class GameData : IDisposable
     /// <summary>Where Majikoi A-4 is: Project Settings (maji/paths/a4_directory) or Documents\majikoi.</summary>
     public static string? FindA4Directory()
     {
+        if (GameIdentity.ChosenDirectory(GameId.A4) is string chosen)
+        {
+            // Chosen in the launcher's settings (checked when chosen).
+            return chosen;
+        }
+
         var candidates = new List<string>
         {
             ProjectSettings.GetSetting("maji/paths/a4_directory", "").AsString().Trim(),
@@ -318,6 +330,12 @@ public sealed class GameData : IDisposable
     /// <summary>Where Majikoi A-3 is: Project Settings (maji/paths/a3_directory) or Documents\majikoi.</summary>
     public static string? FindA3Directory()
     {
+        if (GameIdentity.ChosenDirectory(GameId.A3) is string chosen)
+        {
+            // Chosen in the launcher's settings (checked when chosen).
+            return chosen;
+        }
+
         var candidates = new List<string>
         {
             ProjectSettings.GetSetting("maji/paths/a3_directory", "").AsString().Trim(),
@@ -345,6 +363,12 @@ public sealed class GameData : IDisposable
     /// <summary>Where Majikoi A-2 is: Project Settings (maji/paths/a2_directory) or Documents\majikoi.</summary>
     public static string? FindA2Directory()
     {
+        if (GameIdentity.ChosenDirectory(GameId.A2) is string chosen)
+        {
+            // Chosen in the launcher's settings (checked when chosen).
+            return chosen;
+        }
+
         var candidates = new List<string>
         {
             ProjectSettings.GetSetting("maji/paths/a2_directory", "").AsString().Trim(),
@@ -426,6 +450,12 @@ public sealed class GameData : IDisposable
     /// <summary>Where Majikoi S is: Project Settings, beside the exe, or the usual install folders.</summary>
     public static string? FindSDirectory()
     {
+        if (GameIdentity.ChosenDirectory(GameId.S) is string chosen)
+        {
+            // Chosen in the launcher's settings (checked when chosen).
+            return chosen;
+        }
+
         string configured = ProjectSettings.GetSetting("maji/paths/game_directory", "").AsString().Trim();
         string? directory = configured.Length > 0 && PacFileSystem.HasArchives(configured) && !IsOriginalGame(configured) && !IsA1Family(configured) ? configured : null;
         if (directory == null && !OS.HasFeature("editor"))
@@ -443,6 +473,12 @@ public sealed class GameData : IDisposable
     /// </summary>
     public static string? FindA1Directory()
     {
+        if (GameIdentity.ChosenDirectory(GameId.A1) is string chosen)
+        {
+            // Chosen in the launcher's settings (checked when chosen).
+            return chosen;
+        }
+
         var candidates = new List<string>
         {
             ProjectSettings.GetSetting("maji/paths/a1_directory", "").AsString().Trim(),
@@ -474,6 +510,12 @@ public sealed class GameData : IDisposable
     /// </summary>
     public static string? FindOriginalDirectory()
     {
+        if (GameIdentity.ChosenDirectory(GameId.Original) is string chosen)
+        {
+            // Chosen in the launcher's settings (checked when chosen).
+            return chosen;
+        }
+
         var candidates = new List<string>
         {
             ProjectSettings.GetSetting("maji/paths/original_directory", "").AsString().Trim(),

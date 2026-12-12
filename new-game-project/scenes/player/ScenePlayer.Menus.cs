@@ -793,7 +793,9 @@ public partial class ScenePlayer
     private TextureRect UiButton(Control parent, int animation, Vector2 position, Action onPress, string tooltip = "")
     {
         TextureRect button = UiPicture(parent, animation, position);
-        button.MouseFilter = MouseFilterEnum.Stop;
+        // Pass, not Stop: a left click is taken here, anything else (a right click to close
+        // the menu or a confirm box, the wheel to scroll a list) goes on to what it sits on.
+        button.MouseFilter = MouseFilterEnum.Pass;
         button.TooltipText = tooltip;
         button.MouseEntered += () => button.SelfModulate = new Color(1.35f, 1.35f, 1.35f);
         button.MouseExited += () => button.SelfModulate = Colors.White;

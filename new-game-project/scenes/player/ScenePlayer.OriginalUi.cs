@@ -471,7 +471,7 @@ public partial class ScenePlayer
                 Scroll(_ogConfigScroll + (wheel.ButtonIndex == MouseButton.WheelUp ? -60 : 60));
             }
         };
-        scrollBar.MouseFilter = MouseFilterEnum.Stop;
+        scrollBar.MouseFilter = MouseFilterEnum.Pass; // left clicks taken here; a right click closes the menu
         scrollBar.Size = new Vector2(30, OriginalViewHeight);
         scrollBar.GuiInput += @event =>
         {
@@ -623,7 +623,7 @@ public partial class ScenePlayer
         {
             Position = at - new Vector2(0, 9),
             Size = new Vector2(width, 18),
-            MouseFilter = MouseFilterEnum.Stop,
+            MouseFilter = MouseFilterEnum.Pass,
             TooltipText = (string)ButtonRow(row)[6],
         };
         sheet.AddChild(track);
@@ -717,7 +717,7 @@ public partial class ScenePlayer
         };
 
         // Scroll bar (animation 26) with a thumb for the ten strips shown.
-        var bar = new Control { Position = new Vector2(770, 35), Size = new Vector2(30, 530), MouseFilter = MouseFilterEnum.Stop };
+        var bar = new Control { Position = new Vector2(770, 35), Size = new Vector2(30, 530), MouseFilter = MouseFilterEnum.Pass };
         menu.AddChild(bar);
         UiPicture(bar, 26, Vector2.Zero);
         float thumbHeight = Math.Max(20, 530f * 10 / total);
@@ -1042,7 +1042,7 @@ public partial class ScenePlayer
         }
 
         // Scroll bar (animation 26) on the right edge, following the list.
-        var bar = new Control { Position = new Vector2(770, 0), Size = new Vector2(30, 600), MouseFilter = MouseFilterEnum.Stop };
+        var bar = new Control { Position = new Vector2(770, 0), Size = new Vector2(30, 600), MouseFilter = MouseFilterEnum.Pass };
         menu.AddChild(bar);
         UiPicture(bar, 26, Vector2.Zero);
         var thumb = new ColorRect { Color = new Color(0.62f, 0.86f, 0.8f, 0.9f), Size = new Vector2(20, 40), MouseFilter = MouseFilterEnum.Ignore };

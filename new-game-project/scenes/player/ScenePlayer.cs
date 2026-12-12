@@ -29,6 +29,9 @@ public partial class ScenePlayer : Control, INexasHost
     /// <summary>Set by the launcher (scenes/launcher): the folder of the game to start.</summary>
     public static string? LaunchDirectory { get; set; }
 
+    /// <summary>Set by the launcher: the language to play in ("en" / "ja"), from its switch.</summary>
+    public static string? LaunchLanguage { get; set; }
+
     public const string ScenePath = "res://scenes/player/ScenePlayer.tscn";
 
     /// <summary>
@@ -104,6 +107,15 @@ public partial class ScenePlayer : Control, INexasHost
 
     public override void _Ready()
     {
+        if (!InGameWindow)
+        {
+            // Run as the main scene (the editor's "Run in player"): the project's window is
+            // the launcher's 1280 x 720; the games are drawn at 800 x 600, kept in shape.
+            Window root = GetTree().Root;
+            root.ContentScaleSize = new Vector2I(800, 600);
+            root.ContentScaleAspect = Window.ContentScaleAspectEnum.Keep;
+        }
+
         OpenDebugRun();
         BuildUi();
         // Three games: Majikoi S, the original Majikoi and Majikoi A-1. With more than one
@@ -201,6 +213,15 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         LoadSystemData();
+        string? launchLanguage = LaunchLanguage;
+        LaunchLanguage = null;
+        if (!_originalGame && launchLanguage != null && _system.Language != launchLanguage)
+        {
+            // The launcher's English / Japanese switch: no question at the start.
+            _system.Language = launchLanguage;
+            SaveSystemData();
+        }
+
         if (_originalGame || _system.Language is LanguagePacks.English or LanguagePacks.Japanese)
         {
             StartGame();

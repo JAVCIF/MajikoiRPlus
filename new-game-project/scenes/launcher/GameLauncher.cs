@@ -46,13 +46,28 @@ public partial class GameLauncher : Control
         public string? Directory { get; set; }
         public string Missing { get; init; } = "Not installed";
 
+        /// <summary>The launcher in Japanese: the short title (closed panel) and the reason it cannot start.</summary>
+        public required string TitleJa { get; init; }
+        public string MissingJa { get; init; } = "未インストール";
+
+        /// <summary>Which game the panel is (Unknown for Plus), and how its folder is looked for.</summary>
+        public GameId Game { get; init; } = GameId.Unknown;
+        public Func<string?>? Find { get; init; }
+
         /// <summary>Archive (in the game's folder, without .pac) and file of the panel's art.</summary>
         public string? ArtArchive { get; init; }
         public string? ArtFile { get; init; }
+        /// <summary>The face's x in the picture, where finding it from the top of the picture fails (two people).</summary>
+        public int? FaceX { get; init; }
         public Texture2D? Art { get; set; }
         /// <summary>Where across the art (0-1) the character's face is; kept at the panel's centre.</summary>
         public float ArtFocus { get; set; } = 0.5f;
         public float ArtFade { get; set; }
+
+        /// <summary>The PLAY button: pointer over it (and its eased 0-1), and when it was last pressed.</summary>
+        public bool PlayHover { get; set; }
+        public float PlayHoverEase { get; set; }
+        public double PressedAt { get; set; } = -10;
         public Control Panel { get; set; } = null!;
         public float Open { get; set; }
     }
@@ -62,11 +77,32 @@ public partial class GameLauncher : Control
     private int _selected;
     private SystemFont _latin = null!;
     private SystemFont _latinLight = null!;
-    private SystemFont _japanese = null!;
+    private SystemFont _japaneseFont = null!;
     private double _time;
     private Window? _gameWindow;
-    private string _notice = "";
-    private double _noticeUntil;
+    private int _soundedSelection = -1;
+    private AudioStreamPlayer _hoverSound = null!;
+    private AudioStreamPlayer _startSound = null!;
+    private AudioStreamPlayer _denySound = null!;
+    private Button _english = null!;
+    private Button _japanese = null!;
+    private Control? _settings;
+    private Button _cog = null!;
+    private Button _credits = null!;
+    private bool _creditsOpen;
+
+    /// <summary>The launcher's own text in Japanese (the language switch on 日本語).</summary>
+    private bool _jp;
+
+    /// <summary>Launcher sound effects on (settings), read once and kept in step.</summary>
+    private bool _soundEffects = true;
+
+    private string T(string english, string japanese) => _jp ? japanese : english;
+
+    private string TitleOf(GameId game) =>
+        _entries.Find(e => e.Game == game) is Entry entry ? (_jp ? entry.TitleJa : entry.Title) : T("an unknown game", "不明なゲーム");
+    private Label? _settingsMessage;
+    private readonly Dictionary<Entry, (Label Path, Label Status)> _settingsRows = new();
 
     public override void _Ready()
     {
@@ -96,12 +132,13 @@ public partial class GameLauncher : Control
             FontNames = new[] { "Segoe UI", "Helvetica Neue", "Arial", "Noto Sans", "DejaVu Sans" },
             FontWeight = 400,
         };
-        _japanese = new SystemFont
+        _japaneseFont = new SystemFont
         {
             FontNames = new[] { "Yu Gothic UI", "Yu Gothic", "Meiryo", "MS Gothic", "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP" },
             FontWeight = 700,
         };
 
+        Theme = new Theme { DefaultFont = _latinLight, DefaultFontSize = 16 };
         AddEntries();
         _stage = new Control { Size = Design, MouseFilter = MouseFilterEnum.Ignore };
         _stage.Draw += DrawStage;
@@ -116,18 +153,22 @@ public partial class GameLauncher : Control
                 TextureFilter = TextureFilterEnum.LinearWithMipmaps,
                 MouseFilter = MouseFilterEnum.Stop,
                 MouseDefaultCursorShape = entry.Directory != null ? CursorShape.PointingHand : CursorShape.Arrow,
-                TooltipText = entry.Directory ?? "",
             };
             panel.Draw += () => DrawPanel(entry);
             panel.MouseEntered += () => _selected = index;
             panel.GuiInput += input =>
             {
-                if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+                if (input is InputEventMouseMotion motion)
+                {
+                    entry.PlayHover = entry.Open > 0.5f && PlayRect(panel.Size).HasPoint(motion.Position);
+                }
+                else if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
                 {
                     _selected = index;
                     Start(entry);
                 }
             };
+            panel.MouseExited += () => entry.PlayHover = false;
             entry.Panel = panel;
             _stage.AddChild(panel);
         }
@@ -140,7 +181,10 @@ public partial class GameLauncher : Control
         _entries[_selected].Open = 1;
         Layout();
 
-        LoadArtInBackground();
+        LoadArtInBackground(_entries);
+        AddSounds();
+        AddTopBar();
+        _soundedSelection = _selected;
 
         // The editor's "Run in player", or a game left mid-way by a language change, opens the
         // player straight away.
@@ -150,56 +194,71 @@ public partial class GameLauncher : Control
         }
     }
 
+    /// <summary>
+    /// A folder found for a game, if its program confirms it is that game (see
+    /// <see cref="GameIdentity"/>); null when it turns out to be another game.
+    /// </summary>
+    private static string? Verified(GameId game, string? directory)
+    {
+        if (directory == null)
+        {
+            return null;
+        }
+
+        GameIdentity.Result found = GameIdentity.Identify(directory);
+        return found.Game == game ? found.Directory : null;
+    }
+
     private void AddEntries()
     {
         _entries.Add(new Entry
         {
-            Title = "Majikoi!", ArtArchive = "Stand", ArtFile = "S01_MOMO_0_00A_00_00_N.spm", Subtitle = "真剣で私に恋しなさい！", Mark = "真",
+            Title = "Majikoi!", TitleJa = "まじこい！", Game = GameId.Original, Find = GameData.FindOriginalDirectory, ArtArchive = "Stand", ArtFile = "S01_MOMO_0_00A_00_00_N.png", Subtitle = "真剣で私に恋しなさい！", Mark = "真",
             Deep = new Color("#4a0c18"), Light = new Color("#b5283b"),
-            Directory = GameData.FindOriginalDirectory(),
+            Directory = Verified(GameId.Original, GameData.FindOriginalDirectory()),
         });
         _entries.Add(new Entry
         {
-            Title = "Majikoi! S", ArtArchive = "Stand", ArtFile = "s001_1aa1aa_000_y.png", Subtitle = "真剣で私に恋しなさい！S", Mark = "S",
+            Title = "Majikoi! S", TitleJa = "まじこい！Ｓ", Game = GameId.S, Find = GameData.FindSDirectory, ArtArchive = "Stand", ArtFile = "s050_1ba6aa_000_l.png", Subtitle = "真剣で私に恋しなさい！S", Mark = "S",
             Deep = new Color("#0c1a40"), Light = new Color("#3563c4"),
-            Directory = GameData.FindSDirectory(),
+            Directory = Verified(GameId.S, GameData.FindSDirectory()),
         });
         _entries.Add(new Entry
         {
-            Title = "Majikoi! A-1", ArtArchive = "System", ArtFile = "chara11.png", Subtitle = "真剣で私に恋しなさい！A-1", Mark = "A1",
+            Title = "Majikoi! A-1", TitleJa = "まじこい！Ａ－１", Game = GameId.A1, Find = GameData.FindA1Directory, ArtArchive = "System", ArtFile = "chara11.png", Subtitle = "真剣で私に恋しなさい！A-1", Mark = "A1",
             Deep = new Color("#47102e"), Light = new Color("#c4487c"),
-            Directory = GameData.FindA1Directory(),
+            Directory = Verified(GameId.A1, GameData.FindA1Directory()),
         });
         _entries.Add(new Entry
         {
-            Title = "Majikoi! A-2", ArtArchive = "System2", ArtFile = "chara21.png", Subtitle = "真剣で私に恋しなさい！A-2", Mark = "A2",
+            Title = "Majikoi! A-2", TitleJa = "まじこい！Ａ－２", Game = GameId.A2, Find = GameData.FindA2Directory, ArtArchive = "System2", ArtFile = "chara21.png", FaceX = 510, Subtitle = "真剣で私に恋しなさい！A-2", Mark = "A2",
             Deep = new Color("#0f3a27"), Light = new Color("#2f9b64"),
-            Directory = GameData.FindA2Directory(),
+            Directory = Verified(GameId.A2, GameData.FindA2Directory()),
         });
         _entries.Add(new Entry
         {
-            Title = "Majikoi! A-3", ArtArchive = "System3", ArtFile = "chara31.png", Subtitle = "真剣で私に恋しなさい！A-3", Mark = "A3",
+            Title = "Majikoi! A-3", TitleJa = "まじこい！Ａ－３", Game = GameId.A3, Find = GameData.FindA3Directory, ArtArchive = "System3", ArtFile = "chara31.png", Subtitle = "真剣で私に恋しなさい！A-3", Mark = "A3",
             Deep = new Color("#29134d"), Light = new Color("#7c52c6"),
-            Directory = GameData.FindA3Directory(),
+            Directory = Verified(GameId.A3, GameData.FindA3Directory()),
         });
         _entries.Add(new Entry
         {
-            Title = "Majikoi! A-4", ArtArchive = "System4", ArtFile = "chara41.png", Subtitle = "真剣で私に恋しなさい！A-4", Mark = "A4",
+            Title = "Majikoi! A-4", TitleJa = "まじこい！Ａ－４", Game = GameId.A4, Find = GameData.FindA4Directory, ArtArchive = "System4", ArtFile = "chara41.png", Subtitle = "真剣で私に恋しなさい！A-4", Mark = "A4",
             Deep = new Color("#0d3942"), Light = new Color("#2895a8"),
-            Directory = GameData.FindA4Directory(),
+            Directory = Verified(GameId.A4, GameData.FindA4Directory()),
         });
         _entries.Add(new Entry
         {
-            Title = "Majikoi! A-5", ArtArchive = "System5", ArtFile = "chara51.png", Subtitle = "真剣で私に恋しなさい！A-5", Mark = "A5",
+            Title = "Majikoi! A-5", TitleJa = "まじこい！Ａ－５", Game = GameId.A5, Find = GameData.FindA5Directory, ArtArchive = "System5", ArtFile = "chara51.png", Subtitle = "真剣で私に恋しなさい！A-5", Mark = "A5",
             Deep = new Color("#4a2707"), Light = new Color("#d27b1c"),
-            Directory = GameData.FindA5Directory(),
+            Directory = Verified(GameId.A5, GameData.FindA5Directory()),
         });
         // Plus is not ported yet: always shown, never startable.
         _entries.Add(new Entry
         {
-            Title = "Majikoi! Plus", Subtitle = "", Mark = "+",
+            Title = "Majikoi! Plus", TitleJa = "まじこい！Plus", Subtitle = "", Mark = "+",
             Deep = new Color("#33333f"), Light = new Color("#8b8ba3"),
-            Directory = null, Missing = "Coming soon",
+            Directory = null, Missing = "Coming soon", MissingJa = "近日対応",
         });
     }
 
@@ -211,6 +270,12 @@ public partial class GameLauncher : Control
         }
 
         _time += delta;
+        if (_selected != _soundedSelection)
+        {
+            _soundedSelection = _selected;
+            PlaySound(_hoverSound);
+        }
+
         float step = Mathf.Min(1f, (float)delta * 12f);
         for (int i = 0; i < _entries.Count; i++)
         {
@@ -226,6 +291,9 @@ public partial class GameLauncher : Control
             {
                 entry.ArtFade = Mathf.MoveToward(entry.ArtFade, 1f, (float)delta * 2.5f);
             }
+
+            bool hover = entry.PlayHover && i == _selected && entry.Directory != null;
+            entry.PlayHoverEase = Mathf.MoveToward(entry.PlayHoverEase, hover ? 1f : 0f, (float)delta * 8f);
         }
 
         Layout();
@@ -291,10 +359,18 @@ public partial class GameLauncher : Control
         DrawFlower(_stage, new Vector2(1210, 90), 58, 0.9f);
 
         // Heading.
-        _stage.DrawString(_latin, new Vector2(BandLeft, 80), "MAJIKOI!", HorizontalAlignment.Left, -1, 50, Colors.White);
-        float titleWidth = _latin.GetStringSize("MAJIKOI!", HorizontalAlignment.Left, -1, 50).X;
-        _stage.DrawString(_latinLight, new Vector2(BandLeft + titleWidth + 16, 80), "Love Me Seriously!!", HorizontalAlignment.Left, -1, 22, new Color(1, 1, 1, 0.75f));
-        _stage.DrawString(_japanese, new Vector2(BandLeft + 3, 108), "真剣で私に恋しなさい！", HorizontalAlignment.Left, -1, 17, new Color(1, 1, 1, 0.6f));
+        if (_jp)
+        {
+            _stage.DrawString(_japaneseFont, new Vector2(BandLeft, 80), "まじこい！", HorizontalAlignment.Left, -1, 48, Colors.White);
+            _stage.DrawString(_latinLight, new Vector2(BandLeft + 3, 108), "Majikoi! Love Me Seriously!!", HorizontalAlignment.Left, -1, 16, new Color(1, 1, 1, 0.6f));
+        }
+        else
+        {
+            _stage.DrawString(_latin, new Vector2(BandLeft, 80), "MAJIKOI!", HorizontalAlignment.Left, -1, 50, Colors.White);
+            float titleWidth = _latin.GetStringSize("MAJIKOI!", HorizontalAlignment.Left, -1, 50).X;
+            _stage.DrawString(_latinLight, new Vector2(BandLeft + titleWidth + 16, 80), "Love Me Seriously!!", HorizontalAlignment.Left, -1, 22, new Color(1, 1, 1, 0.75f));
+            _stage.DrawString(_japaneseFont, new Vector2(BandLeft + 3, 108), "真剣で私に恋しなさい！", HorizontalAlignment.Left, -1, 17, new Color(1, 1, 1, 0.6f));
+        }
         _stage.DrawLine(new Vector2(BandLeft, 118), new Vector2(BandLeft + BandWidth, 118), new Color(1, 1, 1, 0.18f), 1);
 
         // Panel shadows and the selected panel's glow (outside the panels' own clipping).
@@ -311,15 +387,6 @@ public partial class GameLauncher : Control
                 _stage.DrawRect(rect.Grow(4), glow, false, 4);
             }
         }
-
-        // Footer.
-        Entry selected = _entries[_selected];
-        string hint = _time < _noticeUntil ? _notice
-            : _gameWindow != null ? _gameWindow.Title + " is running in its own window"
-            : selected.Directory != null ? "Click or press Enter to play " + selected.Title
-            : selected.Title + ": " + selected.Missing.ToLowerInvariant();
-        _stage.DrawString(_latinLight, new Vector2(BandLeft, 684), hint, HorizontalAlignment.Left, -1, 18, new Color(1, 1, 1, 0.85f));
-        _stage.DrawString(_latinLight, new Vector2(BandLeft, 684), "←  →  choose      Enter  play      Esc  quit", HorizontalAlignment.Right, BandWidth, 16, new Color(1, 1, 1, 0.55f));
     }
 
     private static void DrawFlower(CanvasItem canvas, Vector2 centre, float radius, float turn)
@@ -362,7 +429,7 @@ public partial class GameLauncher : Control
 
         // The game's mark, large and faint at the foot of the panel.
         float markSize = entry.Mark.Length > 1 ? 230 : 320;
-        Font markFont = entry.Mark == "真" ? _japanese : _latin;
+        Font markFont = entry.Mark == "真" ? _japaneseFont : _latin;
         panel.DrawString(markFont, new Vector2(inner.Position.X - 10, inner.End.Y - 20), entry.Mark, HorizontalAlignment.Left, -1, (int)markSize, new Color(1, 1, 1, 0.12f));
 
         float open = entry.Open;
@@ -379,6 +446,7 @@ public partial class GameLauncher : Control
                 // Wide enough to fill the panel: never leave a bare edge.
                 x = Mathf.Clamp(x, inner.End.X - drawn.X, inner.Position.X);
             }
+
             panel.DrawTextureRect(entry.Art, new Rect2(new Vector2(x, inner.Position.Y), drawn), false, new Color(1, 1, 1, entry.ArtFade));
             Shade(panel, inner.End.Y - 260, inner.End.Y, 0f, 0.75f * entry.ArtFade, inner);
             Shade(panel, inner.Position.Y, inner.Position.Y + 170, 0.6f * entry.ArtFade * open, 0f, inner);
@@ -390,7 +458,14 @@ public partial class GameLauncher : Control
             var color = new Color(1, 1, 1, (installed ? 0.95f : 0.55f) * (1 - open));
             const int fontSize = 28;
             panel.DrawSetTransform(new Vector2(size.X / 2 + fontSize * 0.36f, size.Y - 30), -Mathf.Pi / 2);
-            Shadowed(panel, _latin, Vector2.Zero, entry.Title.ToUpperInvariant(), HorizontalAlignment.Left, -1, fontSize, color);
+            if (_jp)
+            {
+                Shadowed(panel, _japaneseFont, Vector2.Zero, entry.TitleJa, HorizontalAlignment.Left, -1, fontSize - 2, color);
+            }
+            else
+            {
+                Shadowed(panel, _latin, Vector2.Zero, entry.Title.ToUpperInvariant(), HorizontalAlignment.Left, -1, fontSize, color);
+            }
             panel.DrawSetTransform(Vector2.Zero);
         }
 
@@ -401,25 +476,50 @@ public partial class GameLauncher : Control
             var white = new Color(1, 1, 1, alpha);
             float left = 28;
             float width = OpenWidth - 56;
-            Shadowed(panel, _latin, new Vector2(left, 72), entry.Title, HorizontalAlignment.Left, width, 38, white);
-            if (entry.Subtitle.Length > 0)
+            if (_jp)
             {
-                Shadowed(panel, _japanese, new Vector2(left, 104), entry.Subtitle, HorizontalAlignment.Left, width, 18, new Color(1, 1, 1, 0.85f * alpha));
+                // Japanese first: the full title, the English one under it.
+                Shadowed(panel, _japaneseFont, new Vector2(left, 72), entry.Subtitle.Length > 0 ? entry.Subtitle : entry.TitleJa, HorizontalAlignment.Left, width, entry.Subtitle.Length > 0 ? 23 : 34, white);
+                Shadowed(panel, _latin, new Vector2(left, 104), entry.Title, HorizontalAlignment.Left, width, 18, new Color(1, 1, 1, 0.85f * alpha));
+            }
+            else
+            {
+                Shadowed(panel, _latin, new Vector2(left, 72), entry.Title, HorizontalAlignment.Left, width, 38, white);
+                if (entry.Subtitle.Length > 0)
+                {
+                    Shadowed(panel, _japaneseFont, new Vector2(left, 104), entry.Subtitle, HorizontalAlignment.Left, width, 18, new Color(1, 1, 1, 0.85f * alpha));
+                }
             }
 
             panel.DrawLine(new Vector2(left, 122), new Vector2(left + 90, 122), new Color(1, 1, 1, 0.6f * alpha), 3);
 
-            var button = new Rect2(left, size.Y - 100, width, 64);
+            var button = PlayRect(size);
             bool running = _gameWindow != null && _gameWindow.Title == entry.Title;
             if (installed)
             {
-                panel.DrawRect(button, new Color(1, 1, 1, 0.92f * alpha));
-                panel.DrawString(_latin, new Vector2(button.Position.X, button.Position.Y + 42), running ? "RUNNING" : "▶  PLAY", HorizontalAlignment.Center, button.Size.X, 25, new Color(deep, alpha));
+                // Hover: grows a little, turns pure white with a ring in the game's colour.
+                // Press: sinks in and flashes the game's colour, then springs back.
+                float hover = entry.PlayHoverEase;
+                float since = (float)(_time - entry.PressedAt);
+                float press = since >= 0 && since < 0.25f ? 1f - since / 0.25f : 0f;
+                Rect2 shape = button.Grow(3 * hover - 4 * press);
+                Color face = new Color(1, 1, 1, (0.92f + 0.08f * hover) * alpha).Lerp(new Color(light, alpha), press * 0.85f);
+                panel.DrawRect(new Rect2(shape.Position + new Vector2(0, 4 * (1 - press)), shape.Size), new Color(0, 0, 0, 0.3f * alpha * (0.4f + hover)));
+                panel.DrawRect(shape, face);
+                if (hover > 0.01f)
+                {
+                    panel.DrawRect(shape.Grow(3), new Color(light.Lightened(0.35f), hover * alpha), false, 3);
+                }
+
+                Color text = new Color(deep, alpha).Lerp(new Color(1, 1, 1, alpha), press);
+                int textSize = 25 + (int)Mathf.Round(hover * 1.5f);
+                string label = running ? T("RUNNING", "起動中") : T("▶  PLAY", "▶  プレイ");
+                panel.DrawString(_jp ? _japaneseFont : _latin, new Vector2(shape.Position.X, shape.Position.Y + shape.Size.Y / 2 + 9), label, HorizontalAlignment.Center, shape.Size.X, textSize, text);
             }
             else
             {
                 panel.DrawRect(button, new Color(1, 1, 1, 0.5f * alpha), false, 2);
-                panel.DrawString(_latin, new Vector2(button.Position.X, button.Position.Y + 40), entry.Missing.ToUpperInvariant(), HorizontalAlignment.Center, button.Size.X, 20, new Color(1, 1, 1, 0.7f * alpha));
+                panel.DrawString(_jp ? _japaneseFont : _latin, new Vector2(button.Position.X, button.Position.Y + 40), _jp ? entry.MissingJa : entry.Missing.ToUpperInvariant(), HorizontalAlignment.Center, button.Size.X, 20, new Color(1, 1, 1, 0.7f * alpha));
             }
         }
 
@@ -428,6 +528,9 @@ public partial class GameLauncher : Control
             panel.DrawRect(new Rect2(Vector2.Zero, size), new Color(0, 0, 0, 0.25f));
         }
     }
+
+    /// <summary>Where an open panel's PLAY button is.</summary>
+    private static Rect2 PlayRect(Vector2 panelSize) => new(28, panelSize.Y - 100, OpenWidth - 56, 64);
 
     /// <summary>Text with a soft dark shadow under it, readable over the art.</summary>
     private static void Shadowed(CanvasItem canvas, Font font, Vector2 position, string text, HorizontalAlignment alignment, float width, int fontSize, Color color)
@@ -460,17 +563,18 @@ public partial class GameLauncher : Control
     // --- The games' own art ---------------------------------------------------------------------
     //
     // Read straight from each installed game's archive: A-1 to A-5 their route-select character
-    // (System*.pac chara*1.png), S Momoyo's full-length picture (Stand.pac), the original Momoyo
-    // put together from her picture's parts (Stand.pac .spm). Nothing is copied into the build.
+    // (System*.pac chara*1.png; A-2's is Seiso, the right of its two), S Tsubame in her uniform
+    // (Stand.pac), the original Momoyo's base picture (Stand.pac; it carries her
+    // default face, the small parts beside it are only blinks). Nothing is copied into the build.
 
-    private void LoadArtInBackground()
+    private void LoadArtInBackground(IEnumerable<Entry> entries)
     {
-        var jobs = new List<(Entry Entry, string Directory, string Archive, string File)>();
-        foreach (Entry entry in _entries)
+        var jobs = new List<(Entry Entry, string Directory, string Archive, string File, int? FaceX)>();
+        foreach (Entry entry in entries)
         {
             if (entry.Directory != null && entry.ArtArchive != null && entry.ArtFile != null)
             {
-                jobs.Add((entry, entry.Directory, entry.ArtArchive, entry.ArtFile));
+                jobs.Add((entry, entry.Directory, entry.ArtArchive, entry.ArtFile, entry.FaceX));
             }
         }
 
@@ -493,7 +597,8 @@ public partial class GameLauncher : Control
                     continue;
                 }
 
-                float focus = FaceFocus(image);
+                float focus = job.FaceX is int faceX ? Mathf.Clamp(faceX / (float)image.GetWidth(), 0f, 1f) : FaceFocus(image);
+
                 // Twice the panel's height is plenty; mipmaps keep it smooth when drawn smaller.
                 const int MaxHeight = 1016;
                 if (image.GetHeight() > MaxHeight)
@@ -509,6 +614,11 @@ public partial class GameLauncher : Control
                     if (!IsInstanceValid(this))
                     {
                         return;
+                    }
+
+                    if (entry.Directory != job.Directory)
+                    {
+                        return; // the folder changed meanwhile
                     }
 
                     entry.ArtFocus = focus;
@@ -590,12 +700,545 @@ public partial class GameLauncher : Control
         return used.Size.X <= 0 ? 0.5f : (used.Position.X + used.Size.X / 2f) / width;
     }
 
+    // --- Sounds -----------------------------------------------------------------------------------
+    //
+    // Made here as short synthesised tones (no sound files): a soft tick when the chosen panel
+    // changes, a crisp click when a game starts, a low muted note when it cannot.
+
+    private void PlaySound(AudioStreamPlayer player)
+    {
+        if (_soundEffects)
+        {
+            player.Play();
+        }
+    }
+
+    private void AddSounds()
+    {
+        _soundEffects = GameIdentity.LauncherSoundEffects;
+        _hoverSound = new AudioStreamPlayer { Stream = Synth(0.08f, Tick), VolumeDb = -10, MaxPolyphony = 4 };
+        _startSound = new AudioStreamPlayer { Stream = Synth(0.06f, CrispClick), VolumeDb = -6 };
+        _denySound = new AudioStreamPlayer { Stream = Synth(0.22f, Thud), VolumeDb = -6 };
+        AddChild(_hoverSound);
+        AddChild(_startSound);
+        AddChild(_denySound);
+    }
+
+    private static float Tick(float t) =>
+        Attack(t, 0.002f) * MathF.Exp(-t * 85) * 0.4f *
+        (MathF.Sin(MathF.Tau * 1900 * t) + 0.35f * MathF.Sin(MathF.Tau * 2850 * t));
+
+    /// <summary>A crisp click: a tiny snap of noise with a short high tick.</summary>
+    private static float CrispClick(float t)
+    {
+        int index = Math.Min((int)(t * 44100), ClickNoise.Length - 1);
+        return MathF.Exp(-t * 500) * 0.35f * ClickNoise[index]
+            + Attack(t, 0.0008f) * MathF.Exp(-t * 90) * 0.35f * MathF.Sin(MathF.Tau * 2400 * t);
+    }
+
+    /// <summary>Fixed noise for the click, so it sounds the same every time.</summary>
+    private static readonly float[] ClickNoise = MakeNoise(44100 / 10, 7);
+
+    private static float[] MakeNoise(int count, int seed)
+    {
+        var random = new Random(seed);
+        var noise = new float[count];
+        for (int i = 0; i < count; i++)
+        {
+            noise[i] = (float)(random.NextDouble() * 2 - 1);
+        }
+
+        return noise;
+    }
+
+    private static float Thud(float t) =>
+        Attack(t, 0.004f) * MathF.Exp(-t * 16) * 0.45f *
+        (MathF.Sin(MathF.Tau * 196 * t) + 0.3f * MathF.Sin(MathF.Tau * 147 * t));
+
+    /// <summary>A short ramp in at the start, so a tone does not click.</summary>
+    private static float Attack(float t, float length) => t >= length ? 1f : t / length;
+
+    /// <summary>16-bit mono PCM of a wave function over the given seconds.</summary>
+    private static AudioStreamWav Synth(float seconds, Func<float, float> wave)
+    {
+        const int Rate = 44100;
+        int count = (int)(seconds * Rate);
+        var data = new byte[count * 2];
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)Rate;
+            // Fade the last 10 ms to silence.
+            float tail = Math.Min(1f, (count - i) / (Rate * 0.01f));
+            short sample = (short)(Math.Clamp(wave(t) * tail, -1f, 1f) * 32767);
+            data[i * 2] = (byte)(sample & 0xFF);
+            data[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+        }
+
+        return new AudioStreamWav
+        {
+            Format = AudioStreamWav.FormatEnum.Format16Bits,
+            MixRate = Rate,
+            Stereo = false,
+            Data = data,
+        };
+    }
+
+    // --- Top right: language switch and settings ---------------------------------------------------
+
+    private void AddTopBar()
+    {
+        const float Top = 44;
+        const float Height = 42;
+        var cog = MakeButton("", new Vector2(46, Height));
+        _cog = cog;
+        cog.Position = new Vector2(BandLeft + BandWidth - 46, Top);
+        cog.Draw += () => DrawCog(cog, cog.Size / 2, 12, cog.IsHovered() ? Colors.White : new Color(1, 1, 1, 0.85f));
+        cog.Pressed += ShowSettings;
+        _stage.AddChild(cog);
+
+        // English | 日本語: the language games start in (the original is English only).
+        var group = new ButtonGroup();
+        _japanese = MakeButton("日本語", new Vector2(88, Height), true);
+        _japanese.ButtonGroup = group;
+        _japanese.Position = new Vector2(cog.Position.X - 12 - 88, Top);
+        _japanese.AddThemeFontOverride("font", _japaneseFont);
+        _english = MakeButton("English", new Vector2(96, Height), true);
+        _english.ButtonGroup = group;
+        _english.Position = new Vector2(_japanese.Position.X - 96, Top);
+        _english.Pressed += () => SetLanguage(LanguagePacks.English);
+        _japanese.Pressed += () => SetLanguage(LanguagePacks.Japanese);
+        _stage.AddChild(_english);
+        _stage.AddChild(_japanese);
+
+        _credits = MakeButton("Credits", new Vector2(116, Height));
+        _credits.Position = new Vector2(_english.Position.X - 12 - 116, Top);
+        _credits.Pressed += () => ShowCredits(quiet: false);
+        _stage.AddChild(_credits);
+        UpdateLanguageButtons();
+    }
+
+    private void SetLanguage(string language)
+    {
+        if (GameIdentity.PreferredLanguage != language)
+        {
+            GameIdentity.PreferredLanguage = language;
+            PlaySound(_hoverSound);
+        }
+
+        UpdateLanguageButtons();
+    }
+
+    private void UpdateLanguageButtons()
+    {
+        bool japanese = GameIdentity.PreferredLanguage == LanguagePacks.Japanese;
+        _japanese.SetPressedNoSignal(japanese);
+        _english.SetPressedNoSignal(!japanese);
+        bool changed = _jp != japanese;
+        _jp = japanese;
+        _cog.TooltipText = T("Settings", "設定");
+        _credits.Text = T("Credits", "クレジット");
+        _credits.AddThemeFontOverride("font", _jp ? _japaneseFont : _latinLight);
+        if (changed && _settings != null)
+        {
+            // Rebuild the open window (settings or credits) in the new language.
+            bool credits = _creditsOpen;
+            CloseSettings();
+            if (credits)
+            {
+                ShowCredits(quiet: true);
+            }
+            else
+            {
+                ShowSettings(quiet: true);
+            }
+        }
+    }
+
+    /// <summary>A cog: eight teeth round a ring.</summary>
+    private static void DrawCog(CanvasItem canvas, Vector2 centre, float radius, Color color)
+    {
+        for (int k = 0; k < 8; k++)
+        {
+            Vector2 along = Vector2.FromAngle(k * Mathf.Tau / 8);
+            Vector2 across = new Vector2(-along.Y, along.X);
+            canvas.DrawColoredPolygon(new[]
+            {
+                centre + along * radius * 0.75f - across * radius * 0.26f,
+                centre + along * radius * 1.3f - across * radius * 0.2f,
+                centre + along * radius * 1.3f + across * radius * 0.2f,
+                centre + along * radius * 0.75f + across * radius * 0.26f,
+            }, color);
+        }
+
+        canvas.DrawArc(centre, radius * 0.72f, 0, Mathf.Tau, 40, color, radius * 0.5f, true);
+    }
+
+    private Button MakeButton(string text, Vector2 minimumSize, bool toggle = false)
+    {
+        var button = new Button
+        {
+            Text = text,
+            CustomMinimumSize = minimumSize,
+            Size = minimumSize,
+            ToggleMode = toggle,
+            FocusMode = FocusModeEnum.None,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        StyleBoxFlat on = Box(new Color(1, 1, 1, 0.92f), Colors.White);
+        button.AddThemeStyleboxOverride("normal", Box(new Color(1, 1, 1, 0.1f), new Color(1, 1, 1, 0.45f)));
+        button.AddThemeStyleboxOverride("hover", Box(new Color(1, 1, 1, 0.22f), new Color(1, 1, 1, 0.85f)));
+        button.AddThemeStyleboxOverride("pressed", on);
+        button.AddThemeStyleboxOverride("hover_pressed", on);
+        button.AddThemeStyleboxOverride("disabled", Box(new Color(1, 1, 1, 0.04f), new Color(1, 1, 1, 0.2f)));
+        button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        var dark = new Color("#0c1a40");
+        button.AddThemeColorOverride("font_color", Colors.White);
+        button.AddThemeColorOverride("font_hover_color", Colors.White);
+        button.AddThemeColorOverride("font_pressed_color", dark);
+        button.AddThemeColorOverride("font_hover_pressed_color", dark);
+        button.AddThemeColorOverride("font_disabled_color", new Color(1, 1, 1, 0.35f));
+        return button;
+    }
+
+    private static StyleBoxFlat Box(Color background, Color border, int radius = 6)
+    {
+        var box = new StyleBoxFlat { BgColor = background, BorderColor = border };
+        box.SetBorderWidthAll(2);
+        box.SetCornerRadiusAll(radius);
+        box.ContentMarginLeft = 12;
+        box.ContentMarginRight = 12;
+        box.ContentMarginTop = 6;
+        box.ContentMarginBottom = 6;
+        return box;
+    }
+
+    // --- Credits -------------------------------------------------------------------------------
+
+    private void ShowCredits(bool quiet)
+    {
+        if (_settings != null)
+        {
+            return;
+        }
+
+        if (!quiet)
+        {
+            PlaySound(_hoverSound);
+        }
+
+        Font bold = _jp ? _japaneseFont : _latin;
+        var overlay = new Control { Size = Design, MouseFilter = MouseFilterEnum.Stop };
+        overlay.AddChild(new ColorRect { Size = Design, Color = new Color(0, 0, 0, 0.6f), MouseFilter = MouseFilterEnum.Ignore });
+        overlay.GuiInput += input =>
+        {
+            if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
+            {
+                CloseSettings();
+            }
+        };
+        var frame = new PanelContainer { Position = new Vector2(290, 110), Size = new Vector2(700, 500) };
+        StyleBoxFlat frameBox = Box(new Color("#0d2152"), new Color(1, 1, 1, 0.55f), 12);
+        frameBox.SetContentMarginAll(32);
+        frame.AddThemeStyleboxOverride("panel", frameBox);
+        overlay.AddChild(frame);
+
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 6);
+        frame.AddChild(column);
+
+        Label AddText(string text, Font font, int size, float alpha = 1f)
+        {
+            var label = new Label { Text = text, Modulate = new Color(1, 1, 1, alpha) };
+            label.AddThemeFontOverride("font", font);
+            label.AddThemeFontSizeOverride("font_size", size);
+            column.AddChild(label);
+            return label;
+        }
+
+        void AddLink(string url)
+        {
+            var link = new LinkButton
+            {
+                Text = url,
+                Uri = url,
+                Underline = LinkButton.UnderlineMode.OnHover,
+                FocusMode = FocusModeEnum.None,
+                MouseDefaultCursorShape = CursorShape.PointingHand,
+            };
+            link.AddThemeFontSizeOverride("font_size", 15);
+            link.AddThemeColorOverride("font_color", new Color("#9cc8ff"));
+            link.AddThemeColorOverride("font_hover_color", Colors.White);
+            link.AddThemeColorOverride("font_pressed_color", Colors.White);
+            column.AddChild(link);
+        }
+
+        void Gap(float height) => column.AddChild(new Control { CustomMinimumSize = new Vector2(0, height) });
+
+        AddText(T("Credits", "クレジット"), bold, 30);
+        Gap(12);
+
+        AddText(T("Translations", "翻訳"), bold, 20);
+        Gap(4);
+        AddText("Maji Translations", _latin, 17);
+        AddText(T("Majikoi! S, A-1 – A-5", "まじこい！Ｓ、Ａ－１～Ａ－５"), _jp ? _japaneseFont : _latinLight, 15, 0.75f);
+        AddLink("https://majitranslations.wordpress.com/");
+        Gap(10);
+        AddText("Daybreak Translations", _latin, 17);
+        AddText(T("Majikoi! Plus", "まじこい！Plus"), _jp ? _japaneseFont : _latinLight, 15, 0.75f);
+        AddLink("https://daybreaktl.wordpress.com/tag/majikoi/");
+        Gap(18);
+
+        AddText("MajiLauncher", bold, 20);
+        Gap(4);
+        AddText("Adarec1994 / Matthew W", _latin, 17);
+
+        column.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
+        var bottom = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+        Button close = MakeButton(T("Close", "閉じる"), new Vector2(110, 40));
+        close.Pressed += CloseSettings;
+        bottom.AddChild(close);
+        column.AddChild(bottom);
+
+        _settings = overlay;
+        _creditsOpen = true;
+        _stage.AddChild(overlay);
+    }
+
+    // --- Settings: each game's folder ----------------------------------------------------------
+
+    private void ShowSettings() => ShowSettings(quiet: false);
+
+    private void ShowSettings(bool quiet)
+    {
+        if (_settings != null)
+        {
+            return;
+        }
+
+        if (!quiet)
+        {
+            PlaySound(_hoverSound);
+        }
+
+        Font bold = _jp ? _japaneseFont : _latin;
+        var overlay = new Control { Size = Design, MouseFilter = MouseFilterEnum.Stop };
+        overlay.AddChild(new ColorRect { Size = Design, Color = new Color(0, 0, 0, 0.6f), MouseFilter = MouseFilterEnum.Ignore });
+        var frame = new PanelContainer { Position = new Vector2(150, 70), Size = new Vector2(980, 580) };
+        StyleBoxFlat frameBox = Box(new Color("#0d2152"), new Color(1, 1, 1, 0.55f), 12);
+        frameBox.SetContentMarginAll(28);
+        frame.AddThemeStyleboxOverride("panel", frameBox);
+        overlay.AddChild(frame);
+
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 10);
+        frame.AddChild(column);
+        var title = new Label { Text = T("Settings", "設定") };
+        title.AddThemeFontOverride("font", bold);
+        title.AddThemeFontSizeOverride("font_size", 30);
+        column.AddChild(title);
+        var sound = new CheckButton
+        {
+            Text = T("Sound effects", "効果音"),
+            ButtonPressed = _soundEffects,
+            FocusMode = FocusModeEnum.None,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        sound.AddThemeFontOverride("font", bold);
+        sound.AddThemeFontSizeOverride("font_size", 18);
+        sound.AddThemeColorOverride("font_color", Colors.White);
+        sound.AddThemeColorOverride("font_hover_color", Colors.White);
+        sound.AddThemeColorOverride("font_pressed_color", Colors.White);
+        sound.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
+        sound.Toggled += on =>
+        {
+            _soundEffects = on;
+            GameIdentity.LauncherSoundEffects = on;
+            PlaySound(_hoverSound); // heard only when turned on
+        };
+        var soundRow = new HBoxContainer();
+        soundRow.AddChild(sound);
+        column.AddChild(soundRow);
+        column.AddChild(new HSeparator());
+
+        var heading = new Label { Text = T("Game folders", "ゲームフォルダー") };
+        heading.AddThemeFontOverride("font", bold);
+        heading.AddThemeFontSizeOverride("font_size", 18);
+        column.AddChild(heading);
+
+        var grid = new GridContainer { Columns = 4 };
+        grid.AddThemeConstantOverride("h_separation", 16);
+        grid.AddThemeConstantOverride("v_separation", 8);
+        column.AddChild(grid);
+        _settingsRows.Clear();
+        foreach (Entry entry in _entries)
+        {
+            if (entry.Game == GameId.Unknown)
+            {
+                continue;
+            }
+
+            var name = new Label { Text = _jp ? entry.TitleJa : entry.Title, CustomMinimumSize = new Vector2(150, 0), VerticalAlignment = VerticalAlignment.Center };
+            name.AddThemeFontOverride("font", bold);
+            var path = new Label
+            {
+                CustomMinimumSize = new Vector2(400, 0),
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            path.AddThemeFontSizeOverride("font_size", 14);
+            var status = new Label { CustomMinimumSize = new Vector2(150, 0), VerticalAlignment = VerticalAlignment.Center };
+            status.AddThemeFontSizeOverride("font_size", 14);
+            var buttons = new HBoxContainer();
+            buttons.AddThemeConstantOverride("separation", 6);
+            Button browse = MakeButton(T("Browse…", "参照…"), new Vector2(100, 34));
+            browse.Pressed += () => ChooseFolder(entry);
+            buttons.AddChild(browse);
+            grid.AddChild(name);
+            grid.AddChild(path);
+            grid.AddChild(status);
+            grid.AddChild(buttons);
+            _settingsRows[entry] = (path, status);
+        }
+
+        _settingsMessage = new Label { Text = "", Modulate = new Color(1, 0.85f, 0.55f) };
+        column.AddChild(_settingsMessage);
+        column.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
+        var bottom = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+        Button close = MakeButton(T("Close", "閉じる"), new Vector2(110, 40));
+        close.Pressed += CloseSettings;
+        bottom.AddChild(close);
+        column.AddChild(bottom);
+
+        _settings = overlay;
+        _stage.AddChild(overlay);
+        RefreshSettings();
+    }
+
+    private void CloseSettings()
+    {
+        _settings?.QueueFree();
+        _settings = null;
+        _creditsOpen = false;
+        _settingsMessage = null;
+        _settingsRows.Clear();
+    }
+
+    private void RefreshSettings()
+    {
+        foreach (KeyValuePair<Entry, (Label Path, Label Status)> row in _settingsRows)
+        {
+            Entry entry = row.Key;
+            Label path = row.Value.Path;
+            Label status = row.Value.Status;
+            if (entry.Directory == null)
+            {
+                path.Text = "—";
+                status.Text = T("Not found", "見つかりません");
+                status.Modulate = new Color(1, 1, 1, 0.5f);
+                continue;
+            }
+
+            path.Text = entry.Directory;
+            path.TooltipText = entry.Directory;
+            GameIdentity.Result found = GameIdentity.Identify(entry.Directory);
+            bool chosen = GameIdentity.ChosenDirectory(entry.Game) != null;
+            status.Text = (found.ByHash ? T("✓ Verified", "✓ 確認済み") : T("✓ Unknown version", "✓ 不明なバージョン"))
+                + (chosen ? T(" · chosen", "・選択") : T(" · found", "・自動検出"));
+            status.Modulate = found.ByHash ? new Color(0.6f, 1f, 0.65f) : new Color(1f, 0.85f, 0.5f);
+        }
+    }
+
+    private void SettingsMessage(string text)
+    {
+        if (_settingsMessage != null)
+        {
+            _settingsMessage.Text = text;
+        }
+    }
+
+    private void ChooseFolder(Entry entry)
+    {
+        var dialog = new FileDialog
+        {
+            FileMode = FileDialog.FileModeEnum.OpenDir,
+            Access = FileDialog.AccessEnum.Filesystem,
+            UseNativeDialog = true,
+            Title = T("Choose the " + entry.Title + " folder", entry.TitleJa + "のフォルダーを選択"),
+        };
+        if (entry.Directory != null)
+        {
+            dialog.CurrentDir = entry.Directory;
+        }
+
+        dialog.DirSelected += path =>
+        {
+            dialog.QueueFree();
+            FolderChosen(entry, path);
+        };
+        dialog.Canceled += () => dialog.QueueFree();
+        AddChild(dialog);
+        dialog.PopupCentered(new Vector2I(900, 600));
+    }
+
+    private void FolderChosen(Entry entry, string path)
+    {
+        GameIdentity.Result found = GameIdentity.Identify(path);
+        if (found.Game != entry.Game)
+        {
+            PlaySound(_denySound);
+            SettingsMessage(found.Game == GameId.Unknown
+                ? T("No Majikoi game was found in " + path, "まじこいのゲームが見つかりません：" + path)
+                : T("That folder is " + TitleOf(found.Game) + ", not " + entry.Title + ".",
+                    "そのフォルダーは" + TitleOf(found.Game) + "です（" + entry.TitleJa + "ではありません）。"));
+            return;
+        }
+
+        GameIdentity.SetChosenDirectory(entry.Game, found.Directory);
+        SetDirectory(entry, found.Directory);
+        PlaySound(_startSound);
+        SettingsMessage(found.ByHash
+            ? T(entry.Title + ": folder set (verified).", entry.TitleJa + "：フォルダーを設定しました（確認済み）。")
+            : T(entry.Title + ": folder set. Its version is not one the launcher knows; its files match " + entry.Title + ".",
+                entry.TitleJa + "：フォルダーを設定しました。不明なバージョンですが、ファイルは" + entry.TitleJa + "と一致します。"));
+        RefreshSettings();
+    }
+
+    /// <summary>Points a panel at a (new) folder: its art is read again from there.</summary>
+    private void SetDirectory(Entry entry, string? directory)
+    {
+        if (entry.Directory == directory)
+        {
+            return;
+        }
+
+        entry.Directory = directory;
+        entry.Art = null;
+        entry.ArtFade = 0;
+        entry.Panel.MouseDefaultCursorShape = directory != null ? CursorShape.PointingHand : CursorShape.Arrow;
+        if (directory != null)
+        {
+            LoadArtInBackground(new[] { entry });
+        }
+    }
+
     // --- Input ------------------------------------------------------------------------------------
 
     public override void _UnhandledInput(InputEvent input)
     {
         if (_stage == null)
         {
+            return;
+        }
+
+        if (_settings != null)
+        {
+            if (input.IsActionPressed("ui_cancel"))
+            {
+                CloseSettings();
+                GetViewport().SetInputAsHandled();
+            }
+
             return;
         }
 
@@ -627,23 +1270,22 @@ public partial class GameLauncher : Control
     {
         if (entry.Directory == null)
         {
+            PlaySound(_denySound);
             return;
         }
 
+        PlaySound(_startSound);
+        entry.PressedAt = _time;
         if (_gameWindow != null)
         {
             // One game at a time: bring the running one forward.
             _gameWindow.GrabFocus();
-            if (_gameWindow.Title != entry.Title)
-            {
-                _notice = "Close " + _gameWindow.Title + " first to start " + entry.Title;
-                _noticeUntil = _time + 3;
-            }
 
             return;
         }
 
         ScenePlayer.LaunchDirectory = entry.Directory;
+        ScenePlayer.LaunchLanguage = GameIdentity.PreferredLanguage;
         OpenGameWindow(entry.Directory, entry.Title);
     }
 
@@ -675,6 +1317,7 @@ public partial class GameLauncher : Control
             if (IsInsideTree())
             {
                 GetTree().Root.GrabFocus();
+                UpdateLanguageButtons(); // the game may have changed language
             }
         };
         _gameWindow = window;

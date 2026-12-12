@@ -72,6 +72,7 @@ public partial class ScenePlayer
     private void ChooseFirstLanguage(Control picker, string language)
     {
         _system.Language = language;
+        GameIdentity.PreferredLanguage = language;
         SaveSystemData();
         picker.QueueFree();
         StartGame();
@@ -101,6 +102,7 @@ public partial class ScenePlayer
         }
 
         _system.Language = language;
+        GameIdentity.PreferredLanguage = language; // the launcher's switch follows
         SaveSystemData();
         StopMovie();
         RestartPlayer();
