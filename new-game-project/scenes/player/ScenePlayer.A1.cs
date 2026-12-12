@@ -46,6 +46,34 @@ public partial class ScenePlayer
 
     private BuiltinResult CallA1(NexasVm vm, int id, IReadOnlyList<ScriptValue> a)
     {
+        if (_a5Game)
+        {
+            if (id >= 11 && id <= 14)
+            {
+                return CallA4CodeCheck(vm, id, a);
+            }
+
+            id = A5ToA4(id);
+            if (id < 0)
+            {
+                return BuiltinResult.Continue;
+            }
+        }
+
+        if (_a4Game)
+        {
+            if (!_a5Game && id >= 11 && id <= 14)
+            {
+                return CallA4CodeCheck(vm, id, a);
+            }
+
+            id = A4ToA3(id);
+            if (id < 0)
+            {
+                return BuiltinResult.Continue;
+            }
+        }
+
         if (_a3Game)
         {
             if (id == 76 || id == 77)
@@ -326,7 +354,7 @@ public partial class ScenePlayer
     /// <summary>A-1's per-character voice switches (Majikoi S: 309-384); A-2 has more.</summary>
     private const int A1VoiceFirst = 335;
 
-    private static int A1VoiceLast => _a3Game ? 403 : _a2Game ? 401 : 393;
+    private static int A1VoiceLast => _a5Game ? 397 : _a4Game ? 395 : _a3Game ? 403 : _a2Game ? 401 : 393;
 
     /// <summary>A-1's rows on each config tab (Majikoi S: ConfigRows).</summary>
     private static (int First, int Last)[][] A1ConfigRanges => new[]
@@ -345,7 +373,7 @@ public partial class ScenePlayer
         >= 111 and <= 166 => s + 9,
         >= 167 and <= 208 => s + 13,
         >= 209 and <= 308 => s + 14,
-        >= 385 and <= 441 => s + (_a3Game ? 19 : _a2Game ? 17 : 9),
+        >= 385 and <= 441 => s + (_a5Game ? 13 : _a4Game ? 11 : _a3Game ? 19 : _a2Game ? 17 : 9),
         _ => -1,
     };
 
@@ -373,6 +401,180 @@ public partial class ScenePlayer
     {
         >= 0 and <= 75 => id,
         >= 78 and <= 444 => id - 2,
+        _ => -1,
+    };
+
+    // --- A-4 ---------------------------------------------------------------------------------
+    //
+    // A-4's dispatcher (main.bin sub_49C090, 449 cases) is A-3's with four built-ins slotted in
+    // at 11-14; the rest is A-3's, four higher from 15 on. Checked against A-3's handlers
+    // (instruction fingerprints) and by the scripts: A-4's messages use 447 / 445 / 446 / 98 /
+    // 101, A-3's 443 / 441 / 442 / 94 / 97.
+
+    /// <summary>The A-3 built-in for an A-4 one; -1 for the ones only A-4 has.</summary>
+    private static int A4ToA3(int id) => id switch
+    {
+        >= 0 and <= 10 => id,
+        >= 15 and <= 448 => id - 4,
+        _ => -1,
+    };
+
+    // A-4's 11-14 let a script check the engine's own code is unaltered. Three engine functions
+    // (0x498440, 0x498570, 0x498590 in main.bin) are numbered 0-2:
+    //   11 (a, b, offset, length)  CRC-32 of the bytes from function a + offset, up to function
+    //                              b (at most length when it is not negative; 1 byte if none)
+    //   12 (a, b)                  the distance from function a to function b
+    //   13 (a, offset)             one byte at function a + offset
+    //   14 (n)                     entry n of the CRC-32 table
+    // The story scripts (54 of them) sum 0..2 byte by byte with 13 and 14, check the total
+    // against 11's and against a fixed value, and stop the game for good when either differs.
+    // The port runs no such code, so it has nothing that could have been altered; it answers as
+    // an unaltered engine does. The region it reads is a stand-in of the same size whose CRC-32
+    // is the value the scripts expect (0xFF2C3731), so all three answers agree with each other.
+
+    //
+    // A-5 (main.bin sub_49CC50, same numbers) hides the addresses behind an XOR, numbers ten
+    // places: 0-5 are engine functions (0x480600, 0x480880, 0x480B60, 0x498FF0, 0x4991A0,
+    // 0x4991D0) and 6-9 addresses its loader fills in at run time. Its scripts (107 of them)
+    // sum four ranges, 0..1, 1..2, 6..7 and 8..9, each against its own fixed value, and stop
+    // the game for good when any differs. Same stand-in: each range ends in four bytes that
+    // give its expected CRC-32 (0..1 and 1..2 have the real functions' sizes).
+
+    /// <summary>Where each numbered place starts in the stand-in region.</summary>
+    private static int[] CodePlaces => _a5Game
+        ? new[] { 0, 0x280, 0x560, 0x560, 0x560, 0x560, 0x600, 0x700, 0x800, 0x900 }
+        : new[] { 0, 0x130, 0x150 };
+
+    private static byte[]? _a4Code;
+    private static byte[]? _a5Code;
+
+    private static byte[] A4Code()
+    {
+        if (_a5Game)
+        {
+            // Ranges end at 0x280, 0x560, 0x700 and 0x900 with these four bytes each.
+            return _a5Code ??= StandIn(0x900,
+                (0x280, new byte[] { 0x11, 0xD3, 0x74, 0xE1 }),  // CRC-32 -1337736363
+                (0x560, new byte[] { 0x3B, 0x25, 0x08, 0x2A }),  //         1351780403
+                (0x700, new byte[] { 0x39, 0x30, 0xFE, 0x95 }),  //        -1367049189
+                (0x900, new byte[] { 0x07, 0xA8, 0xA2, 0xBA })); //         -256952896
+        }
+
+        // The last four bytes set the CRC-32 of the whole 0x150 to 0xFF2C3731.
+        return _a4Code ??= StandIn(0x150, (0x150, new byte[] { 0x6A, 0x6D, 0xC4, 0x93 }));
+    }
+
+    private static byte[] StandIn(int size, params (int End, byte[] Tail)[] ranges)
+    {
+        var code = new byte[size];
+        foreach ((int end, byte[] tail) in ranges)
+        {
+            tail.CopyTo(code, end - tail.Length);
+        }
+
+        return code;
+    }
+
+    private static readonly uint[] CrcTable = BuildCrcTable();
+
+    private static uint[] BuildCrcTable()
+    {
+        var table = new uint[256];
+        for (uint n = 0; n < 256; n++)
+        {
+            uint c = n;
+            for (int k = 0; k < 8; k++)
+            {
+                c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            }
+
+            table[n] = c;
+        }
+
+        return table;
+    }
+
+    private static int A4Function(int n)
+    {
+        int[] places = CodePlaces;
+        return n >= 0 && n < places.Length ? places[n] : int.MinValue;
+    }
+
+    private BuiltinResult CallA4CodeCheck(NexasVm vm, int id, IReadOnlyList<ScriptValue> a)
+    {
+        byte[] code = A4Code();
+        int result = 0;
+        switch (id)
+        {
+            case 11:
+            {
+                int from = A4Function(Int(a, 0));
+                int to = A4Function(Int(a, 1));
+                int offset = Int(a, 2);
+                int length = Int(a, 3);
+                if (from == int.MinValue || to == int.MinValue || to < from)
+                {
+                    break;
+                }
+
+                int size = to - from - offset;
+                if (length >= 0 && length < size)
+                {
+                    size = length;
+                }
+
+                if (size == 0)
+                {
+                    size = 1;
+                }
+
+                uint crc = 0xFFFFFFFFu;
+                for (int i = 0; i < size; i++)
+                {
+                    int at = from + offset + i;
+                    byte value = at >= 0 && at < code.Length ? code[at] : (byte)0;
+                    crc = CrcTable[(crc ^ value) & 0xFF] ^ (crc >> 8);
+                }
+
+                result = unchecked((int)~crc);
+                break;
+            }
+            case 12:
+            {
+                int from = A4Function(Int(a, 0));
+                int to = A4Function(Int(a, 1));
+                result = from == int.MinValue || to == int.MinValue ? 0 : to - from;
+                break;
+            }
+            case 13:
+            {
+                int from = A4Function(Int(a, 0));
+                int at = from == int.MinValue ? -1 : from + Int(a, 1);
+                result = at >= 0 && at < code.Length ? code[at] : 0;
+                break;
+            }
+            case 14:
+                result = unchecked((int)CrcTable[Int(a, 0) & 0xFF]);
+                break;
+        }
+
+        Trace($"{vm.ScriptName}:{vm.InstructionPointer} a4_{id}() = {result}");
+        return BuiltinResult.Return(result);
+    }
+
+    // --- A-5 ---------------------------------------------------------------------------------
+    //
+    // A-5's dispatcher (main.bin sub_49CC50, 451 cases) is A-4's with two built-ins slotted in
+    // at 373 and 374 (an object's draw mode, and a value from it; no script uses either); the
+    // rest is A-4's, two higher from 375 on. Its op numbering is A-4's. Checked against A-4's
+    // handlers (instruction fingerprints) and by the scripts: A-5's messages use 449 / 447 /
+    // 448 / 98 / 101, A-4's 447 / 445 / 446 / 98 / 101.
+
+    /// <summary>The A-4 built-in for an A-5 one; -1 for the ones only A-5 has.</summary>
+    private static int A5ToA4(int id) => id switch
+    {
+        >= 0 and <= 372 => id,
+        >= 375 and <= 450 => id - 2,
         _ => -1,
     };
 }

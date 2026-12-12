@@ -186,6 +186,14 @@ public sealed class NexasVm
     /// </summary>
     public bool PopOnlyCallArgs { get; set; }
 
+    /// <summary>
+    /// Majikoi A-4's op numbering (main.bin sub_58FBB0). It adds 47, an unsigned shift right
+    /// (r0 = (uint)r1 >> r0), and 58, its compound form (vars[a] = (uint)vars[a] >> r0); the
+    /// compound ops S numbers 47-56 are 48-57 there, and 61-66 (to text, return, jump, jump if
+    /// zero / not zero, text to number) are 63-68. Everything below 47 is unchanged.
+    /// </summary>
+    public bool A4Ops { get; set; }
+
     private readonly Stack<int> _calls = new();
 
     /// <summary>
@@ -424,6 +432,37 @@ public sealed class NexasVm
         int op = _code[_ip * 2];
         int arg = _code[_ip * 2 + 1];
         int[] r = _r;
+        if (A4Ops && op >= 47)
+        {
+            switch (op)
+            {
+                case 47:
+                    r[0] = (int)((uint)r[1] >> (r[0] & 31));
+                    _ip++;
+                    return;
+                case 58:
+                {
+                    int index = arg == -1 ? r[0] : arg;
+                    int by = arg == -1 ? r[1] : r[0];
+                    if (index >= 0)
+                    {
+                        SetInt(index, (int)((uint)GetInt(index) >> (by & 31)));
+                    }
+
+                    _ip++;
+                    return;
+                }
+                case >= 48 and <= 57:
+                    op--;
+                    break;
+                case >= 63 and <= 68:
+                    op -= 2;
+                    break;
+                default:
+                    _ip++;
+                    return;
+            }
+        }
 
         switch (op)
         {

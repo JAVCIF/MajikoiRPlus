@@ -79,6 +79,8 @@ public partial class ScenePlayer : Control, INexasHost
         string? a1Directory = GameData.FindA1Directory();
         string? a2Directory = GameData.FindA2Directory();
         string? a3Directory = GameData.FindA3Directory();
+        string? a4Directory = GameData.FindA4Directory();
+        string? a5Directory = GameData.FindA5Directory();
         var games = new List<(string Name, string Directory)>();
         if (sDirectory != null)
         {
@@ -105,6 +107,16 @@ public partial class ScenePlayer : Control, INexasHost
             games.Add(("Majikoi! A-3", a3Directory));
         }
 
+        if (a4Directory != null)
+        {
+            games.Add(("Majikoi! A-4", a4Directory));
+        }
+
+        if (a5Directory != null)
+        {
+            games.Add(("Majikoi! A-5", a5Directory));
+        }
+
         string? last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : null;
         if (FileAccess.FileExists(ResumeFile) && last != null && games.Exists(game => game.Directory == last))
         {
@@ -116,7 +128,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
         else
         {
-            BeginGame(sDirectory ?? originalDirectory ?? a1Directory ?? a2Directory ?? a3Directory);
+            BeginGame(sDirectory ?? originalDirectory ?? a1Directory ?? a2Directory ?? a3Directory ?? a4Directory ?? a5Directory);
         }
     }
 
@@ -132,7 +144,13 @@ public partial class ScenePlayer : Control, INexasHost
         _originalGame = directory != null && GameData.IsOriginalGame(directory);
         // A-2 is A-1's engine with its own numbering on top (see ScenePlayer.A1.cs): everything
         // A-1 does applies to it too.
-        _a3Game = !_originalGame && directory != null && GameData.IsA3Game(directory);
+        // A-4 is A-3's engine with four built-ins slotted in, and shares A-3's tables: what A-3
+        // does applies to it too (_a3Game), with its own differences under _a4Game.
+        // A-5 is likewise A-4's engine with two more built-ins: _a4Game covers it, _a5Game
+        // its differences.
+        _a5Game = !_originalGame && directory != null && GameData.IsA5Game(directory);
+        _a4Game = !_originalGame && directory != null && (GameData.IsA4Game(directory) || _a5Game);
+        _a3Game = !_originalGame && directory != null && (GameData.IsA3Game(directory) || _a4Game);
         _a2Game = !_originalGame && directory != null && GameData.IsA2Game(directory);
         _a1Game = !_originalGame && directory != null && (GameData.IsA1Game(directory) || _a2Game || _a3Game);
         if (directory != null)
@@ -172,7 +190,7 @@ public partial class ScenePlayer : Control, INexasHost
             ApplyA1Layout();
         }
 
-        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game };
+        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game, A4Ops = _a4Game };
         LoadSystemData();
         BuildBars();
         _bgm.Bus = "BGM";

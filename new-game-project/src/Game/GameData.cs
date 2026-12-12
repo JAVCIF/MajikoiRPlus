@@ -226,8 +226,94 @@ public sealed class GameData : IDisposable
         System.IO.File.Exists(System.IO.Path.Combine(directory, "Script3.pac")) &&
         System.IO.File.Exists(System.IO.Path.Combine(directory, "System3.pac"));
 
-    /// <summary>A-1's engine family: A-1 itself or its sequels A-2 and A-3.</summary>
-    public static bool IsA1Family(string directory) => IsA1Game(directory) || IsA2Game(directory) || IsA3Game(directory);
+    public static bool IsA4 { get; private set; }
+
+    /// <summary>
+    /// A-4 ships まじこいＡ－４.exe (its loader), main.bin and archives named with a 4
+    /// (System4.pac, Script4.pac, ...). Its packlist.dat is A-3's: the A-1, A-2 and A-3
+    /// archives are read from their folders when they are installed.
+    /// </summary>
+    public static bool IsA4Game(string directory) =>
+        !string.IsNullOrEmpty(directory) &&
+        System.IO.File.Exists(System.IO.Path.Combine(directory, "Script4.pac")) &&
+        System.IO.File.Exists(System.IO.Path.Combine(directory, "System4.pac"));
+
+    public static bool IsA5 { get; private set; }
+
+    /// <summary>
+    /// A-5 ships まじこいＡ－５.exe (its loader), main.bin and archives named with a 5
+    /// (System5.pac, Script5.pac, ...). Its packlist.dat is A-4's: the A-1 to A-4 archives are
+    /// read from their folders when they are installed.
+    /// </summary>
+    public static bool IsA5Game(string directory) =>
+        !string.IsNullOrEmpty(directory) &&
+        System.IO.File.Exists(System.IO.Path.Combine(directory, "Script5.pac")) &&
+        System.IO.File.Exists(System.IO.Path.Combine(directory, "System5.pac"));
+
+    /// <summary>A-1's engine family: A-1 itself or its sequels A-2 to A-5.</summary>
+    public static bool IsA1Family(string directory) =>
+        IsA1Game(directory) || IsA2Game(directory) || IsA3Game(directory) || IsA4Game(directory) || IsA5Game(directory);
+
+    /// <summary>Where Majikoi A-5 is: Project Settings (maji/paths/a5_directory) or Documents\majikoi.</summary>
+    public static string? FindA5Directory()
+    {
+        var candidates = new List<string>
+        {
+            ProjectSettings.GetSetting("maji/paths/a5_directory", "").AsString().Trim(),
+            ProjectSettings.GetSetting("maji/paths/game_directory", "").AsString().Trim(),
+        };
+        if (!OS.HasFeature("editor"))
+        {
+            candidates.Add(OS.GetExecutablePath().GetBaseDir());
+        }
+
+        string documents = OS.GetSystemDir(OS.SystemDir.Documents).PathJoin("majikoi/Maji de Watashi ni Koishinasai! A-5");
+        candidates.Add(documents);
+        if (System.IO.Directory.Exists(documents))
+        {
+            // The game may sit one folder down (e.g. "[ENG] Majikoi A-5").
+            candidates.AddRange(System.IO.Directory.GetDirectories(documents));
+        }
+
+        candidates.Add(@"C:\Program Files (x86)\MinatoSoft\Maji de Watashi ni Koishinasai! A-5");
+        candidates.Add(@"C:\Program Files (x86)\MinatoSoft\まじこいＡ－５");
+        foreach (string candidate in candidates)
+        {
+            if (candidate.Length > 0 && System.IO.Directory.Exists(candidate) && IsA5Game(candidate) && PacFileSystem.HasArchives(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Where Majikoi A-4 is: Project Settings (maji/paths/a4_directory) or Documents\majikoi.</summary>
+    public static string? FindA4Directory()
+    {
+        var candidates = new List<string>
+        {
+            ProjectSettings.GetSetting("maji/paths/a4_directory", "").AsString().Trim(),
+            ProjectSettings.GetSetting("maji/paths/game_directory", "").AsString().Trim(),
+        };
+        if (!OS.HasFeature("editor"))
+        {
+            candidates.Add(OS.GetExecutablePath().GetBaseDir());
+        }
+
+        candidates.Add(OS.GetSystemDir(OS.SystemDir.Documents).PathJoin("majikoi/Maji de Watashi ni Koishinasai! A-4"));
+        candidates.Add(@"C:\Program Files (x86)\MinatoSoft\Maji de Watashi ni Koishinasai! A-4");
+        candidates.Add(@"C:\Program Files (x86)\MinatoSoft\まじこいＡ－４");
+        foreach (string candidate in candidates)
+        {
+            if (candidate.Length > 0 && System.IO.Directory.Exists(candidate) && IsA4Game(candidate) && PacFileSystem.HasArchives(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Where Majikoi A-3 is: Project Settings (maji/paths/a3_directory) or Documents\majikoi.</summary>
     public static string? FindA3Directory()
@@ -287,13 +373,23 @@ public sealed class GameData : IDisposable
     /// A-1's base archives for an A-2 mount: everything in A-1's folder except its own updates
     /// and config (A-2 has its own), so System.pac, Stand.pac, Voice.pac and the rest.
     /// </summary>
-    private static List<string> A1BaseArchives(bool withA2)
+    private static List<string> A1BaseArchives(bool withA2, bool withA3 = false, bool withA4 = false)
     {
         var paths = new List<string>();
         var folders = new List<string?> { FindA1Directory() };
         if (withA2)
         {
             folders.Add(FindA2Directory());
+        }
+
+        if (withA3)
+        {
+            folders.Add(FindA3Directory());
+        }
+
+        if (withA4)
+        {
+            folders.Add(FindA4Directory());
         }
 
         if (folders[0] == null)
@@ -437,9 +533,11 @@ public sealed class GameData : IDisposable
         // The original Majikoi (Majikoi.exe) is English only and has its own files: the S
         // language packs are never mixed into it.
         IsOriginal = IsOriginalGame(directory);
+        IsA5 = !IsOriginal && IsA5Game(directory);
+        IsA4 = !IsOriginal && IsA4Game(directory);
         IsA3 = !IsOriginal && IsA3Game(directory);
         IsA2 = !IsOriginal && IsA2Game(directory);
-        IsA1 = !IsOriginal && (IsA1Game(directory) || IsA2 || IsA3);
+        IsA1 = !IsOriginal && (IsA1Game(directory) || IsA2 || IsA3 || IsA4 || IsA5);
         if (IsOriginal)
         {
             language = null;
@@ -450,7 +548,7 @@ public sealed class GameData : IDisposable
         }
 
         PacFileSystem files;
-        List<string> baseArchives = IsA2 || IsA3 ? A1BaseArchives(IsA3) : new List<string>();
+        List<string> baseArchives = IsA2 || IsA3 || IsA4 || IsA5 ? A1BaseArchives(IsA3 || IsA4 || IsA5, IsA4 || IsA5, IsA5) : new List<string>();
         if (language == null)
         {
             files = PacFileSystem.Mount(directory, baseArchives, null);

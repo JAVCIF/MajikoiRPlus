@@ -8,7 +8,10 @@ namespace MajiRemake.Game;
 /// Majikoi S and Majikoi A-1 ship in Japanese. Each English translation is two patch archives:
 /// Update2.pac (translated interface pictures and tables) and Update3.pac (translated scripts,
 /// same code as the Japanese ones, only the text differs). Copies live in the project so they
-/// ship with the build: Majikoi S in res://lang/en, A-1 in res://lang/a1/en, A-2 in res://lang/a2/en, A-3 in res://lang/a3/en. Japanese mounts
+/// ship with the build: Majikoi S in res://lang/en, A-1 in res://lang/a1/en, A-2 in res://lang/a2/en, A-3 in res://lang/a3/en. A-4's
+/// translation is one archive, Update4.pac (pictures, tables and scripts), in res://lang/a4/en. A-5's is
+/// MajiTL's patch for all five games cut down to A-5: Update.pac (its pictures) and Update5.pac
+/// (scripts and tables), in res://lang/a5/en. Japanese mounts
 /// the game without them. (The original Majikoi is English only and has no packs.)
 /// </summary>
 public static class LanguagePacks
@@ -19,6 +22,18 @@ public static class LanguagePacks
     /// <summary>Archive names that make up an English translation.</summary>
     public static readonly string[] EnglishArchives = { "Update2", "Update3" };
 
+    /// <summary>A-4's English translation: Update4.pac alone.</summary>
+    private static readonly string[] A4EnglishArchives = { "Update4" };
+
+    /// <summary>A-5's English translation: Update.pac and Update5.pac.</summary>
+    private static readonly string[] A5EnglishArchives = { "Update", "Update5" };
+
+    /// <summary>The archives that make up a game's English translation.</summary>
+    public static string[] EnglishArchivesFor(string? gameDirectory) =>
+        gameDirectory != null && GameData.IsA5Game(gameDirectory) ? A5EnglishArchives
+        : gameDirectory != null && GameData.IsA4Game(gameDirectory) ? A4EnglishArchives
+        : EnglishArchives;
+
     /// <summary>A script the A-1 patch translates, used to tell the patch from Japanese files.</summary>
     private const string A1Probe = "a1_0612_0.bin";
 
@@ -28,6 +43,8 @@ public static class LanguagePacks
     /// <summary>Project folder (under res://lang) holding a game's English archives.</summary>
     public static string Folder(string? gameDirectory) =>
         gameDirectory == null ? "en"
+        : GameData.IsA5Game(gameDirectory) ? "a5/en"
+        : GameData.IsA4Game(gameDirectory) ? "a4/en"
         : GameData.IsA3Game(gameDirectory) ? "a3/en"
         : GameData.IsA2Game(gameDirectory) ? "a2/en"
         : GameData.IsA1Game(gameDirectory) ? "a1/en"
@@ -39,6 +56,12 @@ public static class LanguagePacks
     /// <summary>A script the A-3 patch translates.</summary>
     private const string A3Probe = "g1_0800_0.bin";
 
+    /// <summary>A script the A-4 patch translates.</summary>
+    private const string A4Probe = "j1_0600_0.bin";
+
+    /// <summary>A script every A-5 English patch translates (MajiTL's and the older m1-only one).</summary>
+    private const string A5Probe = "m1_1007_0.bin";
+
     /// <summary>
     /// Editor only: copies the English patch archives from the game folder into the project
     /// (res://lang/en for Majikoi S, res://lang/a1/en for A-1) when they are not there yet, so
@@ -48,6 +71,31 @@ public static class LanguagePacks
     {
         if (!OS.HasFeature("editor") || string.IsNullOrEmpty(gameDirectory))
         {
+            return;
+        }
+
+        if (GameData.IsA5Game(gameDirectory))
+        {
+            // A-5: the project's copy was cut from MajiTL's all-games patch; the game folder
+            // holds no copy of it to take.
+            return;
+        }
+
+        if (GameData.IsA4Game(gameDirectory))
+        {
+            // A-4: the patch is the game folder's Update4.pac.
+            try
+            {
+                if (IsEnglishScripts(Path.Combine(gameDirectory, "Update4.pac"), A4Probe))
+                {
+                    Copy(gameDirectory, ProjectSettings.GlobalizePath("res://lang/a4/en"), "res://lang/a4/en", A4EnglishArchives);
+                }
+            }
+            catch (System.Exception exception)
+            {
+                GD.PushWarning("[lang] could not store the A-4 English archive: " + exception.Message);
+            }
+
             return;
         }
 
@@ -126,10 +174,10 @@ public static class LanguagePacks
         }
     }
 
-    private static void Copy(string sourceFolder, string folder, string shown)
+    private static void Copy(string sourceFolder, string folder, string shown, string[]? names = null)
     {
         Directory.CreateDirectory(folder);
-        foreach (string name in EnglishArchives)
+        foreach (string name in names ?? EnglishArchives)
         {
             string source = Path.Combine(sourceFolder, name + ".pac");
             string target = Path.Combine(folder, name + ".pac");
@@ -204,6 +252,25 @@ public static class LanguagePacks
     /// </summary>
     public static ICollection<string>? Skipped(string language, string gameDirectory)
     {
+        if (GameData.IsA5Game(gameDirectory))
+        {
+            // A-5: a game folder's Update5.pac is an English patch when it has English scripts
+            // (often an older one); in English the project's pair replaces it, in Japanese it
+            // is left out then too.
+            return language == English || IsEnglishScripts(Path.Combine(gameDirectory, "Update5.pac"), A5Probe)
+                ? A5EnglishArchives
+                : null;
+        }
+
+        if (GameData.IsA4Game(gameDirectory))
+        {
+            // A-4: in English the project's Update4 replaces the folder's; in Japanese the
+            // folder's is left out when it is the English patch.
+            return language == English || IsEnglishScripts(Path.Combine(gameDirectory, "Update4.pac"), A4Probe)
+                ? A4EnglishArchives
+                : null;
+        }
+
         bool a2 = GameData.IsA2Game(gameDirectory);
         bool a3 = GameData.IsA3Game(gameDirectory);
         if (!a2 && !a3 && !GameData.IsA1Game(gameDirectory) || language == English)
@@ -225,7 +292,7 @@ public static class LanguagePacks
             return paths;
         }
 
-        foreach (string name in EnglishArchives)
+        foreach (string name in EnglishArchivesFor(gameDirectory))
         {
             string? path = RealPath($"res://lang/{folder}/{name}.pac", $"user://lang/{folder}/{name}.pac");
             if (path != null)
