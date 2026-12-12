@@ -103,7 +103,7 @@ public partial class ScenePlayer
         _system.Language = language;
         SaveSystemData();
         StopMovie();
-        GetTree().ReloadCurrentScene();
+        RestartPlayer();
     }
 
     // --- Config row -----------------------------------------------------------------------

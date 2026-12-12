@@ -24,7 +24,41 @@ namespace MajiRemake.Player;
 public partial class ScenePlayer : Control, INexasHost
 {
     public const string RunFile = "user://maji_run.txt";
-    private const string ResumeFile = "user://maji_resume.json";
+    public const string ResumeFile = "user://maji_resume.json";
+
+    /// <summary>Set by the launcher (scenes/launcher): the folder of the game to start.</summary>
+    public static string? LaunchDirectory { get; set; }
+
+    public const string ScenePath = "res://scenes/player/ScenePlayer.tscn";
+
+    /// <summary>
+    /// True when the player runs in its own window opened by the launcher, rather than as the
+    /// main scene (the editor's "Run in player").
+    /// </summary>
+    private bool InGameWindow => GetWindow() != GetTree().Root;
+
+    /// <summary>
+    /// Starts the player over (after a language change; ResumeFile carries the place). In the
+    /// launcher's game window the player is replaced inside that window; as the main scene the
+    /// scene reloads.
+    /// </summary>
+    private void RestartPlayer()
+    {
+        if (!InGameWindow)
+        {
+            GetTree().ReloadCurrentScene();
+            return;
+        }
+
+        Window host = GetWindow();
+        var scene = GD.Load<PackedScene>(ScenePath);
+        Callable.From(() =>
+        {
+            host.RemoveChild(this);
+            QueueFree();
+            host.AddChild(scene.Instantiate());
+        }).CallDeferred();
+    }
     private const string BootScript = "System.bin";
     private static readonly Vector2 Screen = new(800, 600);
     private static readonly Regex VoiceTag = new(@"@v([A-Za-z0-9_]+)", RegexOptions.Compiled);
@@ -117,8 +151,15 @@ public partial class ScenePlayer : Control, INexasHost
             games.Add(("Majikoi! A-5", a5Directory));
         }
 
+        string? launch = LaunchDirectory;
+        LaunchDirectory = null;
         string? last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : null;
-        if (FileAccess.FileExists(ResumeFile) && last != null && games.Exists(game => game.Directory == last))
+        if (launch != null && !FileAccess.FileExists(ResumeFile))
+        {
+            // Chosen in the launcher.
+            BeginGame(launch);
+        }
+        else if (FileAccess.FileExists(ResumeFile) && last != null && games.Exists(game => game.Directory == last))
         {
             BeginGame(last);
         }

@@ -219,8 +219,9 @@ public partial class ScenePlayer
     {
         if (KeyIs(@event, RowScreenModeKey))
         {
-            bool full = DisplayServer.WindowGetMode() is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
-            DisplayServer.WindowSetMode(full ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
+            Window host = GetWindow();
+            bool full = host.Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen;
+            host.Mode = full ? Window.ModeEnum.Windowed : Window.ModeEnum.Fullscreen;
             return true;
         }
 
@@ -240,7 +241,7 @@ public partial class ScenePlayer
 
         if (KeyIs(@event, RowPanic))
         {
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Minimized);
+            GetWindow().Mode = Window.ModeEnum.Minimized;
             return true;
         }
 

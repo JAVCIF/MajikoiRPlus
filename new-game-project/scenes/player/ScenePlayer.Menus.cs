@@ -235,11 +235,11 @@ public partial class ScenePlayer
         ApplyCursor();
 
         bool fullScreen = ConfigValue(RowScreenMode, 90) != 90;
-        DisplayServer.WindowMode current = DisplayServer.WindowGetMode();
-        bool isFull = current is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
+        Window host = GetWindow();
+        bool isFull = host.Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen;
         if (fullScreen != isFull)
         {
-            DisplayServer.WindowSetMode(fullScreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
+            host.Mode = fullScreen ? Window.ModeEnum.Fullscreen : Window.ModeEnum.Windowed;
         }
     }
 
@@ -1089,6 +1089,13 @@ public partial class ScenePlayer
     private void QuitGame()
     {
         SaveSystemData();
+        if (InGameWindow)
+        {
+            // Started from the launcher: close this game's window, back to the launcher.
+            GetWindow().QueueFree();
+            return;
+        }
+
         GetTree().Quit();
     }
 
