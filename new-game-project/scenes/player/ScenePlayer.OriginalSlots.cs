@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using Godot;
+using MajiRemake.Game;
 using Nexas.Formats;
 using Nexas.Runtime;
 
@@ -98,7 +99,7 @@ public partial class ScenePlayer
 
     private bool WriteOriginalSlot(int slot, Image? thumbnail)
     {
-        if (SGame)
+        if (SFormatGame)
         {
             return WriteSSlot(slot, thumbnail);
         }
@@ -251,7 +252,17 @@ public partial class ScenePlayer
         public byte[] State = Array.Empty<byte>();
     }
 
-    private bool SGame => !_originalGame && !_a1Game && _game != null;
+    private bool SFormatGame => !_originalGame && _game != null;
+
+    private GameId CurrentGameId =>
+        _originalGame ? GameId.Original
+        : _plusGame ? GameId.Plus
+        : _a5Game ? GameId.A5
+        : _a4Game ? GameId.A4
+        : _a3Game ? GameId.A3
+        : _a2Game ? GameId.A2
+        : _a1Game ? GameId.A1
+        : GameId.S;
 
     private string? OriginalSlotPath(int slot)
     {
@@ -272,7 +283,7 @@ public partial class ScenePlayer
 
     private string? OriginalSlotWins(int slot)
     {
-        if (!(_originalGame || SGame) || OriginalSlotPath(slot) is not string original || !File.Exists(original))
+        if (!(_originalGame || SFormatGame) || OriginalSlotPath(slot) is not string original || !File.Exists(original))
         {
             return null;
         }
@@ -283,7 +294,7 @@ public partial class ScenePlayer
 
     private void DeleteOriginalSlotFile(int slot)
     {
-        if (!(_originalGame || SGame) || OriginalSlotPath(slot) is not string path || !File.Exists(path))
+        if (!(_originalGame || SFormatGame) || OriginalSlotPath(slot) is not string path || !File.Exists(path))
         {
             return;
         }
@@ -300,7 +311,7 @@ public partial class ScenePlayer
 
     private void MoveOriginalSlotFile(int from, int to)
     {
-        if (!(_originalGame || SGame) || OriginalSlotPath(from) is not string source || OriginalSlotPath(to) is not string target ||
+        if (!(_originalGame || SFormatGame) || OriginalSlotPath(from) is not string source || OriginalSlotPath(to) is not string target ||
             !File.Exists(source))
         {
             return;

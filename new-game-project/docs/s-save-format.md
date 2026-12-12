@@ -59,3 +59,14 @@ stack), フラグ, 選択肢 (current choices).
 - Writing builds the state from the engine defaults seen in real saves (76 system ints), with checkpoint, source line
   (`op 44` before the checkpoint), variables, layers, stands, BGM, message and speaker from the remake; no backlog
   and no choice snapshots.
+
+## A-series (A-1 to Plus)
+
+Same file layout and variable maps as S (checked against original A-4 saves). Differences in the state map:
+
+- System ints: a different set of about 50 keys (see `ASystemInts`), e.g. `プレーン番号`, `表情番号` = -2, `選択用バンク番号` = 99.
+- Arrays: `ボイスキャラ番号リスト` (empty) before `レジスタ` and `数値変数`.
+- Groups: `SE`, `ビジュアルCG` (`<0>` with CG draw settings), `オブジェクト`, `文字列変数`, `立ちキャラ`, `スクリプト呼び出し`, `フラグ`, `プレーン` (`<0>`: `スクロールX座標`, `表示中か`, `スクロールY座標`).
+- `オブジェクト` nests layers under a plane: `オブジェクト/<plane>/<layer>`.
+- Layers can carry `描画モード` = 128 with `描画パラメータ` as alpha (0-256).
+- Save folder: `Documents\みなとそふと\真剣で私に恋しなさい！Ａ－N\Save`. The `－` in that name is bytes 81 7C, which only form a valid folder name on a Japanese locale; elsewhere the original can't save.

@@ -18,12 +18,12 @@ public partial class ScenePlayer
 
     private string? OriginalSaveFolder()
     {
-        if (!_originalGame && !SGame)
+        if (!_originalGame && !SFormatGame)
         {
             return null;
         }
 
-        string? folder = GameIdentity.OriginalSaveDirectory(_originalGame ? GameId.Original : GameId.S) ?? GameSaveDirectory();
+        string? folder = GameIdentity.OriginalSaveDirectory(CurrentGameId) ?? GameSaveDirectory();
         if (folder == null)
         {
             return null;
@@ -36,7 +36,7 @@ public partial class ScenePlayer
     private string? GameSaveDirectory()
     {
         if (Godot.OS.HasFeature("mobile") || _game?.SystemTable is not DatTable table || table.Rows.Count == 0 ||
-            table.Rows[0].Length <= 6 || table.Rows[0][6] is not string { Length: > 0 } name)
+            SaveFolderName(table.Rows[0]) is not string name)
         {
             return null;
         }
@@ -59,6 +59,19 @@ public partial class ScenePlayer
         }
 
         return OperatingSystem.IsWindows() ? Path.Combine(ansi ?? unicode, "Save") : null;
+    }
+
+    private static string? SaveFolderName(object[] row)
+    {
+        for (int i = 6; i < Math.Min(row.Length, 16); i++)
+        {
+            if (row[i] is string { Length: > 0 } text && text.Contains('\\'))
+            {
+                return text;
+            }
+        }
+
+        return row.Length > 6 && row[6] is string { Length: > 0 } title ? title : null;
     }
 
     private static string? AnsiFolderName(string name)
@@ -105,7 +118,7 @@ public partial class ScenePlayer
         }
 
         string result = text.ToString();
-        return result == name ? null : result;
+        return result == name || result.IndexOfAny(new[] { '|', ':', '*', '?', '"', '<', '>' }) >= 0 ? null : result;
     }
 
     private static byte[] Inflate(byte[] data, int at, int length)

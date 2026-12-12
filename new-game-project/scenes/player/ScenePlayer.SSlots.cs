@@ -319,9 +319,22 @@ public partial class ScenePlayer
 
         _vm.Restore(vmState);
 
-        if (state.Group("オブジェクト") is SVarMap layers)
+        if (state.Group("オブジェクト") is SVarMap objects)
         {
-            foreach (var (key, layer) in layers.Groups)
+            var found = new List<KeyValuePair<string, SVarMap>>();
+            foreach (var (key, group) in objects.Groups)
+            {
+                if (group.Str("ファイル名") is { Length: > 0 })
+                {
+                    found.Add(new(key, group));
+                }
+                else
+                {
+                    found.AddRange(group.Groups);
+                }
+            }
+
+            foreach (var (key, layer) in found)
             {
                 if (!int.TryParse(key, out int id) || layer.Str("ファイル名") is not { Length: > 0 } file)
                 {
@@ -344,6 +357,11 @@ public partial class ScenePlayer
                     if (scaleX > 0 && scaleY > 0 && (scaleX != 256 || scaleY != 256))
                     {
                         sprite.Scale = new Vector2(scaleX, scaleY) / 256f;
+                    }
+
+                    if (layer.Int("描画モード", 0) == 128)
+                    {
+                        sprite.Modulate = Colors.White with { A = Math.Clamp(layer.Int("描画パラメータ", 256), 0, 256) / 256f };
                     }
                 }
             }
@@ -391,6 +409,28 @@ public partial class ScenePlayer
         ("視点Y軸中心座標", 150), ("CGY軸中心座標", 300), ("CGX軸中心座標", 400), ("フィルタパラメータ2", 0), ("Y軸中心座標", 300),
         ("フィルタパラメータ1", 256), ("既読チェック無効", 0), ("クイックジャンプカウンター", 0), ("顔グラ非表示", 0),
         ("スクリプト内関数用文字列変数サイズ", 0), ("イベント番号", 0),
+    };
+
+    private static readonly (string Name, int Value)[] ASystemInts =
+    {
+        ("表情番号", -2), ("数値変数サイズ", 0), ("BGMパン", 0), ("スクリプト呼び出しカウンター", 0), ("BGM番号", -1),
+        ("顔グラ非表示", 0), ("プレーン番号", 0), ("選択肢タイムリミット", 0), ("X回転角度", 0), ("前の選択肢データ追加", 0),
+        ("クイックジャンプカウンター", 0), ("既読チェック無効", 0), ("キャラクター番号", 0), ("選択メニューキャンセル可能", 1),
+        ("選択肢オートセーブ", 0), ("デフォルト選択肢", -1), ("BGMループ開始", 0), ("ボイス音量", 100), ("残像レベル", 256),
+        ("Y回転角度", 0), ("Y軸中心座標", 300), ("文字列変数サイズ", 0), ("クイックジャンプID", 1), ("入力無効", 0),
+        ("演出速度変更無効", 0), ("BGMループ終了", 0), ("回転角度", 0), ("スクリプト内関数用数値変数サイズ", 0),
+        ("選択用バンク番号", 99), ("イベント番号", 0), ("視点X軸中心座標", 400), ("フィルタタイプ", 0), ("X軸拡大率", 256),
+        ("Y軸拡大率", 256), ("BGM音量", 100), ("グローバル文字列変数サイズ", 0), ("グローバル数値変数サイズ", 0), ("バンク番号", 0),
+        ("フィル描画", 0), ("ウィンドウタイプ", 0), ("セーブ無効", 0), ("X軸中心座標", 400), ("BGM速度", 100), ("スクリプト行数", 0),
+        ("視点拡大率", 256), ("メニュー表示", 1), ("スクリプト内関数用文字列変数サイズ", 0), ("スクリプトラベル", 0),
+        ("スクリプトフラグ", 4), ("視点Y軸中心座標", 150),
+    };
+
+    private static readonly (string Name, int Value)[] AVisualCgInts =
+    {
+        ("X軸拡大率", 256), ("描画モード", 0), ("フィルタ", 0), ("描画パラメータ", 256), ("X軸中心座標", 400), ("番号", 1),
+        ("フィル描画", 0), ("パラメータ1", 100), ("ピンボケ距離", 0), ("ピンボケ値", 0), ("パラメータ2", 100), ("パラメータ3", 100),
+        ("Y軸中心座標", 300), ("Y軸拡大率", 256), ("ピンボケ数", 0),
     };
 
     private static readonly string[] SImageLayerInts =
@@ -510,7 +550,7 @@ public partial class ScenePlayer
 
     private bool WriteSSlot(int slot, Image? thumbnail)
     {
-        if (!SGame || _vm == null || _game == null || _vm.InFunction || OriginalSlotPath(slot) is not string path)
+        if (!SFormatGame || _vm == null || _game == null || _vm.InFunction || OriginalSlotPath(slot) is not string path)
         {
             return false;
         }
@@ -528,7 +568,7 @@ public partial class ScenePlayer
         int numberCount = Math.Max(script.IntVars.Count, 1);
         int stringCount = script.StringVars.Count + vm.Temps.Length;
         var state = new SVarMap();
-        foreach (var (name, value) in SSystemInts)
+        foreach (var (name, value) in _a1Game ? ASystemInts : SSystemInts)
         {
             int written = name switch
             {
@@ -564,10 +604,28 @@ public partial class ScenePlayer
             }
         }
 
+        if (_a1Game)
+        {
+            state.Arrays.Add(new("ボイスキャラ番号リスト", System.Array.Empty<int>()));
+        }
+
         state.Arrays.Add(new("レジスタ", new[] { 0, -1 }));
         state.Arrays.Add(new("数値変数", numbers));
 
         state.Groups.Add(new("SE", new SVarMap()));
+        if (_a1Game)
+        {
+            var cg = new SVarMap();
+            foreach (var (name, value) in AVisualCgInts)
+            {
+                cg.Ints.Add(new(name, value));
+            }
+
+            var cgs = new SVarMap();
+            cgs.Groups.Add(new("0", cg));
+            state.Groups.Add(new("ビジュアルCG", cgs));
+        }
+
         var layers = new SVarMap();
         foreach (var (id, sprite) in _layerSprites)
         {
@@ -596,7 +654,16 @@ public partial class ScenePlayer
             layers.Groups.Add(new(id.ToString(), layer));
         }
 
-        state.Groups.Add(new("オブジェクト", layers));
+        if (_a1Game)
+        {
+            var planes = new SVarMap();
+            planes.Groups.Add(new("0", layers));
+            state.Groups.Add(new("オブジェクト", planes));
+        }
+        else
+        {
+            state.Groups.Add(new("オブジェクト", layers));
+        }
 
         var strings = new SVarMap();
         for (int i = 0; i < stringCount; i++)
@@ -631,6 +698,16 @@ public partial class ScenePlayer
         flags.Ints.Add(new("0", 0));
         flags.Ints.Add(new("1", 0));
         state.Groups.Add(new("フラグ", flags));
+        if (_a1Game)
+        {
+            var plane = new SVarMap();
+            plane.Ints.Add(new("スクロールX座標", 0));
+            plane.Ints.Add(new("表示中か", 1));
+            plane.Ints.Add(new("スクロールY座標", 0));
+            var planeList = new SVarMap();
+            planeList.Groups.Add(new("0", plane));
+            state.Groups.Add(new("プレーン", planeList));
+        }
 
         DateTime now = DateTime.Now;
         var info = new SVarMap();
