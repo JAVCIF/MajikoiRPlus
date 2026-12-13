@@ -2123,6 +2123,20 @@ public partial class ScenePlayer : Control, INexasHost
             {
                 StyleText(label);
             }
+
+            Font labelFont = label.GetThemeFont("font");
+            int labelSize = label.GetThemeFontSize("font_size");
+            int fitted = labelSize;
+            while (fitted > 10 && labelFont.GetStringSize(label.Text, HorizontalAlignment.Left, -1, fitted).X > width - 24)
+            {
+                fitted--;
+            }
+
+            if (fitted != labelSize)
+            {
+                label.AddThemeFontSizeOverride("font_size", fitted);
+            }
+
             choice.AddChild(label);
             choice.MouseEntered += () => lit.Visible = true;
             choice.MouseExited += () => lit.Visible = false;
