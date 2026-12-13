@@ -11,8 +11,8 @@ config_version=5
 [application]
 
 config/name="MajiLauncher"
-config/version="1.0.0"
 config/description="Majikoi S on Godot. The NeXAS .pac archives mount under game:// in the FileSystem dock."
+config/version="1.0.0"
 run/main_scene="res://scenes/launcher/GameLauncher.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")

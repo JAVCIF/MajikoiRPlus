@@ -775,9 +775,10 @@ public partial class ScenePlayer : Control, INexasHost
                 if (!RedirectModeEnd(file))
                 {
                     var arguments = new List<ScriptValue>(a);
+                    bool keepScene = !IsSystemScript(vm.ScriptName) && !IsSystemScript(file);
                     Callable.From(() =>
                     {
-                        LoadScript(file, label);
+                        LoadScript(file, label, keepScreen: keepScene);
                         if (label >= 0)
                         {
                             _vm?.SetLabelArguments(label, arguments, 2);
@@ -929,8 +930,12 @@ public partial class ScenePlayer : Control, INexasHost
             case 0: case 1: case 9: case 13: case 14: case 15: case 17: case 25: case 31: case 53:
             case 55: case 56: case 74: case 75: case 84: case 85: case 104: case 105: case 106:
             case 110: case 121: case 159: case 160: case 175: case 254: case 353: case 354:
-            case 359: case 360: case 365: case 391: case 400: case 407:
+            case 365: case 391: case 400: case 407:
                 return BuiltinResult.Continue;
+            case 359:
+            case 360:
+                Vector2 layerSize = Layer(Int(a, 0))?.Texture?.GetSize() ?? Vector2.Zero;
+                return BuiltinResult.Return((int)(id == 359 ? layerSize.X : layerSize.Y));
             case Builtins.LayersClear:
                 ClearLayer(Int(a, 0));
                 return BuiltinResult.Continue;
@@ -1378,6 +1383,11 @@ public partial class ScenePlayer : Control, INexasHost
 
     private static int LayerZ(int layer, int mode)
     {
+        if (layer == VisualBackground)
+        {
+            return -3100;
+        }
+
         int n = Math.Clamp(layer, 0, 400);
         if ((mode & 0x80) != 0)
         {
