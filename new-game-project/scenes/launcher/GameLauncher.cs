@@ -153,12 +153,8 @@ public partial class GameLauncher : Control
                 }
                 else if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
                 {
-                    bool opening = OS.HasFeature("mobile") && entry.Open < 0.95f;
                     _selected = index;
-                    if (!opening)
-                    {
-                        Start(entry);
-                    }
+                    Start(entry);
                 }
             };
             panel.MouseExited += () => entry.PlayHover = false;
@@ -1114,15 +1110,9 @@ public partial class GameLauncher : Control
             Button browse = MakeButton(T("Browse…", "参照…"), new Vector2(100, 34));
             browse.Pressed += () => ChooseFolder(entry);
             buttons.AddChild(browse);
-            if (entry.Game == GameId.Original && !OS.HasFeature("mobile"))
-            {
-                Button saves = MakeButton(T("Saves…", "セーブ…"), new Vector2(90, 34));
-                string? current = GameIdentity.OriginalSaveDirectory(entry.Game);
-                saves.TooltipText = current ?? T("Share progress and unlocks with the original game: choose its save folder (Documents › Minato Soft › Majikoi).",
-                    "元のゲームと進行状況を共有します。セーブフォルダー（ドキュメント › Minato Soft › Majikoi）を選んでください。");
-                saves.Pressed += () => ChooseSaveFolder(entry);
-                buttons.AddChild(saves);
-            }
+            Button saves = MakeButton(T("Saves…", "セーブ…"), new Vector2(90, 34));
+            saves.Pressed += () => OpenSaveFolder(entry);
+            buttons.AddChild(saves);
             grid.AddChild(name);
             grid.AddChild(path);
             grid.AddChild(status);
@@ -1239,38 +1229,49 @@ public partial class GameLauncher : Control
         dialog.PopupCentered(new Vector2I(900, 600));
     }
 
-    private void ChooseSaveFolder(Entry entry)
+    private void OpenSaveFolder(Entry entry)
     {
+        string folder = ScenePlayer.SaveFolderFor(entry.Game, entry.Directory);
+        DirAccess.MakeDirRecursiveAbsolute(folder);
+        if (OS.HasFeature("mobile"))
+        {
+            ChooseSaveFolder(entry, folder);
+            return;
+        }
+
+        if (OS.ShellOpen(folder) != Error.Ok)
+        {
+            PlaySound(_denySound);
+            SettingsMessage(folder);
+        }
+    }
+
+    private void ChooseSaveFolder(Entry entry, string current)
+    {
+        bool android = OS.HasFeature("android");
+        if (android && System.Array.IndexOf(OS.GetGrantedPermissions(), AllFilesPermission) < 0)
+        {
+            OS.RequestPermission(AllFilesPermission);
+            SettingsMessage(T(
+                "Allow \"All files access\" for MajiLauncher in the screen that opened, then come back and tap Saves… again.",
+                "開いた画面でMajiLauncherの「すべてのファイルへのアクセス」を許可してから、もう一度「セーブ…」をタップしてください。"));
+            return;
+        }
+
         var dialog = new FileDialog
         {
             FileMode = FileDialog.FileModeEnum.OpenDir,
             Access = FileDialog.AccessEnum.Filesystem,
-            UseNativeDialog = true,
-            Title = T("Choose the original " + entry.Title + " save folder", "元の" + entry.TitleJa + "のセーブフォルダーを選択"),
+            UseNativeDialog = false,
+            Title = T(entry.Title + " save folder", entry.TitleJa + "のセーブフォルダー"),
+            CurrentDir = current,
         };
-        string? current = GameIdentity.OriginalSaveDirectory(entry.Game);
-        if (current != null)
-        {
-            dialog.CurrentDir = current;
-        }
-
         dialog.DirSelected += path =>
         {
             dialog.QueueFree();
-            bool valid = System.IO.File.Exists(Nexas.Pac.GamePath.Resolve(path, "Config.dat")) ||
-                         System.IO.File.Exists(Nexas.Pac.GamePath.Resolve(path, "Save", "Config.dat"));
-            if (!valid)
-            {
-                PlaySound(_denySound);
-                SettingsMessage(T("That folder has no Config.dat. Choose the original game's save folder (it holds Config.dat, Script.dat and SaveNNN.dat).",
-                    "このフォルダーにはConfig.datがありません。元のゲームのセーブフォルダー（Config.dat・Script.dat・SaveNNN.datがある所）を選んでください。"));
-                return;
-            }
-
             GameIdentity.SetOriginalSaveDirectory(entry.Game, path);
             PlaySound(_hoverSound);
-            SettingsMessage(T("Saves linked. Progress, unlocks and read text are shared with the original game from the next start.",
-                "セーブを連携しました。次回起動から進行状況・解放・既読が元のゲームと共有されます。"));
+            SettingsMessage(path);
         };
         dialog.Canceled += () => dialog.QueueFree();
         AddChild(dialog);
@@ -1360,29 +1361,6 @@ public partial class GameLauncher : Control
 
             return;
         }
-
-        if (input.IsActionPressed("ui_left"))
-        {
-            _selected = (_selected + _entries.Count - 1) % _entries.Count;
-        }
-        else if (input.IsActionPressed("ui_right"))
-        {
-            _selected = (_selected + 1) % _entries.Count;
-        }
-        else if (input.IsActionPressed("ui_accept"))
-        {
-            Start(_entries[_selected]);
-        }
-        else if (input.IsActionPressed("ui_cancel"))
-        {
-            GetTree().Quit();
-        }
-        else
-        {
-            return;
-        }
-
-        GetViewport().SetInputAsHandled();
     }
 
     private void Start(Entry entry)

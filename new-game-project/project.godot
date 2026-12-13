@@ -10,12 +10,12 @@ config_version=5
 
 [application]
 
-config/name="Maji Remake"
+config/name="MajiLauncher"
 config/description="Majikoi S on Godot. The NeXAS .pac archives mount under game:// in the FileSystem dock."
 run/main_scene="res://scenes/launcher/GameLauncher.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
-config/icon="res://icon.svg"
+config/icon="uid://b7ngxp24ea8oj"
 
 [display]
 
@@ -31,10 +31,6 @@ project/assembly_name="MajiRemake"
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/maji_mount/plugin.cfg")
-
-[maji]
-
-paths/game_directory=""
 
 [physics]
 

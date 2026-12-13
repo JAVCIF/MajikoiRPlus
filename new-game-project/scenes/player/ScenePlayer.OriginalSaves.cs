@@ -23,7 +23,8 @@ public partial class ScenePlayer
             return null;
         }
 
-        string? folder = GameIdentity.OriginalSaveDirectory(CurrentGameId) ?? GameSaveDirectory();
+        string? folder = GameIdentity.OriginalSaveDirectory(CurrentGameId) ?? GameSaveDirectory() ??
+                         (Godot.OS.HasFeature("mobile") ? AppSaveFolder(CurrentGameId) : null);
         if (folder == null)
         {
             return null;
@@ -33,9 +34,52 @@ public partial class ScenePlayer
         return Directory.Exists(inner) && File.Exists(Nexas.Pac.GamePath.Resolve(inner, "Config.dat")) ? inner : folder;
     }
 
-    private string? GameSaveDirectory()
+    private string? GameSaveDirectory() => GameSaveDirectory(_game?.SystemTable);
+
+    public static string SaveFolderFor(GameId game, string? gameDirectory)
     {
-        if (Godot.OS.HasFeature("mobile") || _game?.SystemTable is not DatTable table || table.Rows.Count == 0 ||
+        string? folder = GameIdentity.OriginalSaveDirectory(game);
+        if (folder == null && gameDirectory != null && !Godot.OS.HasFeature("mobile"))
+        {
+            try
+            {
+                using GameData? data = GameData.Open(null, gameDirectory);
+                folder = GameSaveDirectory(data?.SystemTable);
+            }
+            catch (Exception)
+            {
+                folder = null;
+            }
+        }
+
+        if (folder != null)
+        {
+            string inner = Nexas.Pac.GamePath.Resolve(folder, "Save");
+            return Directory.Exists(inner) && File.Exists(Nexas.Pac.GamePath.Resolve(inner, "Config.dat")) ? inner : folder;
+        }
+
+        return AppSaveFolder(game);
+    }
+
+    public static string AppSaveFolder(GameId game)
+    {
+        string own = game switch
+        {
+            GameId.Original => "user://original/Save",
+            GameId.Plus => "user://plus/Save",
+            GameId.A5 => "user://a5/Save",
+            GameId.A4 => "user://a4/Save",
+            GameId.A3 => "user://a3/Save",
+            GameId.A2 => "user://a2/Save",
+            GameId.A1 => "user://a1/Save",
+            _ => "user://s/Save",
+        };
+        return Godot.ProjectSettings.GlobalizePath(own);
+    }
+
+    private static string? GameSaveDirectory(DatTable? systemTable)
+    {
+        if (Godot.OS.HasFeature("mobile") || systemTable is not DatTable table || table.Rows.Count == 0 ||
             SaveFolderName(table.Rows[0]) is not string name)
         {
             return null;
@@ -286,6 +330,7 @@ public partial class ScenePlayer
             File.Copy(path, backup);
         }
 
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temp = path + ".tmp";
         File.WriteAllBytes(temp, bytes);
         File.Move(temp, path, true);
