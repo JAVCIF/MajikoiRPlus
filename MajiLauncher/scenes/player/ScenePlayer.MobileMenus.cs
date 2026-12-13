@@ -211,7 +211,7 @@ public partial class ScenePlayer
         return button;
     }
 
-    private void PhoneConfirm(int windowAnimation, Action onYes)
+    private void PhoneConfirm(int windowAnimation, Action onYes, int kind)
     {
         float u = PhoneUnit;
         var overlay = new ColorRect { Color = new Color(0, 0, 0, 0.6f), MouseFilter = MouseFilterEnum.Stop };
@@ -223,17 +223,46 @@ public partial class ScenePlayer
         var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         column.AddThemeConstantOverride("separation", (int)(12 * u));
         center.AddChild(column);
-        if (PhoneArt(UiAnim(windowAnimation)) is Texture2D art)
+
+        bool dontAsk = false;
+        var holder = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        column.AddChild(holder);
+        var inner = new Control { Scale = new Vector2(u, u), MouseFilter = MouseFilterEnum.Ignore };
+        holder.AddChild(inner);
+        TextureRect window = UiPicture(inner, UiAnim(windowAnimation), Vector2.Zero);
+        if (_originalGame && kind == AskBacklogJump && ResourceLoader.Exists(RewindWindowArt) &&
+            GD.Load<Texture2D>(RewindWindowArt) is Texture2D rewind)
         {
-            column.AddChild(new TextureRect
+            window.Texture = rewind;
+        }
+
+        inner.Position = -window.Position * u;
+        holder.CustomMinimumSize = window.Size * u;
+
+        if (kind >= 0)
+        {
+            object[] check = ButtonRow(UiRow(87));
+            TextureRect mark = UiPicture(inner, (int)check[4], new Vector2((int)check[0], (int)check[1]));
+            float pad = 14;
+            var hit = new Control
             {
-                Texture = art,
-                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                CustomMinimumSize = art.GetSize() * u,
-                MouseFilter = MouseFilterEnum.Ignore,
-                TextureFilter = TextureFilterEnum.Linear,
-            });
+                Position = mark.Position - new Vector2(pad, pad),
+                Size = mark.Size + new Vector2(pad * 2, pad * 2),
+                MouseFilter = MouseFilterEnum.Stop,
+            };
+            inner.AddChild(hit);
+            hit.GuiInput += @event =>
+            {
+                if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                {
+                    hit.AcceptEvent();
+                    dontAsk = !dontAsk;
+                    if (UiTexture(dontAsk ? (int)check[3] : (int)check[4]) is { } texture)
+                    {
+                        mark.Texture = texture.Texture;
+                    }
+                }
+            };
         }
 
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -243,6 +272,11 @@ public partial class ScenePlayer
         yes.Pressed += () =>
         {
             overlay.QueueFree();
+            if (dontAsk)
+            {
+                StopAsking(kind);
+            }
+
             onYes();
         };
         buttons.AddChild(yes);
@@ -546,6 +580,23 @@ public partial class ScenePlayer
                         (MobileText("Off", "オフ"), !skit, () =>
                         {
                             ExitSkitEnabled = false;
+                            Reopen();
+                        }),
+                    });
+                }
+
+                {
+                    bool touch = MajiRemake.Game.TouchSparkles.Enabled;
+                    PhoneChoiceRow(body, u, MobileText("Touch effect", "タッチエフェクト"), new (string, bool, Action)[]
+                    {
+                        (MobileText("On", "オン"), touch, () =>
+                        {
+                            MajiRemake.Game.TouchSparkles.Enabled = true;
+                            Reopen();
+                        }),
+                        (MobileText("Off", "オフ"), !touch, () =>
+                        {
+                            MajiRemake.Game.TouchSparkles.Enabled = false;
                             Reopen();
                         }),
                     });

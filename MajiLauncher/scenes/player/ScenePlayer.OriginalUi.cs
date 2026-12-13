@@ -171,11 +171,11 @@ public partial class ScenePlayer
             var font = new FontFile();
             if (font.LoadDynamicFont(file) == Error.Ok)
             {
-                return font;
+                return MajiRemake.Game.FontFallback.Cjk(font);
             }
         }
 
-        return new SystemFont { FontNames = new[] { "MotoyaLMaru W3 mono", name, "MotoyaLMaru", "Meiryo UI", "Segoe UI" } };
+        return MajiRemake.Game.FontFallback.Cjk(new SystemFont { FontNames = new[] { "MotoyaLMaru W3 mono", name, "MotoyaLMaru", "Meiryo UI", "Segoe UI" } });
     }
 
     private static (int Row, Func<int, int> ToS, Func<int, int> FromS) OriginalConfigRow(int sRow)

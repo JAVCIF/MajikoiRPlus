@@ -97,6 +97,8 @@ public partial class GameLauncher : Control
     public override void _Ready()
     {
         InstallLinuxDesktopEntry();
+        TouchSparkles.Attach(this);
+        FontFallback.Cjk(ThemeDB.FallbackFont);
         Window root = GetTree().Root;
         root.GuiEmbedSubwindows = OS.HasFeature("mobile");
         root.ContentScaleMode = Window.ContentScaleModeEnum.CanvasItems;
@@ -128,6 +130,9 @@ public partial class GameLauncher : Control
             FontWeight = 700,
         };
 
+        FontFallback.Cjk(_latin);
+        FontFallback.Cjk(_latinLight);
+        FontFallback.Cjk(_japaneseFont);
         Theme = new Theme { DefaultFont = _latinLight, DefaultFontSize = 16 };
         AddEntries();
         _stage = new Control { Size = Design, MouseFilter = MouseFilterEnum.Ignore };
@@ -806,6 +811,7 @@ public partial class GameLauncher : Control
         _japanese.Position = new Vector2(_cog.Position.X - 12 - 88, top);
         _english.Position = new Vector2(_japanese.Position.X - 96, top);
         _credits.Position = new Vector2(_english.Position.X - 12 - 116, top);
+        PlaceUpdateButton(top);
     }
 
     private void AddTopBar()
@@ -836,6 +842,8 @@ public partial class GameLauncher : Control
         _credits.Position = new Vector2(_english.Position.X - 12 - 116, Top);
         _credits.Pressed += () => ShowCredits(quiet: false);
         _stage.AddChild(_credits);
+        AddUpdateButton();
+        PlaceUpdateButton(Top);
         UpdateLanguageButtons();
     }
 
@@ -1074,6 +1082,29 @@ public partial class GameLauncher : Control
         };
         var soundRow = new HBoxContainer();
         soundRow.AddChild(sound);
+        if (OS.HasFeature("mobile"))
+        {
+            var touch = new CheckButton
+            {
+                Text = T("Touch effect", "タッチエフェクト"),
+                ButtonPressed = TouchSparkles.Enabled,
+                FocusMode = FocusModeEnum.None,
+            };
+            touch.AddThemeFontOverride("font", bold);
+            touch.AddThemeFontSizeOverride("font_size", 18);
+            touch.AddThemeColorOverride("font_color", Colors.White);
+            touch.AddThemeColorOverride("font_hover_color", Colors.White);
+            touch.AddThemeColorOverride("font_pressed_color", Colors.White);
+            touch.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
+            touch.Toggled += on =>
+            {
+                TouchSparkles.Enabled = on;
+                PlaySound(_hoverSound);
+            };
+            soundRow.AddThemeConstantOverride("separation", 30);
+            soundRow.AddChild(touch);
+        }
+
         column.AddChild(soundRow);
         column.AddChild(new HSeparator());
 

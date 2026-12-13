@@ -94,14 +94,14 @@ public partial class ScenePlayer
     }
 
     private SystemFont? _ogButtonFont;
-    private SystemFont OgButtonFont => _ogButtonFont ??= new SystemFont { FontNames = new[] { "Arial", "Liberation Sans", "Segoe UI" } };
+    private SystemFont OgButtonFont => _ogButtonFont ??= MajiRemake.Game.FontFallback.Cjk(new SystemFont { FontNames = new[] { "Arial", "Liberation Sans", "Segoe UI" } });
 
     private SystemFont? _ogLabelFont;
-    private SystemFont OgLabelFont => _ogLabelFont ??= new SystemFont
+    private SystemFont OgLabelFont => _ogLabelFont ??= MajiRemake.Game.FontFallback.Cjk(new SystemFont
     {
         FontNames = new[] { "Century Gothic", "URW Gothic", "URW Gothic L", "Avant Garde", "Futura", "Segoe UI" },
         FontWeight = 400,
-    };
+    });
 
     private void AddTextSizeRowS(Control page, Action refresh)
     {

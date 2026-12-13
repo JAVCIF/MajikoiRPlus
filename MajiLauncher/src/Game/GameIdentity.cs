@@ -226,6 +226,38 @@ public static class GameIdentity
 
     private static string Key(GameId game) => game.ToString().ToLowerInvariant();
 
+    public static bool MobileSidebarPinned
+    {
+        get
+        {
+            var config = new ConfigFile();
+            return config.Load(ChosenFile) != Error.Ok || config.GetValue("launcher", "sidebar_pinned", true).AsBool();
+        }
+        set
+        {
+            var config = new ConfigFile();
+            config.Load(ChosenFile);
+            config.SetValue("launcher", "sidebar_pinned", value);
+            config.Save(ChosenFile);
+        }
+    }
+
+    public static bool TouchEffect
+    {
+        get
+        {
+            var config = new ConfigFile();
+            return config.Load(ChosenFile) != Error.Ok || config.GetValue("launcher", "touch_effect", true).AsBool();
+        }
+        set
+        {
+            var config = new ConfigFile();
+            config.Load(ChosenFile);
+            config.SetValue("launcher", "touch_effect", value);
+            config.Save(ChosenFile);
+        }
+    }
+
     public static bool LauncherSoundEffects
     {
         get

@@ -92,7 +92,7 @@ public partial class ScenePlayer : Control, INexasHost
                 {
                     file.SetFaceIndex(0, chosen);
                     Trace($"## message font: face {chosen} of {faces} in {path} (proportional)");
-                    return file;
+                    return MajiRemake.Game.FontFallback.Cjk(file);
                 }
 
                 Trace($"## message font: no proportional face among {faces} in {path}");
@@ -101,7 +101,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         var system = new SystemFont { FontNames = new[] { "Meiryo UI", "Yu Gothic UI", "Segoe UI", "sans-serif" } };
         Trace("## message font: system font lookup (Meiryo UI)");
-        return system;
+        return MajiRemake.Game.FontFallback.Cjk(system);
     }
 
     private readonly List<(int Pattern, int Duration)> _clickFrames = new();
@@ -134,6 +134,8 @@ public partial class ScenePlayer : Control, INexasHost
 
     public override void _Ready()
     {
+        MajiRemake.Game.TouchSparkles.Attach(this);
+        MajiRemake.Game.FontFallback.Cjk(ThemeDB.FallbackFont);
         if (!InGameWindow)
         {
             Window root = GetTree().Root;
@@ -413,6 +415,7 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
+        JumpStep();
         UpdateSystemSave(delta);
         UpdateMovie();
         UpdateBars(delta);
@@ -443,7 +446,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         UpdateNmvLayers(delta);
         UpdateShakes(delta);
-        bool skipping = HoldSkip || _skipMode || _skipToChoice;
+        bool skipping = HoldSkip || _skipMode || _skipToChoice || _jumpToChoice;
         if (_waitingEffects)
         {
             _waitTweens.RemoveAll(t => !t.IsValid() || !t.IsRunning());
@@ -486,6 +489,12 @@ public partial class ScenePlayer : Control, INexasHost
     {
         if (CaptureBinding(@event))
         {
+            return;
+        }
+
+        if (MobileSidebarTap(@event))
+        {
+            GetViewport().SetInputAsHandled();
             return;
         }
 
@@ -1033,7 +1042,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private readonly Dictionary<(ulong, string), Tween> _effectTweens = new();
 
-    private bool Skipping => HoldSkip || _skipMode || _skipToChoice;
+    private bool Skipping => HoldSkip || _skipMode || _skipToChoice || _jumpToChoice;
 
     private int _fadeMode;
 
@@ -1463,6 +1472,37 @@ public partial class ScenePlayer : Control, INexasHost
         return picture;
     }
 
+    private readonly Dictionary<string, Image> _opaqueImages = new(StringComparer.OrdinalIgnoreCase);
+
+    private Image OpaqueImage(string name, Image image)
+    {
+        if (_opaqueImages.TryGetValue(name, out Image? cached))
+        {
+            return cached;
+        }
+
+        if (!image.DetectAlpha().Equals(Image.AlphaMode.None))
+        {
+            Image copy = (Image)image.Duplicate();
+            copy.Convert(Image.Format.Rgba8);
+            byte[] data = copy.GetData();
+            for (int i = 3; i < data.Length; i += 4)
+            {
+                data[i] = 255;
+            }
+
+            image = Image.CreateFromData(copy.GetWidth(), copy.GetHeight(), false, Image.Format.Rgba8, data);
+        }
+
+        if (_opaqueImages.Count > 16)
+        {
+            _opaqueImages.Clear();
+        }
+
+        _opaqueImages[name] = image;
+        return image;
+    }
+
     private readonly Dictionary<string, Image> _keyedOverlays = new(StringComparer.OrdinalIgnoreCase);
 
     private Image? VisualOverlay(string name)
@@ -1519,6 +1559,10 @@ public partial class ScenePlayer : Control, INexasHost
         else
         {
             image = _game?.LoadImage(file);
+            if (image != null && _originalGame && (mode & 1) != 0 && file.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
+            {
+                image = OpaqueImage(file, image);
+            }
         }
         if (image == null)
         {
@@ -1539,6 +1583,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         sprite.ZIndex = LayerZ(id, mode);
+        sprite.Material = null;
         sprite.Texture = ImageTexture.CreateFromImage(image);
         _layerImages[id] = image;
         _layerFiles[id] = (file, false, mode);
@@ -1853,6 +1898,10 @@ public partial class ScenePlayer : Control, INexasHost
         {
             FitPlusEnglish();
         }
+        else if (!_originalGame && !OS.HasFeature("windows"))
+        {
+            FitMessageLines();
+        }
         Color? color = _originalGame ? OriginalSpeakerColor(_speakerKey) : SpeakerTextColor(_speakerKey);
         _nameText.AddThemeColorOverride("font_color", color ?? Colors.White);
         if (_originalGame)
@@ -1914,6 +1963,25 @@ public partial class ScenePlayer : Control, INexasHost
     }
 
     private float? _namePlateCentre;
+
+    private void FitMessageLines()
+    {
+        Font font = MessageFont;
+        int lineHeight = (int)Math.Round(30 * TextScale);
+        int size = (int)Math.Round(22 * TextScale);
+        float width = _messageText.Size.X;
+        const TextServer.LineBreakFlag breaks = TextServer.LineBreakFlag.Mandatory | TextServer.LineBreakFlag.WordBound |
+                                                 TextServer.LineBreakFlag.Adaptive;
+        string text = _messageText.Text;
+        while (size > 14 && Math.Round(font.GetMultilineStringSize(text, HorizontalAlignment.Left, width, size, -1, breaks).Y /
+                                       font.GetHeight(size)) > 4)
+        {
+            size--;
+        }
+
+        _messageText.AddThemeFontSizeOverride("font_size", size);
+        _messageText.AddThemeConstantOverride("line_spacing", Math.Max(0, (int)Math.Round(lineHeight * size / (22f * TextScale)) - (int)font.GetHeight(size)));
+    }
 
     private void CloseMessageWindow()
     {
@@ -2177,6 +2245,7 @@ public partial class ScenePlayer : Control, INexasHost
         BuildEffects();
 
         _font = new SystemFont { FontNames = new[] { "MS Gothic", "ＭＳ ゴシック", "MS UI Gothic", "Osaka-Mono", "monospace" } };
+        MajiRemake.Game.FontFallback.Cjk(_font);
 
         _fade = new ColorRect { Color = Colors.Black, Size = Screen, ZIndex = 400, MouseFilter = Control.MouseFilterEnum.Ignore };
         _fade.Modulate = new Color(1, 1, 1, 0);

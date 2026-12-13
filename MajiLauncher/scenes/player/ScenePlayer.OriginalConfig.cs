@@ -95,7 +95,7 @@ public partial class ScenePlayer
 
             Font baseFont = index == 0
                 ? (Font?)_originalFont ?? _font
-                : new SystemFont { FontNames = new[] { OriginalFontChoices[index], "Arial" } };
+                : MajiRemake.Game.FontFallback.Cjk(new SystemFont { FontNames = new[] { OriginalFontChoices[index], "Arial" } });
             Font result = bold == 0 ? baseFont : new FontVariation { BaseFont = baseFont, VariationEmbolden = bold == 1 ? 0.45f : 0.9f };
             _ogFontCache[key] = result;
             return result;

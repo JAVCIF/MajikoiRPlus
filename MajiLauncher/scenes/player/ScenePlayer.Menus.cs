@@ -317,7 +317,7 @@ public partial class ScenePlayer
         }
 
         bool read = _system.Read.Contains(_currentReadKey);
-        if ((_skipMode || _skipToChoice) && (read || !SkipReadOnly || _skipToChoice || _skipAll))
+        if ((_skipMode || _skipToChoice) && (read || (!_skipToChoice && (!SkipReadOnly || _skipAll))))
         {
             FinishTyping();
             _autoWait += delta;
@@ -329,7 +329,7 @@ public partial class ScenePlayer
             return;
         }
 
-        if (_skipMode && SkipReadOnly && !read && !_skipAll)
+        if ((_skipMode || _skipToChoice) && !read && (_skipToChoice || (SkipReadOnly && !_skipAll)))
         {
             SetSkipMode(false);
         }
@@ -946,6 +946,19 @@ public partial class ScenePlayer
             ? _system.Config.GetValueOrDefault(ConfigAskBacklogJump) == 0
             : ConfigValue(137 + kind * 2, 137 + kind * 2) == 137 + kind * 2);
 
+    private void StopAsking(int kind)
+    {
+        if (kind == AskBacklogJump)
+        {
+            _system.Config[ConfigAskBacklogJump] = 1;
+            MarkSystemDirty();
+        }
+        else if (kind >= 0)
+        {
+            SetConfig(137 + kind * 2, 138 + kind * 2);
+        }
+    }
+
     private void Confirm(int windowAnimation, Action onYes, int kind = -2)
     {
         if (kind == -2)
@@ -961,7 +974,7 @@ public partial class ScenePlayer
 
         if (PhoneMenuOpen)
         {
-            PhoneConfirm(windowAnimation, onYes);
+            PhoneConfirm(windowAnimation, onYes, kind);
             return;
         }
 
@@ -979,14 +992,9 @@ public partial class ScenePlayer
         RowButton(box, UiRow(85), origin, () =>
         {
             box.QueueFree();
-            if (dontAsk && kind == AskBacklogJump)
+            if (dontAsk)
             {
-                _system.Config[ConfigAskBacklogJump] = 1;
-                MarkSystemDirty();
-            }
-            else if (dontAsk && kind >= 0)
-            {
-                SetConfig(137 + kind * 2, 138 + kind * 2);
+                StopAsking(kind);
             }
 
             onYes();
@@ -1104,11 +1112,7 @@ public partial class ScenePlayer
         RowButton(_controlBar, 7, Vector2.Zero, OpenBacklog);
         RowButton(_controlBar, 8, Vector2.Zero, () => SetAutoMode(!_autoMode));
         RowButton(_controlBar, 9, Vector2.Zero, () => SetSkipMode(!_skipMode));
-        RowButton(_controlBar, 10, Vector2.Zero, () =>
-        {
-            _skipToChoice = true;
-            SetSkipMode(true);
-        });
+        RowButton(_controlBar, 10, Vector2.Zero, SkipToNextChoice);
         RowButton(_controlBar, 11, Vector2.Zero, () => OpenSaveLoad(true, null));
         RowButton(_controlBar, 12, Vector2.Zero, () => OpenSaveLoad(false, null));
         RowButton(_controlBar, 13, Vector2.Zero, () => OpenConfig(null));

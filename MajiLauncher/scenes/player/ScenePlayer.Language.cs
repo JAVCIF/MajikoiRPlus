@@ -154,27 +154,27 @@ public partial class ScenePlayer
     private SystemFont? _latinUiFont;
     private SystemFont? _japaneseUiFont;
 
-    private SystemFont ConfigFont => _configFont ??= new SystemFont
+    private SystemFont ConfigFont => _configFont ??= MajiRemake.Game.FontFallback.Cjk(new SystemFont
     {
         FontNames = new[] { "Meiryo UI", "Meiryo", "Yu Gothic UI", "MS UI Gothic", "Noto Sans CJK JP", "sans-serif" },
         FontWeight = 700,
-    };
+    });
 
-    private SystemFont LatinUiFont => _latinUiFont ??= new SystemFont
+    private SystemFont LatinUiFont => _latinUiFont ??= MajiRemake.Game.FontFallback.Cjk(new SystemFont
     {
         FontNames = new[] { "Segoe UI Semibold", "Segoe UI", "Myriad Pro", "Noto Sans", "sans-serif" },
         FontWeight = 600,
         Antialiasing = TextServer.FontAntialiasing.Gray,
-    };
+    });
 
-    private SystemFont JapaneseUiFont => _japaneseUiFont ??= new SystemFont
+    private SystemFont JapaneseUiFont => _japaneseUiFont ??= MajiRemake.Game.FontFallback.Cjk(new SystemFont
     {
         FontNames = new[] { "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "MS UI Gothic", "MS Gothic", "Noto Sans CJK JP", "sans-serif" },
         FontWeight = 700,
         Antialiasing = TextServer.FontAntialiasing.Gray,
         Hinting = TextServer.Hinting.Normal,
         SubpixelPositioning = TextServer.SubpixelPositioning.Disabled,
-    };
+    });
 
     private readonly System.Collections.Generic.Dictionary<int, Texture2D?> _blankButtons = new();
 

@@ -93,11 +93,7 @@ public partial class ScenePlayer
         var log = MobileButton(7, MobileText("Log", "ログ"), OpenBacklog);
         var auto = MobileButton(8, MobileText("Auto", "オート"), () => SetAutoMode(!_autoMode), () => _autoMode);
         var skip = MobileButton(9, MobileText("Skip", "スキップ"), () => SetSkipMode(!_skipMode), () => _skipMode && !_skipToChoice);
-        var skipChoice = MobileButton(10, MobileText("Skip ▶", "次の選択肢"), () =>
-        {
-            _skipToChoice = true;
-            SetSkipMode(true);
-        }, () => _skipToChoice);
+        var skipChoice = MobileButton(10, MobileText("Skip ▶", "次の選択肢"), SkipToNextChoice, () => _skipToChoice);
         var voice = MobileButton(5, MobileText("Voice", "ボイス"), () =>
         {
             if (_lastVoice.Length > 0)
@@ -109,10 +105,13 @@ public partial class ScenePlayer
         _mobileBack = MobileButton(-1, MobileText("Back", "戻る"), MobileBack);
 
         _mobileOrder = new[] { save, load, quickSave, quickLoad, config, choice, log, auto, skip, skipChoice, voice, hide };
+        BuildMobilePin();
         FitStage();
     }
 
     private Button[] _mobileOrder = Array.Empty<Button>();
+    private readonly Dictionary<Button, Action> _mobileActions = new();
+    private bool _mobileButtonRelease;
 
     private Button MobileButton(int row, string text, Action onPress, Func<bool>? lit = null)
     {
@@ -121,6 +120,7 @@ public partial class ScenePlayer
             FocusMode = FocusModeEnum.None,
             ClipContents = true,
             ActionMode = BaseButton.ActionModeEnum.Press,
+            MouseFilter = MouseFilterEnum.Ignore,
         };
         button.AddThemeStyleboxOverride("normal", MobileBox(false));
         button.AddThemeStyleboxOverride("hover", MobileBox(false));
@@ -156,11 +156,7 @@ public partial class ScenePlayer
             button.AddThemeColorOverride("font_hover_color", Colors.White);
         }
 
-        button.Pressed += () =>
-        {
-            onPress();
-            RefreshMobileButtons();
-        };
+        _mobileActions[button] = onPress;
         _mobileButtons.Add((button, lit));
         return button;
     }
@@ -250,9 +246,12 @@ public partial class ScenePlayer
             _mobileFontScale = scale;
             if (_mobileLeft != null && _mobileRight != null)
             {
-                PlaceColumn(_mobileLeft, new Rect2(safe.Position.X + gap, safe.Position.Y + gap, side - 2 * gap, safe.Size.Y - 2 * gap), 0, gap);
-                PlaceColumn(_mobileRight, new Rect2(safe.Position.X + safe.Size.X - side + gap, safe.Position.Y + gap, side - 2 * gap, safe.Size.Y - 2 * gap), 6, gap);
+                float reserve = _mobilePin != null ? Math.Clamp((side - 2 * gap) * 0.4f, 36, 72) + gap : 0;
+                PlaceColumn(_mobileLeft, new Rect2(safe.Position.X + gap, safe.Position.Y + gap + reserve, side - 2 * gap, safe.Size.Y - 2 * gap - reserve), 0, gap);
+                PlaceColumn(_mobileRight, new Rect2(safe.Position.X + safe.Size.X - side + gap, safe.Position.Y + gap + reserve, side - 2 * gap, safe.Size.Y - 2 * gap - reserve), 6, gap);
             }
+
+            PlaceMobilePin(safe, side, gap, new Rect2(_stage.Position, stage));
         }
         else
         {
@@ -377,6 +376,8 @@ public partial class ScenePlayer
             _mobileBack.Visible = menu;
         }
 
+        UpdateMobileSidebar(inGame, menu);
+
         if (_mobileLeft != null && _mobileRight != null && _mobileGrid != null)
         {
             _mobileLeft.Visible = !_portrait;
@@ -424,17 +425,49 @@ public partial class ScenePlayer
 
     private bool MobileButtonAt(InputEvent @event)
     {
-        if (!_mobile || @event is not InputEventMouseButton click)
+        if (!_mobile || @event is not InputEventMouseButton { ButtonIndex: MouseButton.Left } click)
         {
             return false;
         }
 
+        if (click.Pressed && PhoneMenuOpen)
+        {
+            return false;
+        }
+
+        if (!click.Pressed)
+        {
+            if (!_mobileButtonRelease)
+            {
+                return false;
+            }
+
+            _mobileButtonRelease = false;
+            GetViewport().SetInputAsHandled();
+            return true;
+        }
+
         foreach (var (button, _) in _mobileButtons)
         {
-            if (button.IsVisibleInTree() && button.GetGlobalRect().HasPoint(click.Position))
+            if (!button.IsVisibleInTree() || !button.GetGlobalRect().HasPoint(click.Position) ||
+                !_mobileActions.TryGetValue(button, out Action? action))
             {
-                return true;
+                continue;
             }
+
+            _mobileButtonRelease = true;
+            GetViewport().SetInputAsHandled();
+            button.AddThemeStyleboxOverride("normal", MobileBox(true));
+            GetTree().CreateTimer(0.12).Timeout += () =>
+            {
+                if (IsInstanceValid(button))
+                {
+                    button.AddThemeStyleboxOverride("normal", MobileBox(false));
+                }
+            };
+            action();
+            RefreshMobileButtons();
+            return true;
         }
 
         return false;
