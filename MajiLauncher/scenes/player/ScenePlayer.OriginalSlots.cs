@@ -97,9 +97,9 @@ public partial class ScenePlayer
         return state;
     }
 
-    private bool WriteOriginalSlot(int slot, Image? thumbnail)
+    private bool WriteOriginalSlot(int slot, Image? thumbnail, string? pathOverride = null)
     {
-        if (SFormatGame)
+        if (SFormatGame && pathOverride == null)
         {
             return WriteSSlot(slot, thumbnail);
         }
@@ -109,7 +109,7 @@ public partial class ScenePlayer
             return false;
         }
 
-        if (OriginalSlotPath(slot) is not string path)
+        if ((pathOverride ?? OriginalSlotPath(slot)) is not string path)
         {
             Log("Original save folder not found; saved in the remake's format.");
             return false;
@@ -255,7 +255,8 @@ public partial class ScenePlayer
     private bool SFormatGame => !_originalGame && _game != null;
 
     private GameId CurrentGameId =>
-        _originalGame ? GameId.Original
+        _originalGame && GameData.DramaCdNumber(_gameDirectory) is > 0 and var cd ? GameId.DramaCd1 + cd - 1
+        : _originalGame ? GameId.Original
         : _plusGame ? GameId.Plus
         : _a5Game ? GameId.A5
         : _a4Game ? GameId.A4

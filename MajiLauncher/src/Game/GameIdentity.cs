@@ -18,6 +18,11 @@ public enum GameId
     A4,
     A5,
     Plus,
+    DramaCd1,
+    DramaCd2,
+    DramaCd3,
+    DramaCd4,
+    DramaCd5,
 }
 
 public static class GameIdentity
@@ -53,6 +58,7 @@ public static class GameIdentity
         GameId.A4 => "Majikoi! A-4",
         GameId.A5 => "Majikoi! A-5",
         GameId.Plus => "Majikoi! Plus",
+        >= GameId.DramaCd1 and <= GameId.DramaCd5 => $"Majikoi! Drama CD Vol.{game - GameId.DramaCd1 + 1}",
         _ => "an unknown game",
     };
 
@@ -98,7 +104,9 @@ public static class GameIdentity
             }
         }
 
-        GameId game = GameData.IsPlusGame(directory) ? GameId.Plus
+        int dramaCd = GameData.DramaCdNumber(directory);
+        GameId game = dramaCd > 0 ? GameId.DramaCd1 + dramaCd - 1
+            : GameData.IsPlusGame(directory) ? GameId.Plus
             : GameData.IsOriginalGame(directory) ? GameId.Original
             : GameData.IsA5Game(directory) ? GameId.A5
             : GameData.IsA4Game(directory) ? GameId.A4

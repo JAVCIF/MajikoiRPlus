@@ -264,9 +264,16 @@ public partial class ScenePlayer : Control, INexasHost
         LoadSystemData();
         string? launchLanguage = LaunchLanguage;
         LaunchLanguage = null;
-        if (!_originalGame && launchLanguage != null && _system.Language != launchLanguage)
+        bool dramaCd = GameData.DramaCdNumber(_gameDirectory) > 0;
+        if ((!_originalGame || dramaCd) && launchLanguage != null && _system.Language != launchLanguage)
         {
             _system.Language = launchLanguage;
+            SaveSystemData();
+        }
+
+        if (dramaCd && _system.Language is not (LanguagePacks.English or LanguagePacks.Japanese))
+        {
+            _system.Language = GameIdentity.PreferredLanguage;
             SaveSystemData();
         }
 
@@ -419,6 +426,7 @@ public partial class ScenePlayer : Control, INexasHost
         UpdateSystemSave(delta);
         UpdateMovie();
         UpdateBars(delta);
+        UpdateOriginalWave(delta);
         UpdateMobile();
         UpdateTextAndModes(delta);
         if (_vm.Finished)
@@ -2099,6 +2107,11 @@ public partial class ScenePlayer : Control, INexasHost
 
         for (int i = 0; i < _choices.Count; i++)
         {
+            if (_originalGame && _choices[i].Length == 0)
+            {
+                continue;
+            }
+
             int picked = i;
             var choice = new Control { CustomMinimumSize = new Vector2(width, 47), MouseFilter = MouseFilterEnum.Stop };
             Control normal = ChoicePlate(UiAnim(96), 47, width);
@@ -2150,6 +2163,11 @@ public partial class ScenePlayer : Control, INexasHost
                 }
             };
             _choiceBox.AddChild(choice);
+        }
+
+        if (_originalGame)
+        {
+            _choices.Clear();
         }
 
         _choiceBox.Visible = true;

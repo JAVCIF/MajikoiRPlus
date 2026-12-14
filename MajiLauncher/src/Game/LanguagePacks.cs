@@ -20,8 +20,11 @@ public static class LanguagePacks
 
     private static readonly string[] A5EnglishArchives = { "Update", "Update5" };
 
+    private static readonly string[] DramaCdEnglishArchives = { "Update" };
+
     public static string[] EnglishArchivesFor(string? gameDirectory) =>
-        gameDirectory != null && GameData.IsPlusGame(gameDirectory) ? PlusEnglishArchives
+        GameData.DramaCdNumber(gameDirectory) > 0 ? DramaCdEnglishArchives
+        : gameDirectory != null && GameData.IsPlusGame(gameDirectory) ? PlusEnglishArchives
         : gameDirectory != null && GameData.IsA5Game(gameDirectory) ? A5EnglishArchives
         : gameDirectory != null && GameData.IsA4Game(gameDirectory) ? A4EnglishArchives
         : EnglishArchives;
@@ -32,6 +35,7 @@ public static class LanguagePacks
 
     public static string Folder(string? gameDirectory) =>
         gameDirectory == null ? "en"
+        : GameData.DramaCdNumber(gameDirectory) is > 0 and var cd ? $"dramacd{cd}/en"
         : GameData.IsPlusGame(gameDirectory) ? "plus/en"
         : GameData.IsA5Game(gameDirectory) ? "a5/en"
         : GameData.IsA4Game(gameDirectory) ? "a4/en"
@@ -214,6 +218,11 @@ public static class LanguagePacks
 
     public static ICollection<string>? Skipped(string language, string gameDirectory)
     {
+        if (GameData.DramaCdNumber(gameDirectory) > 0)
+        {
+            return null;
+        }
+
         if (GameData.IsPlusGame(gameDirectory))
         {
             return language == English || IsEnglishScripts(GamePath.Resolve(gameDirectory, "Update1.pac"), PlusProbe)

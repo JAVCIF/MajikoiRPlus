@@ -320,6 +320,10 @@ public partial class ScenePlayer
                 return CallS(vm, Builtins.StandRotate, a);
             case 245:
                 return CallS(vm, Builtins.ScreenShake, a);
+            case 246:
+                return OriginalWave(true, Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4) != 0);
+            case 247:
+                return OriginalWave(false, Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4) != 0);
             case 346:
                 RememberOriginalLine(-1, -1, "", Str(a, 0));
                 return CallS(vm, Builtins.ShowMessage, new[] { V(0), V(-1), V(""), V(Str(a, 0)) });
@@ -364,6 +368,30 @@ public partial class ScenePlayer
                 return BuiltinResult.Continue;
             case 373:
                 PlaySe(Int(a, 0), Str(a, 1), Int(a, 5) != 0);
+                return BuiltinResult.Continue;
+            case 374:
+                PlaySe(Int(a, 0), Str(a, 1), Int(a, 7) != 0);
+                if (_se.TryGetValue(Int(a, 0), out AudioStreamPlayer? started))
+                {
+                    started.VolumeDb = OriginalVolumeDb(Int(a, 3));
+                    if (EffectTween(started, "volume_db", Int(a, 2)) is { } fadeIn)
+                    {
+                        float target = started.VolumeDb;
+                        started.VolumeDb = -60;
+                        fadeIn.TweenProperty(started, "volume_db", target, Int(a, 2) / 100.0);
+                    }
+                }
+
+                return BuiltinResult.Continue;
+            case 376:
+                if (_se.TryGetValue(Int(a, 0), out AudioStreamPlayer? faded))
+                {
+                    FadeVolume(faded, Int(a, 1), Int(a, 2));
+                }
+
+                return BuiltinResult.Continue;
+            case 388:
+                FadeVolume(_bgm, Int(a, 0), Int(a, 1));
                 return BuiltinResult.Continue;
             case 375:
                 if (_se.TryGetValue(Int(a, 0), out AudioStreamPlayer? se))
@@ -417,6 +445,12 @@ public partial class ScenePlayer
                 }
 
                 return BuiltinResult.Return(0);
+            case 140:
+            case 141:
+            {
+                Vector2 size = Layer(Int(a, 0))?.Texture?.GetSize() ?? Vector2.Zero;
+                return BuiltinResult.Return((int)(id == 140 ? size.X : size.Y));
+            }
             case 142:
                 return BuiltinResult.Return(_layerSprites.ContainsKey(Int(a, 0)) ? 1 : 0);
 
@@ -728,6 +762,22 @@ public partial class ScenePlayer
                 string file = name;
                 Add(file, () => LoadScript(file));
             }
+        }
+    }
+
+    private static float OriginalVolumeDb(int volume) =>
+        volume <= 0 ? -60f : Mathf.LinearToDb(Math.Min(volume, 100) / 100f);
+
+    private void FadeVolume(AudioStreamPlayer player, int time, int volume)
+    {
+        float target = OriginalVolumeDb(volume);
+        if (EffectTween(player, "volume_db", time) is { } tween)
+        {
+            tween.TweenProperty(player, "volume_db", target, (time & 0xFFFF) / 100.0);
+        }
+        else
+        {
+            player.VolumeDb = target;
         }
     }
 

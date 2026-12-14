@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using MajiRemake.Game;
@@ -64,7 +65,15 @@ public partial class GameLauncher : Control
         public float Open { get; set; }
     }
 
-    private readonly List<Entry> _entries = new();
+    private List<Entry> _entries = new();
+    private List<Entry> _games = null!;
+    private readonly List<Entry> _cds = new();
+    private bool _showCds;
+    private double _flipStart = -10;
+    private Button? _gamesTab;
+    private Button? _cdsTab;
+    private const float FlipStagger = 0.09f;
+    private const float FlipLength = 0.6f;
     private Control _stage = null!;
     private int _selected;
     private SystemFont _latin = null!;
@@ -90,7 +99,7 @@ public partial class GameLauncher : Control
     private string T(string english, string japanese) => _jp ? japanese : english;
 
     private string TitleOf(GameId game) =>
-        _entries.Find(e => e.Game == game) is Entry entry ? (_jp ? entry.TitleJa : entry.Title) : T("an unknown game", "不明なゲーム");
+        _games.Find(e => e.Game == game) is Entry entry ? (_jp ? entry.TitleJa : entry.Title) : T("an unknown game", "不明なゲーム");
     private Label? _settingsMessage;
     private readonly Dictionary<Entry, (Label Path, Label Status)> _settingsRows = new();
 
@@ -135,37 +144,20 @@ public partial class GameLauncher : Control
         FontFallback.Cjk(_japaneseFont);
         Theme = new Theme { DefaultFont = _latinLight, DefaultFontSize = 16 };
         AddEntries();
+        _games = _entries;
+        AddCdEntries();
         _stage = new Control { Size = Design, MouseFilter = MouseFilterEnum.Ignore };
         _stage.Draw += DrawStage;
         AddChild(_stage);
-        for (int i = 0; i < _entries.Count; i++)
+        for (int i = 0; i < _games.Count; i++)
         {
-            int index = i;
-            Entry entry = _entries[i];
-            var panel = new Control
-            {
-                ClipContents = true,
-                TextureFilter = TextureFilterEnum.LinearWithMipmaps,
-                MouseFilter = MouseFilterEnum.Stop,
-                MouseDefaultCursorShape = entry.CanStart ? CursorShape.PointingHand : CursorShape.Arrow,
-            };
-            panel.Draw += () => DrawPanel(entry);
-            panel.MouseEntered += () => _selected = index;
-            panel.GuiInput += input =>
-            {
-                if (input is InputEventMouseMotion motion)
-                {
-                    entry.PlayHover = entry.Open > 0.5f && PlayRect(panel.Size).HasPoint(motion.Position);
-                }
-                else if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
-                {
-                    _selected = index;
-                    Start(entry);
-                }
-            };
-            panel.MouseExited += () => entry.PlayHover = false;
-            entry.Panel = panel;
-            _stage.AddChild(panel);
+            CreatePanel(_games, i);
+        }
+
+        for (int i = 0; i < _cds.Count; i++)
+        {
+            CreatePanel(_cds, i);
+            _cds[i].Panel.Visible = false;
         }
 
         string last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : "";
@@ -175,14 +167,175 @@ public partial class GameLauncher : Control
         _entries[_selected].Open = 1;
         Layout();
 
-        LoadArtInBackground(_entries);
+        LoadArtInBackground(_games.Concat(_cds));
         AddSounds();
         AddTopBar();
+        AddTabs();
         _soundedSelection = _selected;
 
         if (FileAccess.FileExists(ScenePlayer.RunFile) || FileAccess.FileExists(ScenePlayer.ResumeFile))
         {
             Callable.From(() => OpenGameWindow(null, "Majikoi!")).CallDeferred();
+        }
+    }
+
+    private void CreatePanel(List<Entry> list, int index)
+    {
+        Entry entry = list[index];
+        var panel = new Control
+        {
+            ClipContents = true,
+            TextureFilter = TextureFilterEnum.LinearWithMipmaps,
+            MouseFilter = MouseFilterEnum.Stop,
+            MouseDefaultCursorShape = entry.CanStart ? CursorShape.PointingHand : CursorShape.Arrow,
+        };
+        panel.Draw += () => DrawPanel(entry);
+        panel.MouseEntered += () =>
+        {
+            if (list == _entries)
+            {
+                _selected = index;
+            }
+        };
+        panel.GuiInput += input =>
+        {
+            if (list != _entries)
+            {
+                return;
+            }
+
+            if (input is InputEventMouseMotion motion)
+            {
+                entry.PlayHover = entry.Open > 0.5f && PlayRect(panel.Size).HasPoint(motion.Position);
+            }
+            else if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+            {
+                _selected = index;
+                Start(entry);
+            }
+        };
+        panel.MouseExited += () => entry.PlayHover = false;
+        entry.Panel = panel;
+        _stage.AddChild(panel);
+    }
+
+    private void AddCdEntries()
+    {
+        var colours = new[]
+        {
+            (new Color("#3a1030"), new Color("#c2457f")),
+            (new Color("#102a3a"), new Color("#3f8fc2")),
+            (new Color("#2a3a10"), new Color("#86b33a")),
+            (new Color("#3a2a10"), new Color("#c28d3f")),
+            (new Color("#24103a"), new Color("#8a55c9")),
+        };
+        for (int n = 1; n <= 5; n++)
+        {
+            int number = n;
+            GameId game = GameId.DramaCd1 + n - 1;
+            bool ready = n <= 5;
+            _cds.Add(new Entry
+            {
+                Title = $"Drama CD Vol.{n}", TitleJa = $"ドラマCD Vol.{n}",
+                Subtitle = $"真剣で私に恋しなさい！ドラマＣＤ Vol.{n}", Mark = $"CD{n}",
+                Deep = colours[n - 1].Item1, Light = colours[n - 1].Item2,
+                ArtArchive = n <= 5 ? "Stand" : null,
+                ArtFile = n switch { 1 => "S01_MOMO_0_05A_00_00_N.png", 2 => "S02_KAZU_0_05A_00_00_N.png", 3 => "S03_MIYA_0_05A_00_00_N.png", 4 => "S05_CHRI_0_05A_00_00_N.png", 5 => "S04_YUKI_0_00A_00_00_N.png", _ => null },
+                Game = ready ? game : GameId.Unknown,
+                Find = ready ? () => GameData.FindDramaCdDirectory(number) : null,
+                Directory = ready ? Verified(game, GameData.FindDramaCdDirectory(number)) : null,
+                Playable = ready,
+                Missing = ready ? "Not installed" : "Coming soon",
+                MissingJa = ready ? "未インストール" : "準備中",
+            });
+        }
+    }
+
+    private void AddTabs()
+    {
+        _gamesTab = MakeButton(T("Games", "ゲーム"), new Vector2(120, 36), true);
+        _cdsTab = MakeButton(T("Drama CDs", "ドラマCD"), new Vector2(140, 36), true);
+        _gamesTab.ButtonPressed = !_showCds;
+        _cdsTab.ButtonPressed = _showCds;
+        _gamesTab.Pressed += () => SwitchTab(false);
+        _cdsTab.Pressed += () => SwitchTab(true);
+        _stage.AddChild(_gamesTab);
+        _stage.AddChild(_cdsTab);
+        PlaceTabs();
+    }
+
+    private void PlaceTabs()
+    {
+        if (_gamesTab == null || _cdsTab == null)
+        {
+            return;
+        }
+
+        float y = BandTop + BandHeight + (_portrait ? 2 : 22);
+        _gamesTab.Position = new Vector2(BandLeft, y);
+        _cdsTab.Position = new Vector2(BandLeft + _gamesTab.Size.X + 10, y);
+        _gamesTab.Text = T("Games", "ゲーム");
+        _cdsTab.Text = T("Drama CDs", "ドラマCD");
+    }
+
+    private void SwitchTab(bool cds)
+    {
+        if (_gamesTab != null && _cdsTab != null)
+        {
+            _gamesTab.ButtonPressed = !cds;
+            _cdsTab.ButtonPressed = cds;
+        }
+
+        if (cds == _showCds || _time - _flipStart < FlipStagger * Math.Max(_games.Count, _cds.Count) + FlipLength)
+        {
+            if (_gamesTab != null && _cdsTab != null)
+            {
+                _gamesTab.ButtonPressed = !_showCds;
+                _cdsTab.ButtonPressed = _showCds;
+            }
+
+            return;
+        }
+
+        _showCds = cds;
+        _entries = cds ? _cds : _games;
+        _selected = 0;
+        foreach (Entry entry in _entries)
+        {
+            entry.PlayHover = false;
+        }
+
+        _flipStart = _time;
+        PlaySound(_hoverSound);
+    }
+
+    private void ApplyFlip()
+    {
+        List<Entry> previous = _showCds ? _games : _cds;
+        float elapsed = (float)(_time - _flipStart);
+        int count = Math.Max(_entries.Count, previous.Count);
+        for (int i = 0; i < count; i++)
+        {
+            float progress = Mathf.Clamp((elapsed - FlipStagger * i) / FlipLength, 0f, 1f);
+            float grow = 1f + 0.15f * Mathf.Sin(progress * Mathf.Pi);
+            float turn = Mathf.Abs(Mathf.Cos(progress * Mathf.Pi));
+            if (i < previous.Count)
+            {
+                Control panel = previous[i].Panel;
+                panel.Visible = progress < 0.5f;
+                panel.PivotOffset = panel.Size / 2;
+                panel.Scale = new Vector2(grow * turn, grow);
+                panel.ZIndex = progress > 0f && progress < 1f ? 1 : 0;
+            }
+
+            if (i < _entries.Count)
+            {
+                Control panel = _entries[i].Panel;
+                panel.Visible = progress >= 0.5f;
+                panel.PivotOffset = panel.Size / 2;
+                panel.Scale = progress >= 1f ? Vector2.One : new Vector2(grow * Math.Max(turn, 0.001f), grow);
+                panel.ZIndex = progress > 0f && progress < 1f ? 1 : 0;
+            }
         }
     }
 
@@ -266,6 +419,12 @@ public partial class GameLauncher : Control
         }
 
         float step = Mathf.Min(1f, (float)delta * 12f);
+        List<Entry> hidden = _showCds ? _games : _cds;
+        foreach (Entry entry in hidden)
+        {
+            entry.Open += (0f - entry.Open) * step;
+        }
+
         for (int i = 0; i < _entries.Count; i++)
         {
             Entry entry = _entries[i];
@@ -288,7 +447,12 @@ public partial class GameLauncher : Control
         Layout();
         QueueRedraw();
         _stage.QueueRedraw();
-        foreach (Entry entry in _entries)
+        foreach (Entry entry in _games)
+        {
+            entry.Panel.QueueRedraw();
+        }
+
+        foreach (Entry entry in _cds)
         {
             entry.Panel.QueueRedraw();
         }
@@ -311,19 +475,35 @@ public partial class GameLauncher : Control
         _stage.Position = ((window - design * scale) / 2).Floor();
         FitOverlay();
 
+        if (portrait != _lastTabsPortrait)
+        {
+            _lastTabsPortrait = portrait;
+            PlaceTabs();
+        }
+
+        LayoutList(_games);
+        LayoutList(_cds);
+        SlideIn();
+        ApplyFlip();
+    }
+
+    private bool _lastTabsPortrait;
+
+    private void LayoutList(List<Entry> list)
+    {
         float open = 0;
-        foreach (Entry entry in _entries)
+        foreach (Entry entry in list)
         {
             open += entry.Open;
         }
 
-        int count = _entries.Count;
+        int count = list.Count;
         if (_portrait)
         {
             float tall = BandHeight - Gap * (count - 1);
             float shut = (tall - OpenHeight * open) / (count - open);
             float y = BandTop;
-            foreach (Entry entry in _entries)
+            foreach (Entry entry in list)
             {
                 float height = shut + (OpenHeight - shut) * entry.Open;
                 entry.Panel.Position = new Vector2(BandLeft, y);
@@ -337,12 +517,25 @@ public partial class GameLauncher : Control
         float room = BandWidth - Gap * (count - 1);
         float closed = (room - OpenWidth * open) / (count - open);
         float x = BandLeft;
-        foreach (Entry entry in _entries)
+        foreach (Entry entry in list)
         {
             float width = closed + (OpenWidth - closed) * entry.Open;
             entry.Panel.Position = new Vector2(x, BandTop);
             entry.Panel.Size = new Vector2(width, BandHeight);
             x += width + Gap;
+        }
+    }
+
+    private void SlideIn()
+    {
+        const float delay = 0.15f, stagger = 0.07f, length = 0.55f;
+        for (int i = 0; i < _entries.Count; i++)
+        {
+            Control panel = _entries[i].Panel;
+            float progress = Mathf.Clamp(((float)_time - delay - stagger * i) / length, 0f, 1f);
+            float eased = 1f - Mathf.Pow(1f - progress, 3f);
+            panel.Position -= new Vector2((1f - eased) * (panel.Position.X + panel.Size.X + 40), 0);
+            panel.Modulate = new Color(1, 1, 1, eased);
         }
     }
 
@@ -402,6 +595,11 @@ public partial class GameLauncher : Control
         for (int i = 0; i < _entries.Count; i++)
         {
             Entry entry = _entries[i];
+            if (!entry.Panel.Visible || entry.Panel.Scale != Vector2.One)
+            {
+                continue;
+            }
+
             var rect = new Rect2(entry.Panel.Position, entry.Panel.Size);
             _stage.DrawRect(new Rect2(rect.Position + new Vector2(7, 8), rect.Size), new Color(0, 0, 0, 0.45f));
             if (entry.Open > 0.01f)
@@ -860,6 +1058,7 @@ public partial class GameLauncher : Control
 
     private void UpdateLanguageButtons()
     {
+        PlaceTabs();
         bool japanese = GameIdentity.PreferredLanguage == LanguagePacks.Japanese;
         _japanese.SetPressedNoSignal(japanese);
         _english.SetPressedNoSignal(!japanese);
@@ -1113,12 +1312,19 @@ public partial class GameLauncher : Control
         heading.AddThemeFontSizeOverride("font_size", 18);
         column.AddChild(heading);
 
-        var grid = new GridContainer { Columns = 4 };
+        var scroller = new ScrollContainer
+        {
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            CustomMinimumSize = new Vector2(0, 120),
+        };
+        column.AddChild(scroller);
+        var grid = new GridContainer { Columns = 4, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 16);
         grid.AddThemeConstantOverride("v_separation", 8);
-        column.AddChild(grid);
+        scroller.AddChild(grid);
         _settingsRows.Clear();
-        foreach (Entry entry in _entries)
+        foreach (Entry entry in _games.Concat(_cds))
         {
             if (entry.Game == GameId.Unknown)
             {
@@ -1154,7 +1360,6 @@ public partial class GameLauncher : Control
 
         _settingsMessage = new Label { Text = "", Modulate = new Color(1, 0.85f, 0.55f) };
         column.AddChild(_settingsMessage);
-        column.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
         var bottom = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         Button close = MakeButton(T("Close", "閉じる"), new Vector2(110, 40));
         close.Pressed += CloseSettings;

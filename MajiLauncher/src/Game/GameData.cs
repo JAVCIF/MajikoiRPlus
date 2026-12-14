@@ -165,8 +165,30 @@ public sealed class GameData : IDisposable
     public static bool IsOriginal { get; private set; }
 
     public static bool IsOriginalGame(string directory) =>
+        DramaCdNumber(directory) > 0 ||
         Nexas.Pac.GamePath.Exists(directory, "Majikoi.exe") &&
         System.IO.Directory.GetFiles(directory, "MajikoiS*.exe", Nexas.Pac.GamePath.AnyCase).Length == 0;
+
+    public static int DramaCdNumber(string? directory)
+    {
+        if (string.IsNullOrEmpty(directory) || !System.IO.Directory.Exists(directory))
+        {
+            return 0;
+        }
+
+        for (int n = 1; n <= 5; n++)
+        {
+            if (Nexas.Pac.GamePath.Exists(directory, $"まじこいドラマＣＤ Vol.{n}.exe") ||
+                Nexas.Pac.GamePath.Exists(directory, $"まじこいドラマＣＤ Vol.{n}.EXE"))
+            {
+                return n;
+            }
+        }
+
+        return 0;
+    }
+
+    public static string? FindDramaCdDirectory(int number) => GameIdentity.ChosenDirectory(GameId.DramaCd1 + number - 1);
 
     public static bool IsA1 { get; private set; }
 
@@ -304,11 +326,11 @@ public sealed class GameData : IDisposable
         IsA3 = !IsOriginal && IsA3Game(directory);
         IsA2 = !IsOriginal && IsA2Game(directory);
         IsA1 = !IsOriginal && (IsA1Game(directory) || IsA2 || IsA3 || IsA4 || IsA5 || IsPlus);
-        if (IsOriginal)
+        if (IsOriginal && DramaCdNumber(directory) == 0)
         {
             language = null;
         }
-        else
+        else if (!IsOriginal)
         {
             LanguagePacks.StoreEnglish(directory);
         }

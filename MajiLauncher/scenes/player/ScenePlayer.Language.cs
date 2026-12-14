@@ -75,6 +75,8 @@ public partial class ScenePlayer
         StartGame();
     }
 
+    private const string LanguageSwitchSlot = "user://maji_language_switch.sav";
+
     private void SwitchLanguage(string language)
     {
         if (_system.Language == language)
@@ -85,7 +87,10 @@ public partial class ScenePlayer
         string resume = "title";
         if (_vm != null && !IsSystemScript(_vm.ScriptName) && CanSave)
         {
-            resume = JsonSerializer.Serialize(CaptureSave(), SaveJson.Default.SaveData);
+            string languageSlot = ProjectSettings.GlobalizePath(LanguageSwitchSlot);
+            resume = _originalGame && !SFormatGame && WriteOriginalSlot(0, null, languageSlot)
+                ? JsonSerializer.Serialize(new SaveData { OgFile = languageSlot }, SaveJson.Default.SaveData)
+                : JsonSerializer.Serialize(CaptureSave(), SaveJson.Default.SaveData);
         }
 
         using (var file = FileAccess.Open(ResumeFile, FileAccess.ModeFlags.Write))

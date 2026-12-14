@@ -66,6 +66,7 @@ public partial class ScenePlayer
         string own = game switch
         {
             GameId.Original => "user://original/Save",
+            >= GameId.DramaCd1 and <= GameId.DramaCd5 => $"user://dramacd{game - GameId.DramaCd1 + 1}/Save",
             GameId.Plus => "user://plus/Save",
             GameId.A5 => "user://a5/Save",
             GameId.A4 => "user://a4/Save",

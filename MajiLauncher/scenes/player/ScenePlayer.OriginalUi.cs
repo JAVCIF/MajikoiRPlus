@@ -156,10 +156,13 @@ public partial class ScenePlayer
     {
         string name = _game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0].Length > 13 &&
                       _game.SystemTable.Rows[0][13] is string s && s.Length > 0 ? s : "MotoyaLMaruM";
+        string? ogDirectory = MajiRemake.Game.GameIdentity.ChosenDirectory(MajiRemake.Game.GameId.Original);
         foreach (string file in _gameDirectory == null ? Array.Empty<string>() : new[]
                  {
                      Nexas.Pac.GamePath.Resolve(_gameDirectory, "font", name + ".ttf"),
                      Nexas.Pac.GamePath.Resolve(_gameDirectory, "font", name + ".otf"),
+                     ogDirectory == null ? "" : Nexas.Pac.GamePath.Resolve(ogDirectory, "font", name + ".ttf"),
+                     ogDirectory == null ? "" : Nexas.Pac.GamePath.Resolve(ogDirectory, "font", name + ".otf"),
                      Nexas.Pac.GamePath.Resolve(_gameDirectory, name + ".ttf"),
                  })
         {
@@ -301,10 +304,12 @@ public partial class ScenePlayer
 
         float[] pageTop = _ogPageTop;
         float y = 0;
+        var pictures = new TextureRect[4];
         for (int page = 0; page < 4; page++)
         {
             pageTop[page] = y;
             TextureRect picture = UiPicture(sheet, SystemInt(233 + page, 68 + page), new Vector2(0, y));
+            pictures[page] = picture;
             y += picture.Texture?.GetHeight() ?? 600;
         }
 
@@ -371,7 +376,22 @@ public partial class ScenePlayer
         AddOriginalColorNames(sheet, pageTop[1]);
         AddOriginalFontName(sheet, pageTop[1]);
 
-        AddTextSizeRowOriginal(sheet, pageTop[1], () => OpenOriginalConfig(onClosed));
+        if (DramaCdConfig)
+        {
+            float added = AddDramaCdConfigRows(sheet, pictures[1], pageTop[1], () => OpenOriginalConfig(onClosed));
+            for (int page = 2; page < 4; page++)
+            {
+                pageTop[page] += added;
+            }
+
+            sheetHeight += added;
+            maxScroll = Math.Max(0, sheetHeight - OriginalViewHeight);
+            _ogConfigScroll = Mathf.Clamp(_ogConfigScroll, 0, maxScroll);
+        }
+        else
+        {
+            AddTextSizeRowOriginal(sheet, pageTop[1], () => OpenOriginalConfig(onClosed));
+        }
 
         var scrollBar = new Control { Position = new Vector2(770, OriginalViewTop), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(scrollBar);
