@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using MajiRemake.Game;
+using MajiRemake.CardBattle;
 using MajiRemake.Mahjong;
 using MajiRemake.Player;
 using Nexas.Formats;
@@ -17,7 +18,7 @@ public partial class GameLauncher : Control
 
     private static readonly Vector2 Design = new(1280, 720);
     private static readonly Vector2I GameSize = new(800, 600);
-    private static readonly Vector2I MahjongSize = new(1280, 720);
+    private static readonly Vector2I ExtraSize = new(1280, 720);
 
     private static readonly Vector2 PortraitDesign = new(720, 1280);
 
@@ -173,6 +174,7 @@ public partial class GameLauncher : Control
         for (int i = 0; i < _extras.Count; i++)
         {
             CreatePanel(_extras, i);
+            _extras[i].Open = 1;
             _extras[i].Panel.Visible = false;
         }
 
@@ -208,7 +210,7 @@ public partial class GameLauncher : Control
         panel.Draw += () => DrawPanel(entry);
         panel.MouseEntered += () =>
         {
-            if (list == _entries)
+            if (list == _entries && list != _extras)
             {
                 _selected = index;
             }
@@ -222,11 +224,15 @@ public partial class GameLauncher : Control
 
             if (input is InputEventMouseMotion motion)
             {
-                entry.PlayHover = entry.Open > 0.5f && PlayRect(panel.Size).HasPoint(motion.Position);
+                entry.PlayHover = list != _extras && entry.Open > 0.5f && PlayRect(panel.Size).HasPoint(motion.Position);
             }
             else if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
             {
-                _selected = index;
+                if (list != _extras)
+                {
+                    _selected = index;
+                }
+
                 Start(entry);
             }
         };
@@ -275,6 +281,13 @@ public partial class GameLauncher : Control
             Scene = MahjongGame.ScenePath, Directory = MahjongPack.Exists ? MahjongPack.Folder : null,
             ArtArchive = "Mahjong", ArtFile = "MahjongGACK1_gtf.png", ArtRegion = new Rect2I(578, 8, 290, 444),
             Deep = new Color("#0c3a22"), Light = new Color("#2f9a5c"),
+        });
+        _extras.Add(new Entry
+        {
+            Title = "Kawakami Taisen", TitleJa = "川神大戦", Subtitle = "川神大戦", Mark = "戦",
+            Scene = CardBattleGame.ScenePath, Directory = CardBattlePack.Exists ? CardBattlePack.Folder : null,
+            ArtArchive = "CardBattle", ArtFile = "LauncherKOYU.png",
+            Deep = new Color("#4a0d12"), Light = new Color("#d9652b"),
         });
     }
 
@@ -447,7 +460,7 @@ public partial class GameLauncher : Control
         }
 
         float step = Mathf.Min(1f, (float)delta * 12f);
-        foreach (Entry entry in AllEntries.Except(_entries))
+        foreach (Entry entry in AllEntries.Except(_entries).Except(_extras))
         {
             entry.Open += (0f - entry.Open) * step;
         }
@@ -455,7 +468,7 @@ public partial class GameLauncher : Control
         for (int i = 0; i < _entries.Count; i++)
         {
             Entry entry = _entries[i];
-            float target = i == _selected ? 1f : 0f;
+            float target = _entries == _extras || i == _selected ? 1f : 0f;
             entry.Open += (target - entry.Open) * step;
             if (Mathf.Abs(target - entry.Open) < 0.001f)
             {
@@ -514,6 +527,12 @@ public partial class GameLauncher : Control
 
     private void LayoutList(List<Entry> list)
     {
+        if (list == _extras)
+        {
+            LayoutEqual(list);
+            return;
+        }
+
         float open = 0;
         foreach (Entry entry in list)
         {
@@ -553,6 +572,19 @@ public partial class GameLauncher : Control
             entry.Panel.Position = new Vector2(x, BandTop);
             entry.Panel.Size = new Vector2(width, BandHeight);
             x += width + Gap;
+        }
+    }
+
+    private void LayoutEqual(List<Entry> list)
+    {
+        int count = Math.Max(1, list.Count);
+        Vector2 size = _portrait
+            ? new Vector2(BandWidth, Math.Min(OpenHeight, (BandHeight - Gap * (count - 1)) / count))
+            : new Vector2(Math.Min(OpenWidth, (BandWidth - Gap * (count - 1)) / count), BandHeight);
+        for (int i = 0; i < list.Count; i++)
+        {
+            list[i].Panel.Position = new Vector2(BandLeft, BandTop) + (_portrait ? new Vector2(0, (size.Y + Gap) * i) : new Vector2((size.X + Gap) * i, 0));
+            list[i].Panel.Size = size;
         }
     }
 
@@ -632,7 +664,7 @@ public partial class GameLauncher : Control
 
             var rect = new Rect2(entry.Panel.Position, entry.Panel.Size);
             _stage.DrawRect(new Rect2(rect.Position + new Vector2(7, 8), rect.Size), new Color(0, 0, 0, 0.45f));
-            if (entry.Open > 0.01f)
+            if (entry.Open > 0.01f && _entries != _extras)
             {
                 float pulse = 0.55f + 0.25f * Mathf.Sin((float)_time * 3f);
                 Color glow = entry.Light.Lightened(0.4f);
@@ -679,7 +711,7 @@ public partial class GameLauncher : Control
             new Color(1, 1, 1, 0.08f));
 
         float markSize = entry.Mark.Length > 1 ? 230 : 320;
-        Font markFont = entry.Mark is "真" or "麻" ? _japaneseFont : _latin;
+        Font markFont = entry.Mark is "真" or "麻" or "戦" ? _japaneseFont : _latin;
         panel.DrawString(markFont, new Vector2(inner.Position.X - 10, inner.End.Y - 20), entry.Mark, HorizontalAlignment.Left, -1, (int)markSize, new Color(1, 1, 1, 0.12f));
 
         float open = entry.Open;
@@ -894,7 +926,9 @@ public partial class GameLauncher : Control
 
     private static Image? LoadArt(string directory, string archiveName, string file)
     {
-        string? path = directory == MahjongPack.Folder ? MahjongPack.Locate() : System.IO.Path.Combine(directory, archiveName + ".pac");
+        string? path = directory == MahjongPack.Folder ? MahjongPack.Locate()
+            : directory == CardBattlePack.Folder ? CardBattlePack.Locate()
+            : System.IO.Path.Combine(directory, archiveName + ".pac");
         if (!System.IO.File.Exists(path))
         {
             return null;
@@ -1721,18 +1755,22 @@ public partial class GameLauncher : Control
             return;
         }
 
-        Window window = OpenWindow(entry.Title, MahjongSize, scene);
+        Window window = OpenWindow(entry.Title, ExtraSize, scene);
         Rect2I usable = DisplayServer.ScreenGetUsableRect(GetTree().Root.CurrentScreen);
-        float fit = Mathf.Min(1f, Mathf.Min(usable.Size.X * 0.9f / MahjongSize.X, usable.Size.Y * 0.9f / MahjongSize.Y));
+        float fit = Mathf.Min(1f, Mathf.Min(usable.Size.X * 0.9f / ExtraSize.X, usable.Size.Y * 0.9f / ExtraSize.Y));
         if (fit < 1f)
         {
-            window.Size = new Vector2I((int)(MahjongSize.X * fit), (int)(MahjongSize.Y * fit));
+            window.Size = new Vector2I((int)(ExtraSize.X * fit), (int)(ExtraSize.Y * fit));
             window.MoveToCenter();
         }
 
         if (window.GetChild(0) is MahjongGame game)
         {
             game.Closed += window.QueueFree;
+        }
+        else if (window.GetChild(0) is CardBattleGame battle)
+        {
+            battle.Closed += window.QueueFree;
         }
     }
 

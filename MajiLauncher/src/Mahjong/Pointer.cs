@@ -297,7 +297,6 @@ public static partial class Mj
         }
     }
 
-    public static bool MovesSideways() { int menu = Menu(); return menu == MenuHand || menu == MenuOpponents; }
 
     public static bool OnTitle() { return Menu() == MenuTitle; }
 }

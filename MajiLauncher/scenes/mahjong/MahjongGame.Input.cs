@@ -173,7 +173,7 @@ public partial class MahjongGame
                 mouseTravel += motion.Relative.Length();
                 if (device == Device.Desktop && mouseLast || mouseTravel > AllowanceForShake) UseMouse();
                 break;
-            case InputEventMouseButton { Pressed: true } button:
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } button:
                 UseMouse();
                 MouseButtonDown(button.ButtonIndex);
                 break;
@@ -184,8 +184,6 @@ public partial class MahjongGame
     {
         switch (button)
         {
-            case MouseButton.WheelUp: latched |= Mj.MovesSideways() ? Mj.PadLeft : Mj.PadUp; break;
-            case MouseButton.WheelDown: latched |= Mj.MovesSideways() ? Mj.PadRight : Mj.PadDown; break;
             case MouseButton.Right: latched |= Mj.PadCross; break;
             case MouseButton.Left:
                 pointer = ToGame(GetLocalMousePosition());
