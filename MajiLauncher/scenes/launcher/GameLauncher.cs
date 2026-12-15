@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using MajiRemake.Game;
+using MajiRemake.Mahjong;
 using MajiRemake.Player;
 using Nexas.Formats;
 using Nexas.Pac;
@@ -16,6 +17,7 @@ public partial class GameLauncher : Control
 
     private static readonly Vector2 Design = new(1280, 720);
     private static readonly Vector2I GameSize = new(800, 600);
+    private static readonly Vector2I MahjongSize = new(1280, 720);
 
     private static readonly Vector2 PortraitDesign = new(720, 1280);
 
@@ -54,6 +56,8 @@ public partial class GameLauncher : Control
         public string? ArtArchive { get; init; }
         public string? ArtFile { get; init; }
         public int? FaceX { get; init; }
+        public Rect2I? ArtRegion { get; init; }
+        public string? Scene { get; init; }
         public Texture2D? Art { get; set; }
         public float ArtFocus { get; set; } = 0.5f;
         public float ArtFade { get; set; }
@@ -68,10 +72,12 @@ public partial class GameLauncher : Control
     private List<Entry> _entries = new();
     private List<Entry> _games = null!;
     private readonly List<Entry> _cds = new();
-    private bool _showCds;
+    private readonly List<Entry> _extras = new();
+    private List<Entry> _previous = null!;
     private double _flipStart = -10;
     private Button? _gamesTab;
     private Button? _cdsTab;
+    private Button? _extrasTab;
     private const float FlipStagger = 0.09f;
     private const float FlipLength = 0.6f;
     private Control _stage = null!;
@@ -97,6 +103,8 @@ public partial class GameLauncher : Control
     private bool _soundEffects = true;
 
     private string T(string english, string japanese) => _jp ? japanese : english;
+
+    private IEnumerable<Entry> AllEntries => _games.Concat(_cds).Concat(_extras);
 
     private string TitleOf(GameId game) =>
         _games.Find(e => e.Game == game) is Entry entry ? (_jp ? entry.TitleJa : entry.Title) : T("an unknown game", "不明なゲーム");
@@ -146,6 +154,8 @@ public partial class GameLauncher : Control
         AddEntries();
         _games = _entries;
         AddCdEntries();
+        AddExtraEntries();
+        _previous = _cds;
         _stage = new Control { Size = Design, MouseFilter = MouseFilterEnum.Ignore };
         _stage.Draw += DrawStage;
         AddChild(_stage);
@@ -160,6 +170,12 @@ public partial class GameLauncher : Control
             _cds[i].Panel.Visible = false;
         }
 
+        for (int i = 0; i < _extras.Count; i++)
+        {
+            CreatePanel(_extras, i);
+            _extras[i].Panel.Visible = false;
+        }
+
         string last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : "";
         int lastIndex = _entries.FindIndex(e => e.Directory != null && e.Directory == last);
         int firstInstalled = _entries.FindIndex(e => e.Directory != null);
@@ -167,7 +183,7 @@ public partial class GameLauncher : Control
         _entries[_selected].Open = 1;
         Layout();
 
-        LoadArtInBackground(_games.Concat(_cds));
+        LoadArtInBackground(AllEntries);
         AddSounds();
         AddTopBar();
         AddTabs();
@@ -251,67 +267,79 @@ public partial class GameLauncher : Control
         }
     }
 
+    private void AddExtraEntries()
+    {
+        _extras.Add(new Entry
+        {
+            Title = "Mahjong", TitleJa = "麻雀", Subtitle = "まじこい麻雀", Mark = "麻",
+            Scene = MahjongGame.ScenePath, Directory = MahjongPack.Exists ? MahjongPack.Folder : null,
+            ArtArchive = "Mahjong", ArtFile = "MahjongGACK1_gtf.png", ArtRegion = new Rect2I(578, 8, 290, 444),
+            Deep = new Color("#0c3a22"), Light = new Color("#2f9a5c"),
+        });
+    }
+
     private void AddTabs()
     {
         _gamesTab = MakeButton(T("Games", "ゲーム"), new Vector2(120, 36), true);
         _cdsTab = MakeButton(T("Drama CDs", "ドラマCD"), new Vector2(140, 36), true);
-        _gamesTab.ButtonPressed = !_showCds;
-        _cdsTab.ButtonPressed = _showCds;
-        _gamesTab.Pressed += () => SwitchTab(false);
-        _cdsTab.Pressed += () => SwitchTab(true);
+        _extrasTab = MakeButton(T("Extras", "エクストラ"), new Vector2(120, 36), true);
+        _gamesTab.Pressed += () => SwitchTab(_games);
+        _cdsTab.Pressed += () => SwitchTab(_cds);
+        _extrasTab.Pressed += () => SwitchTab(_extras);
         _stage.AddChild(_gamesTab);
         _stage.AddChild(_cdsTab);
+        _stage.AddChild(_extrasTab);
+        MarkTabs();
         PlaceTabs();
     }
 
     private void PlaceTabs()
     {
-        if (_gamesTab == null || _cdsTab == null)
+        if (_gamesTab == null || _cdsTab == null || _extrasTab == null)
         {
             return;
         }
 
         float y = BandTop + BandHeight + (_portrait ? 2 : 22);
         _gamesTab.Position = new Vector2(BandLeft, y);
-        _cdsTab.Position = new Vector2(BandLeft + _gamesTab.Size.X + 10, y);
+        _cdsTab.Position = new Vector2(_gamesTab.Position.X + _gamesTab.Size.X + 10, y);
+        _extrasTab.Position = new Vector2(_cdsTab.Position.X + _cdsTab.Size.X + 10, y);
         _gamesTab.Text = T("Games", "ゲーム");
         _cdsTab.Text = T("Drama CDs", "ドラマCD");
+        _extrasTab.Text = T("Extras", "エクストラ");
     }
 
-    private void SwitchTab(bool cds)
+    private void MarkTabs()
     {
-        if (_gamesTab != null && _cdsTab != null)
-        {
-            _gamesTab.ButtonPressed = !cds;
-            _cdsTab.ButtonPressed = cds;
-        }
+        _gamesTab?.SetPressedNoSignal(_entries == _games);
+        _cdsTab?.SetPressedNoSignal(_entries == _cds);
+        _extrasTab?.SetPressedNoSignal(_entries == _extras);
+    }
 
-        if (cds == _showCds || _time - _flipStart < FlipStagger * Math.Max(_games.Count, _cds.Count) + FlipLength)
+    private void SwitchTab(List<Entry> list)
+    {
+        if (list == _entries || _time - _flipStart < FlipStagger * Math.Max(_previous.Count, _entries.Count) + FlipLength)
         {
-            if (_gamesTab != null && _cdsTab != null)
-            {
-                _gamesTab.ButtonPressed = !_showCds;
-                _cdsTab.ButtonPressed = _showCds;
-            }
-
+            MarkTabs();
             return;
         }
 
-        _showCds = cds;
-        _entries = cds ? _cds : _games;
+        _previous = _entries;
+        _entries = list;
         _selected = 0;
         foreach (Entry entry in _entries)
         {
             entry.PlayHover = false;
         }
 
+        MarkTabs();
         _flipStart = _time;
         PlaySound(_hoverSound);
     }
 
     private void ApplyFlip()
     {
-        List<Entry> previous = _showCds ? _games : _cds;
+        List<Entry> previous = _previous;
         float elapsed = (float)(_time - _flipStart);
         int count = Math.Max(_entries.Count, previous.Count);
         for (int i = 0; i < count; i++)
@@ -419,8 +447,7 @@ public partial class GameLauncher : Control
         }
 
         float step = Mathf.Min(1f, (float)delta * 12f);
-        List<Entry> hidden = _showCds ? _games : _cds;
-        foreach (Entry entry in hidden)
+        foreach (Entry entry in AllEntries.Except(_entries))
         {
             entry.Open += (0f - entry.Open) * step;
         }
@@ -447,12 +474,7 @@ public partial class GameLauncher : Control
         Layout();
         QueueRedraw();
         _stage.QueueRedraw();
-        foreach (Entry entry in _games)
-        {
-            entry.Panel.QueueRedraw();
-        }
-
-        foreach (Entry entry in _cds)
+        foreach (Entry entry in AllEntries)
         {
             entry.Panel.QueueRedraw();
         }
@@ -483,6 +505,7 @@ public partial class GameLauncher : Control
 
         LayoutList(_games);
         LayoutList(_cds);
+        LayoutList(_extras);
         SlideIn();
         ApplyFlip();
     }
@@ -498,6 +521,13 @@ public partial class GameLauncher : Control
         }
 
         int count = list.Count;
+        if (count == 1)
+        {
+            list[0].Panel.Position = new Vector2(BandLeft, BandTop);
+            list[0].Panel.Size = _portrait ? new Vector2(BandWidth, OpenHeight) : new Vector2(OpenWidth, BandHeight);
+            return;
+        }
+
         if (_portrait)
         {
             float tall = BandHeight - Gap * (count - 1);
@@ -649,7 +679,7 @@ public partial class GameLauncher : Control
             new Color(1, 1, 1, 0.08f));
 
         float markSize = entry.Mark.Length > 1 ? 230 : 320;
-        Font markFont = entry.Mark == "真" ? _japaneseFont : _latin;
+        Font markFont = entry.Mark is "真" or "麻" ? _japaneseFont : _latin;
         panel.DrawString(markFont, new Vector2(inner.Position.X - 10, inner.End.Y - 20), entry.Mark, HorizontalAlignment.Left, -1, (int)markSize, new Color(1, 1, 1, 0.12f));
 
         float open = entry.Open;
@@ -799,12 +829,12 @@ public partial class GameLauncher : Control
 
     private void LoadArtInBackground(IEnumerable<Entry> entries)
     {
-        var jobs = new List<(Entry Entry, string Directory, string Archive, string File, int? FaceX)>();
+        var jobs = new List<(Entry Entry, string Directory, string Archive, string File, int? FaceX, Rect2I? Region)>();
         foreach (Entry entry in entries)
         {
             if (entry.Directory != null && entry.ArtArchive != null && entry.ArtFile != null)
             {
-                jobs.Add((entry, entry.Directory, entry.ArtArchive, entry.ArtFile, entry.FaceX));
+                jobs.Add((entry, entry.Directory, entry.ArtArchive, entry.ArtFile, entry.FaceX, entry.ArtRegion));
             }
         }
 
@@ -825,6 +855,11 @@ public partial class GameLauncher : Control
                 if (image == null || image.IsEmpty())
                 {
                     continue;
+                }
+
+                if (job.Region is Rect2I region)
+                {
+                    image = image.GetRegion(region);
                 }
 
                 float focus = job.FaceX is int faceX ? Mathf.Clamp(faceX / (float)image.GetWidth(), 0f, 1f) : FaceFocus(image);
@@ -859,7 +894,7 @@ public partial class GameLauncher : Control
 
     private static Image? LoadArt(string directory, string archiveName, string file)
     {
-        string path = System.IO.Path.Combine(directory, archiveName + ".pac");
+        string? path = directory == MahjongPack.Folder ? MahjongPack.Locate() : System.IO.Path.Combine(directory, archiveName + ".pac");
         if (!System.IO.File.Exists(path))
         {
             return null;
@@ -1661,6 +1696,12 @@ public partial class GameLauncher : Control
             return;
         }
 
+        if (entry.Scene != null)
+        {
+            StartExtra(entry, entry.Scene);
+            return;
+        }
+
         ScenePlayer.LaunchDirectory = entry.Directory;
         ScenePlayer.LaunchLanguage = GameIdentity.PreferredLanguage;
         if (OS.HasFeature("mobile"))
@@ -1672,14 +1713,39 @@ public partial class GameLauncher : Control
         OpenGameWindow(entry.Directory, entry.Title);
     }
 
-    private void OpenGameWindow(string? directory, string title)
+    private void StartExtra(Entry entry, string scene)
+    {
+        if (OS.HasFeature("mobile"))
+        {
+            GetTree().ChangeSceneToFile(scene);
+            return;
+        }
+
+        Window window = OpenWindow(entry.Title, MahjongSize, scene);
+        Rect2I usable = DisplayServer.ScreenGetUsableRect(GetTree().Root.CurrentScreen);
+        float fit = Mathf.Min(1f, Mathf.Min(usable.Size.X * 0.9f / MahjongSize.X, usable.Size.Y * 0.9f / MahjongSize.Y));
+        if (fit < 1f)
+        {
+            window.Size = new Vector2I((int)(MahjongSize.X * fit), (int)(MahjongSize.Y * fit));
+            window.MoveToCenter();
+        }
+
+        if (window.GetChild(0) is MahjongGame game)
+        {
+            game.Closed += window.QueueFree;
+        }
+    }
+
+    private void OpenGameWindow(string? directory, string title) => OpenWindow(title, GameSize, ScenePlayer.ScenePath);
+
+    private Window OpenWindow(string title, Vector2I size, string scene)
     {
         var window = new Window
         {
             Title = title,
-            Size = GameSize,
-            MinSize = GameSize / 2,
-            ContentScaleSize = GameSize,
+            Size = size,
+            MinSize = size / 2,
+            ContentScaleSize = size,
             ContentScaleMode = Window.ContentScaleModeEnum.CanvasItems,
             ContentScaleAspect = Window.ContentScaleAspectEnum.Keep,
             InitialPosition = Window.WindowInitialPosition.CenterMainWindowScreen,
@@ -1709,7 +1775,8 @@ public partial class GameLauncher : Control
         };
         _gameWindow = window;
         AddChild(window);
-        window.AddChild(GD.Load<PackedScene>(ScenePlayer.ScenePath).Instantiate());
+        window.AddChild(GD.Load<PackedScene>(scene).Instantiate());
         window.GrabFocus();
+        return window;
     }
 }

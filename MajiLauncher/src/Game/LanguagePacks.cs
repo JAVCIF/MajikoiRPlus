@@ -276,7 +276,7 @@ public static class LanguagePacks
         return paths;
     }
 
-    private static string? RealPath(string resource, string copy)
+    internal static string? RealPath(string resource, string copy)
     {
         string direct = ProjectSettings.GlobalizePath(resource);
         if (File.Exists(direct))
