@@ -513,10 +513,7 @@ public partial class ScenePlayer
             registers[i] = OgStateInt(state, OgRegisters + i * 4);
         }
 
-        if (Array.Exists(registers, value => value != 0))
-        {
-            registers.CopyTo(_originalRegisters, 0);
-        }
+        RestoreOriginalRegisters(registers);
 
         int background = OgStateInt(state, OgBackground);
         if (background >= 0)

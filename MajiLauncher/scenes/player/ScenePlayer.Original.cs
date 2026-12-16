@@ -100,8 +100,20 @@ public partial class ScenePlayer
         MarkVisualSeen(row);
     }
 
+    private void StopOriginalChannels(int time)
+    {
+        foreach (var (id, player) in _se)
+        {
+            if (id >= 0 && id != 99)
+            {
+                FadeOut(player, time);
+            }
+        }
+    }
+
     private void ResetOriginalScreen()
     {
+        StopOriginalChannels(0);
         CancelOriginalEffect();
         if (_originalCover != null && IsInstanceValid(_originalCover))
         {
@@ -342,10 +354,10 @@ public partial class ScenePlayer
                 PlaySe(99, Str(a, 0), false);
                 return BuiltinResult.Continue;
             case 373:
-                PlaySe(Int(a, 0), Str(a, 1), Int(a, 5) != 0);
+                PlaySe(Int(a, 0), Str(a, 1), Int(a, 5) == 0);
                 return BuiltinResult.Continue;
             case 374:
-                PlaySe(Int(a, 0), Str(a, 1), Int(a, 7) != 0);
+                PlaySe(Int(a, 0), Str(a, 1), Int(a, 7) == 0);
                 if (_se.TryGetValue(Int(a, 0), out AudioStreamPlayer? started))
                 {
                     started.VolumeDb = OriginalVolumeDb(Int(a, 3));
@@ -369,9 +381,21 @@ public partial class ScenePlayer
                 FadeVolume(_bgm, Int(a, 0), Int(a, 1));
                 return BuiltinResult.Continue;
             case 375:
-                if (_se.TryGetValue(Int(a, 0), out AudioStreamPlayer? se))
+                if (Int(a, 0) < 0)
+                {
+                    StopOriginalChannels(Int(a, 1));
+                }
+                else if (_se.TryGetValue(Int(a, 0), out AudioStreamPlayer? se))
                 {
                     FadeOut(se, Int(a, 1));
+                }
+
+                return BuiltinResult.Continue;
+
+            case 379:
+                if (Int(a, 0) >= 0 && _se.TryGetValue(Int(a, 0), out AudioStreamPlayer? cut))
+                {
+                    FadeOut(cut, 0);
                 }
 
                 return BuiltinResult.Continue;
@@ -621,7 +645,6 @@ public partial class ScenePlayer
             case 37:
             case 145:
             case 240:
-            case 379:
             case 402:
             case 105:
             case 106:

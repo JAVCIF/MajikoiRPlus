@@ -636,7 +636,7 @@ public partial class ScenePlayer
         if (_originalGame)
         {
             RestoreOriginalSlotState(data);
-            data.OgRegisters?.CopyTo(_originalRegisters, 0);
+            RestoreOriginalRegisters(data.OgRegisters);
         }
 
         _layers.Scale = new Vector2(data.CameraScaleX, data.CameraScaleY);

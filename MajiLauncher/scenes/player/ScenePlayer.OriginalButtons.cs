@@ -36,6 +36,36 @@ public partial class ScenePlayer
 
     private bool SkipBlocked => _originalGame && (_ogSkipOff || _ogInputOff);
 
+    private const int OgFirstCount = 10, OgMomoyoCount = 10, OgKazukoCount = 11;
+    private static readonly int[] OgStartCounts = { 7, 6, 2, 5, 10, 4, 4, 3, 3, 3, 4, 5, 22 };
+
+    private void RestoreOriginalRegisters(int[]? saved)
+    {
+        if (saved != null && Array.Exists(saved, value => value != 0))
+        {
+            saved.CopyTo(_originalRegisters, 0);
+        }
+        else
+        {
+            Array.Clear(_originalRegisters);
+            OgStartCounts.CopyTo(_originalRegisters, OgFirstCount);
+        }
+
+        RepairOriginalCounts(_vm?.ScriptName ?? "");
+    }
+
+    private void RepairOriginalCounts(string script)
+    {
+        if (!script.Equals("CharSelect.bin", StringComparison.OrdinalIgnoreCase) || _originalRegisters[OgKazukoCount] > 0)
+        {
+            return;
+        }
+
+        _originalRegisters[OgKazukoCount] = OgStartCounts[OgKazukoCount - OgFirstCount];
+        _originalRegisters[OgMomoyoCount] = OgStartCounts[OgMomoyoCount - OgFirstCount];
+        Log("The save had no character counts: Momoyo and Kazuko start from full.");
+    }
+
     private void ResetOriginalButtons()
     {
         _ogSelect = null;

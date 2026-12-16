@@ -407,6 +407,11 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         _game.Preload(script);
+        if (_originalGame)
+        {
+            RepairOriginalCounts(file);
+        }
+
         if (!keepScreen && !script.Legacy)
         {
             ResetScreen();
