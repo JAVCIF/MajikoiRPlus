@@ -18,6 +18,10 @@ config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="uid://b7ngxp24ea8oj"
 
+[autoload]
+
+Achievements="*res://achievements/AchievementService.cs"
+
 [display]
 
 window/size/viewport_width=1280

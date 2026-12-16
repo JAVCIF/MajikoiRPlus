@@ -1,0 +1,607 @@
+{
+  "version": 1,
+  "categories": [
+    {
+      "id": "games",
+      "title": {
+        "en": "Games",
+        "ja": "ゲーム"
+      }
+    },
+    {
+      "id": "drama_cd",
+      "title": {
+        "en": "Drama CDs",
+        "ja": "ドラマCD"
+      }
+    },
+    {
+      "id": "extras",
+      "title": {
+        "en": "Extras",
+        "ja": "エクストラ"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "majikoi",
+      "category": "games",
+      "title": {
+        "en": "Majikoi!",
+        "ja": "まじこい！"
+      },
+      "subtitle": "真剣で私に恋しなさい！",
+      "colors": [
+        "#4a0c18",
+        "#b5283b"
+      ],
+      "cover": null,
+      "achievements": [
+        {
+          "id": "mjr_000",
+          "icon": "majikoi/trop000.png",
+          "grade": "platinum",
+          "hidden": true,
+          "name": {
+            "en": "All Trophies Obtained",
+            "ja": "全てのトロフィー入手"
+          },
+          "description": {
+            "en": "Obtain every other Majikoi! achievement.",
+            "ja": "全てのトロフィーを入手"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "mjr_001",
+          "icon": "majikoi/trop001.png",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Common Route: \"Ahh~!\" END",
+            "ja": "共通ルート アッーEND"
+          },
+          "description": {
+            "en": "See the \"Ahh~!\" ending on the common route.",
+            "ja": "共通ルート アッーEND を見た"
+          }
+        },
+        {
+          "id": "mjr_002",
+          "icon": "majikoi/trop002.png",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Momoyo Route END",
+            "ja": "百代ルート END"
+          },
+          "description": {
+            "en": "See the ending of Momoyo's route.",
+            "ja": "百代ルート END を見た"
+          }
+        },
+        {
+          "id": "mjr_003",
+          "icon": "majikoi/trop003.png",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Momoyo Route: Miyako END",
+            "ja": "百代ルート 京END"
+          },
+          "description": {
+            "en": "See the Miyako ending on Momoyo's route.",
+            "ja": "百代ルート 京END を見た"
+          }
+        },
+        {
+          "id": "mjr_004",
+          "icon": "majikoi/trop004.png",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Momoyo Route: Giving Up END",
+            "ja": "百代ルート 諦めEND"
+          },
+          "description": {
+            "en": "See the \"Giving Up\" ending on Momoyo's route.",
+            "ja": "百代ルート 諦めEND を見た"
+          }
+        },
+        {
+          "id": "mjr_005",
+          "icon": "majikoi/trop005.png",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Momoyo Route BAD END",
+            "ja": "百代ルート BADEND"
+          },
+          "description": {
+            "en": "See the bad ending of Momoyo's route.",
+            "ja": "百代ルート BADEND を見た"
+          }
+        },
+        {
+          "id": "mjr_006",
+          "icon": "majikoi/trop006.png",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Kazuko Route END",
+            "ja": "一子ルート END"
+          },
+          "description": {
+            "en": "See the ending of Kazuko's route.",
+            "ja": "一子ルート END を見た"
+          }
+        },
+        {
+          "id": "mjr_007",
+          "icon": "majikoi/trop007.png",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Miyako Route END",
+            "ja": "京ルート END"
+          },
+          "description": {
+            "en": "See the ending of Miyako's route.",
+            "ja": "京ルート END を見た"
+          }
+        },
+        {
+          "id": "mjr_008",
+          "icon": "majikoi/trop008.png",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Miyako Route BAD END",
+            "ja": "京ルート BADEND"
+          },
+          "description": {
+            "en": "See the bad ending of Miyako's route.",
+            "ja": "京ルート BADEND を見た"
+          }
+        },
+        {
+          "id": "mjr_009",
+          "icon": "majikoi/trop009.png",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Yukie Route END",
+            "ja": "由紀江ルート END"
+          },
+          "description": {
+            "en": "See the ending of Yukie's route.",
+            "ja": "由紀江ルート END を見た"
+          }
+        },
+        {
+          "id": "mjr_010",
+          "icon": "majikoi/trop010.png",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Yukie Route: Fushikawa END",
+            "ja": "由紀江ルート 不死川END"
+          },
+          "description": {
+            "en": "See the Fushikawa ending on Yukie's route.",
+            "ja": "由紀江ルート 不死川END を見た"
+          }
+        },
+        {
+          "id": "mjr_011",
+          "icon": "majikoi/trop011.png",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Chris Route END",
+            "ja": "クリスルート END"
+          },
+          "description": {
+            "en": "See the ending of Chris's route.",
+            "ja": "クリスルート END を見た"
+          }
+        },
+        {
+          "id": "mjr_012",
+          "icon": "majikoi/trop012.png",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Chris Route: Miyako END",
+            "ja": "クリスルート 京END"
+          },
+          "description": {
+            "en": "See the Miyako ending on Chris's route.",
+            "ja": "クリスルート 京END を見た"
+          }
+        },
+        {
+          "id": "mjr_013",
+          "icon": "majikoi/trop013.png",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Chris Route BAD END",
+            "ja": "クリスルート BADEND"
+          },
+          "description": {
+            "en": "See the bad ending of Chris's route.",
+            "ja": "クリスルート BADEND を見た"
+          }
+        },
+        {
+          "id": "mjr_014",
+          "icon": "majikoi/trop014.png",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Shouichi Route END",
+            "ja": "翔一ルート END"
+          },
+          "description": {
+            "en": "See the ending of Shouichi's (Capt.'s) route.",
+            "ja": "翔一ルート END を見た"
+          }
+        },
+        {
+          "id": "mjr_015",
+          "icon": "majikoi/trop015.png",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Gakuto Route END",
+            "ja": "岳人ルート END"
+          },
+          "description": {
+            "en": "See the ending of Gakuto's route.",
+            "ja": "岳人ルート END を見た"
+          }
+        },
+        {
+          "id": "mjr_016",
+          "icon": "majikoi/trop016.png",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Takuya Route END",
+            "ja": "卓也ルート END"
+          },
+          "description": {
+            "en": "See the ending of Takuya's route.",
+            "ja": "卓也ルート END を見た"
+          }
+        },
+        {
+          "id": "mjr_017",
+          "icon": "majikoi/trop017.png",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Chika Route END",
+            "ja": "千花ルート END"
+          },
+          "description": {
+            "en": "See the ending of Chika's route.",
+            "ja": "千花ルート END を見た"
+          }
+        },
+        {
+          "id": "mjr_018",
+          "icon": "majikoi/trop018.png",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Mayo Route END",
+            "ja": "真与ルート END"
+          },
+          "description": {
+            "en": "See the ending of Mayo's route.",
+            "ja": "真与ルート END を見た"
+          }
+        },
+        {
+          "id": "mjr_019",
+          "icon": "majikoi/trop019.png",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Umeko Route END",
+            "ja": "梅子ルート END"
+          },
+          "description": {
+            "en": "See the ending of Umeko's route.",
+            "ja": "梅子ルート END を見た"
+          }
+        },
+        {
+          "id": "mjr_020",
+          "icon": "majikoi/trop020.png",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "TRUE Route END",
+            "ja": "TRUEルート END"
+          },
+          "description": {
+            "en": "See the ending of the TRUE route.",
+            "ja": "TRUEルート END を見た"
+          }
+        },
+        {
+          "id": "mjr_021",
+          "icon": "majikoi/trop021.png",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Hermit Crab END",
+            "ja": "ヤドカリ END"
+          },
+          "description": {
+            "en": "See the Hermit Crab ending.",
+            "ja": "ヤドカリ END を見た"
+          }
+        },
+        {
+          "id": "mjr_022",
+          "icon": "majikoi/trop022.png",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Normal END",
+            "ja": "ノーマル END"
+          },
+          "description": {
+            "en": "See the Normal ending.",
+            "ja": "ノーマル END を見た"
+          }
+        },
+        {
+          "id": "mjr_023",
+          "icon": "majikoi/trop023.png",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "All Clear",
+            "ja": "オールクリア"
+          },
+          "description": {
+            "en": "Clear every route.",
+            "ja": "全てのルートをクリアした"
+          }
+        },
+        {
+          "id": "mjr_024",
+          "icon": "majikoi/trop024.png",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "CG Mode 100%",
+            "ja": "CGモード 100％"
+          },
+          "description": {
+            "en": "View every CG in CG Mode.",
+            "ja": "CGを全て閲覧した"
+          }
+        }
+      ]
+    },
+    {
+      "id": "majikoi-s",
+      "category": "games",
+      "title": {
+        "en": "Majikoi! S",
+        "ja": "まじこい！Ｓ"
+      },
+      "subtitle": "真剣で私に恋しなさい！S",
+      "colors": [
+        "#0c1a40",
+        "#3563c4"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "majikoi-a1",
+      "category": "games",
+      "title": {
+        "en": "Majikoi! A-1",
+        "ja": "まじこい！Ａ－１"
+      },
+      "subtitle": "真剣で私に恋しなさい！A-1",
+      "colors": [
+        "#47102e",
+        "#c4487c"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "majikoi-a2",
+      "category": "games",
+      "title": {
+        "en": "Majikoi! A-2",
+        "ja": "まじこい！Ａ－２"
+      },
+      "subtitle": "真剣で私に恋しなさい！A-2",
+      "colors": [
+        "#0f3a27",
+        "#2f9b64"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "majikoi-a3",
+      "category": "games",
+      "title": {
+        "en": "Majikoi! A-3",
+        "ja": "まじこい！Ａ－３"
+      },
+      "subtitle": "真剣で私に恋しなさい！A-3",
+      "colors": [
+        "#29134d",
+        "#7c52c6"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "majikoi-a4",
+      "category": "games",
+      "title": {
+        "en": "Majikoi! A-4",
+        "ja": "まじこい！Ａ－４"
+      },
+      "subtitle": "真剣で私に恋しなさい！A-4",
+      "colors": [
+        "#0d3942",
+        "#2895a8"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "majikoi-a5",
+      "category": "games",
+      "title": {
+        "en": "Majikoi! A-5",
+        "ja": "まじこい！Ａ－５"
+      },
+      "subtitle": "真剣で私に恋しなさい！A-5",
+      "colors": [
+        "#4a2707",
+        "#d27b1c"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "majikoi-a-plus",
+      "category": "games",
+      "title": {
+        "en": "Majikoi! Plus",
+        "ja": "まじこい！Plus"
+      },
+      "subtitle": "真剣で私に恋しなさい！Ａ プラスディスク",
+      "colors": [
+        "#33333f",
+        "#8b8ba3"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "drama-cd-1",
+      "category": "drama_cd",
+      "title": {
+        "en": "Drama CD Vol.1",
+        "ja": "ドラマCD Vol.1"
+      },
+      "subtitle": "真剣で私に恋しなさい！ドラマＣＤ Vol.1",
+      "colors": [
+        "#3a1030",
+        "#c2457f"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "drama-cd-2",
+      "category": "drama_cd",
+      "title": {
+        "en": "Drama CD Vol.2",
+        "ja": "ドラマCD Vol.2"
+      },
+      "subtitle": "真剣で私に恋しなさい！ドラマＣＤ Vol.2",
+      "colors": [
+        "#102a3a",
+        "#3f8fc2"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "drama-cd-3",
+      "category": "drama_cd",
+      "title": {
+        "en": "Drama CD Vol.3",
+        "ja": "ドラマCD Vol.3"
+      },
+      "subtitle": "真剣で私に恋しなさい！ドラマＣＤ Vol.3",
+      "colors": [
+        "#2a3a10",
+        "#86b33a"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "drama-cd-4",
+      "category": "drama_cd",
+      "title": {
+        "en": "Drama CD Vol.4",
+        "ja": "ドラマCD Vol.4"
+      },
+      "subtitle": "真剣で私に恋しなさい！ドラマＣＤ Vol.4",
+      "colors": [
+        "#3a2a10",
+        "#c28d3f"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "drama-cd-5",
+      "category": "drama_cd",
+      "title": {
+        "en": "Drama CD Vol.5",
+        "ja": "ドラマCD Vol.5"
+      },
+      "subtitle": "真剣で私に恋しなさい！ドラマＣＤ Vol.5",
+      "colors": [
+        "#24103a",
+        "#8a55c9"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "mahjong",
+      "category": "extras",
+      "title": {
+        "en": "Mahjong",
+        "ja": "麻雀"
+      },
+      "subtitle": "まじこい麻雀",
+      "colors": [
+        "#0c3a22",
+        "#2f9a5c"
+      ],
+      "cover": null,
+      "achievements": []
+    },
+    {
+      "id": "kawakami-taisen",
+      "category": "extras",
+      "title": {
+        "en": "Kawakami Taisen",
+        "ja": "川神大戦"
+      },
+      "subtitle": "川神大戦",
+      "colors": [
+        "#4a0d12",
+        "#d9652b"
+      ],
+      "cover": null,
+      "achievements": []
+    }
+  ]
+}

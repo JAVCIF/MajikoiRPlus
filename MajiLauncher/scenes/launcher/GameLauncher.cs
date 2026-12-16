@@ -189,6 +189,7 @@ public partial class GameLauncher : Control
         AddSounds();
         AddTopBar();
         AddTabs();
+        AddAchievementsButton();
         _soundedSelection = _selected;
 
         if (FileAccess.FileExists(ScenePlayer.RunFile) || FileAccess.FileExists(ScenePlayer.ResumeFile))
@@ -320,6 +321,7 @@ public partial class GameLauncher : Control
         _gamesTab.Text = T("Games", "ゲーム");
         _cdsTab.Text = T("Drama CDs", "ドラマCD");
         _extrasTab.Text = T("Extras", "エクストラ");
+        PlaceAchievementsButton();
     }
 
     private void MarkTabs()
@@ -1136,7 +1138,8 @@ public partial class GameLauncher : Control
         _cog.TooltipText = T("Settings", "設定");
         _credits.Text = T("Credits", "クレジット");
         _credits.AddThemeFontOverride("font", _jp ? _japaneseFont : _latinLight);
-        if (changed && _settings != null)
+        SyncAchievementLanguage();
+        if (changed && _settings != null && !_achievementsOpen)
         {
             bool credits = _creditsOpen;
             CloseSettings();
@@ -1446,6 +1449,7 @@ public partial class GameLauncher : Control
         _settings?.QueueFree();
         _settings = null;
         _creditsOpen = false;
+        _achievementsOpen = false;
         _settingsMessage = null;
         _settingsRows.Clear();
     }

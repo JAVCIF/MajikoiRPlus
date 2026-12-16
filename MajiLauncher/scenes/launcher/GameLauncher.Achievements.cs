@@ -1,0 +1,83 @@
+using Godot;
+using MajiRemake.Achievements;
+
+namespace MajiRemake.Launch;
+
+/// <summary>The Achievements button (bottom right, in line with the Games / Drama CDs / Extras tabs) and its panel.</summary>
+public partial class GameLauncher
+{
+    private Button? _achievementsButton;
+    private bool _achievementsOpen;
+    private const float AchievementsWidth = 210;
+
+    private void AddAchievementsButton()
+    {
+        _achievementsButton = MakeButton("", new Vector2(AchievementsWidth, 36));
+        _achievementsButton.Draw += DrawAchievementsButton;
+        _achievementsButton.Pressed += ShowAchievements;
+        _stage.AddChild(_achievementsButton);
+        AchievementService.Instance.Changed += _achievementsButton.QueueRedraw;
+        PlaceAchievementsButton();
+        AddChild(new AchievementTestKeys()); // TEMPORARY: R / P / Backspace test keys, remove when done
+    }
+
+    private void PlaceAchievementsButton()
+    {
+        if (_achievementsButton == null || _gamesTab == null)
+        {
+            return;
+        }
+
+        _achievementsButton.Position = new Vector2(BandLeft + BandWidth - AchievementsWidth, _gamesTab.Position.Y);
+        _achievementsButton.TooltipText = T("Achievements", "実績");
+        _achievementsButton.QueueRedraw();
+    }
+
+    private void DrawAchievementsButton()
+    {
+        Button button = _achievementsButton!;
+        var (unlocked, total) = AchievementService.Instance.CountAll();
+        Color text = button.IsHovered() ? Colors.White : new Color(1, 1, 1, 0.92f);
+        float mid = button.Size.Y / 2;
+        AchievementStyle.Cup(button, new Vector2(24, mid - 1), 13, AchievementStyle.GradeColor(AchievementGrade.Gold));
+        Font font = _jp ? _japaneseFont : _latinLight;
+        button.DrawString(font, new Vector2(44, mid + 6), T("Achievements", "実績"), HorizontalAlignment.Left, -1, 16, text);
+        button.DrawString(_latin, new Vector2(0, mid + 5), $"{unlocked}/{total}", HorizontalAlignment.Right, button.Size.X - 14, 14, new Color(1, 1, 1, 0.65f));
+    }
+
+    private void ShowAchievements() => ShowAchievements(quiet: false);
+
+    private void ShowAchievements(bool quiet)
+    {
+        if (_settings != null)
+        {
+            return;
+        }
+
+        if (!quiet)
+        {
+            PlaySound(_hoverSound);
+        }
+
+        var overlay = new Control { Size = Design, MouseFilter = MouseFilterEnum.Stop };
+        overlay.AddChild(new ColorRect { Size = Design, Color = new Color(0, 0, 0, 0.6f), MouseFilter = MouseFilterEnum.Ignore });
+        var frame = new Control { Position = new Vector2(BandLeft, 40), Size = new Vector2(BandWidth, Design.Y - 80) };
+        overlay.AddChild(frame);
+        var screen = new AchievementsScreen();
+        screen.Closed += CloseSettings;
+        frame.AddChild(screen);
+
+        _settings = overlay;
+        _achievementsOpen = true;
+        _stage.AddChild(overlay);
+        FitOverlay();
+    }
+
+    private void SyncAchievementLanguage()
+    {
+        if (AchievementService.Instance != null)
+        {
+            AchievementService.Instance.Language = _jp ? AchievementLanguage.Japanese : AchievementLanguage.English;
+        }
+    }
+}
