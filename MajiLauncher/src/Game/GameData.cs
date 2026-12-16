@@ -434,6 +434,20 @@ public sealed class GameData : IDisposable
         return result;
     }
 
+    public Image RenderSpmPattern(SpmFile spm, int pattern)
+    {
+        var sources = new Image?[spm.Images.Count];
+        foreach (SpmFile.Part part in spm.Patterns[pattern].Parts)
+        {
+            if (part.Image >= 0 && part.Image < sources.Length)
+            {
+                sources[part.Image] ??= LoadImage(spm.Images[part.Image]);
+            }
+        }
+
+        return spm.Render(pattern, sources);
+    }
+
     public Image? LoadImage(string name)
     {
         if (_images.TryGetValue(name, out Image? cached))

@@ -5,7 +5,6 @@ using System.Text.Json.Serialization;
 
 namespace MajiRemake.Achievements;
 
-/// <summary>A piece of text in English and Japanese.</summary>
 public sealed class LocalText
 {
     [JsonPropertyName("en")] public string En { get; set; } = "";
@@ -15,7 +14,6 @@ public sealed class LocalText
         ? (Ja != "" ? Ja : En)
         : (En != "" ? En : Ja);
 
-    /// <summary>The same text in the other language, shown smaller underneath. "" when there is none.</summary>
     public string Secondary(AchievementLanguage lang)
     {
         string other = lang == AchievementLanguage.Japanese ? En : Ja;
@@ -23,15 +21,15 @@ public sealed class LocalText
     }
 }
 
-/// <summary>Main language. The other language is shown smaller underneath.</summary>
 public enum AchievementLanguage { English, Japanese }
 
 public enum AchievementGrade { Bronze, Silver, Gold, Platinum }
 
 public sealed class AchievementRule
 {
-    /// <summary>"all_in_group": unlocks by itself once every other achievement in its group is unlocked.</summary>
     [JsonPropertyName("type")] public string Type { get; set; } = "";
+
+    [JsonPropertyName("ids")] public List<string> Ids { get; set; } = new();
 }
 
 public sealed class AchievementDef
@@ -41,7 +39,7 @@ public sealed class AchievementDef
     [JsonPropertyName("grade")] public string GradeName { get; set; } = "bronze";
     [JsonPropertyName("hidden")] public bool Hidden { get; set; }
     [JsonPropertyName("name")] public LocalText Name { get; set; } = new();
-    /// <summary>The unlock condition.</summary>
+
     [JsonPropertyName("description")] public LocalText Description { get; set; } = new();
     [JsonPropertyName("rule")] public AchievementRule? Rule { get; set; }
 
@@ -57,17 +55,16 @@ public sealed class AchievementDef
     };
 }
 
-/// <summary>One game, the drama CDs, or one minigame.</summary>
 public sealed class AchievementGroup
 {
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("category")] public string Category { get; set; } = "main";
     [JsonPropertyName("title")] public LocalText Title { get; set; } = new();
-    /// <summary>Shorter title for the list on the left. Optional.</summary>
+
     [JsonPropertyName("short")] public LocalText? Short { get; set; }
-    /// <summary>Japanese full title, shown under the name like the launcher cards.</summary>
+
     [JsonPropertyName("subtitle")] public string Subtitle { get; set; } = "";
-    /// <summary>Dark and light colour, the same pair the launcher uses for this game's card.</summary>
+
     [JsonPropertyName("colors")] public string[]? Colors { get; set; }
 
     [JsonIgnore] public Godot.Color Deep => Colors is { Length: > 0 } ? new Godot.Color(Colors[0]) : new Godot.Color("#0c1a40");

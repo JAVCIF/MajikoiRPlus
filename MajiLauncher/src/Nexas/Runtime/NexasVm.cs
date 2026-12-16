@@ -672,8 +672,6 @@ public sealed class NexasVm
         }
         catch (Exception e)
         {
-            // A failing built-in must not stop the instruction pointer moving on: the step
-            // would run again next frame with its arguments already used up.
             Log?.Invoke($"{ScriptName}:{_ip} built-in {function} failed: {e}");
             result = BuiltinResult.Continue;
         }

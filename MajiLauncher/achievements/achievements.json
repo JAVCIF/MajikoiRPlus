@@ -375,6 +375,33 @@
           "description": {
             "en": "Clear every route.",
             "ja": "全てのルートをクリアした"
+          },
+          "rule": {
+            "type": "all_of",
+            "ids": [
+              "mjr_001",
+              "mjr_002",
+              "mjr_003",
+              "mjr_004",
+              "mjr_005",
+              "mjr_006",
+              "mjr_007",
+              "mjr_008",
+              "mjr_009",
+              "mjr_010",
+              "mjr_011",
+              "mjr_012",
+              "mjr_013",
+              "mjr_014",
+              "mjr_015",
+              "mjr_016",
+              "mjr_017",
+              "mjr_018",
+              "mjr_019",
+              "mjr_020",
+              "mjr_021",
+              "mjr_022"
+            ]
           }
         },
         {
@@ -406,7 +433,445 @@
         "#3563c4"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "mjs_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Majikoi! S achievement.",
+            "ja": "まじこいＳの実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "mjs_001",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Common Route: Miyako END",
+            "ja": "共通ルート 京END"
+          },
+          "description": {
+            "en": "See the common route's Miyako END.",
+            "ja": "共通ルート 京END を見た"
+          }
+        },
+        {
+          "id": "mjs_002",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Never Ending Adventure",
+            "ja": "ネバーエンディングアドベンチャー"
+          },
+          "description": {
+            "en": "See the common route's pirate ending with Ryuuhei.",
+            "ja": "共通ルート ネバーエンディングアドベンチャー を見た"
+          }
+        },
+        {
+          "id": "mjs_003",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Common Route: Normal END",
+            "ja": "共通ルート ノーマルEND"
+          },
+          "description": {
+            "en": "See the common route's Normal END.",
+            "ja": "共通ルート ノーマルEND を見た"
+          }
+        },
+        {
+          "id": "mjs_004",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Tsubame END: Tsubame Takes the Lead",
+            "ja": "燕ルート END（燕リード）"
+          },
+          "description": {
+            "en": "See the Tsubame END where Tsubame takes the lead.",
+            "ja": "燕ルート 燕リードEND を見た"
+          }
+        },
+        {
+          "id": "mjs_005",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Tsubame END: Yamato Takes the Lead",
+            "ja": "燕ルート END（大和リード）"
+          },
+          "description": {
+            "en": "See the Tsubame END where Yamato takes the lead.",
+            "ja": "燕ルート 大和リードEND を見た"
+          }
+        },
+        {
+          "id": "mjs_006",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Monshiro END",
+            "ja": "紋白ルート END"
+          },
+          "description": {
+            "en": "See the Monshiro END.",
+            "ja": "紋白ルート END を見た"
+          }
+        },
+        {
+          "id": "mjs_007",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Monshiro Route: Servant END",
+            "ja": "紋白ルート 従者END"
+          },
+          "description": {
+            "en": "See the Monshiro route's Servant END.",
+            "ja": "紋白ルート 従者END を見た"
+          }
+        },
+        {
+          "id": "mjs_008",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Monshiro Route: Miyako END",
+            "ja": "紋白ルート 京END"
+          },
+          "description": {
+            "en": "See the Monshiro route's Miyako END.",
+            "ja": "紋白ルート 京END を見た"
+          }
+        },
+        {
+          "id": "mjs_009",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Monshiro Route BAD END",
+            "ja": "紋白ルート BADEND"
+          },
+          "description": {
+            "en": "See the Monshiro route's BAD END.",
+            "ja": "紋白ルート BADEND を見た"
+          }
+        },
+        {
+          "id": "mjs_010",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Kokoro END",
+            "ja": "心ルート END"
+          },
+          "description": {
+            "en": "See the Kokoro END.",
+            "ja": "心ルート END を見た"
+          }
+        },
+        {
+          "id": "mjs_011",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Margit END",
+            "ja": "マルギッテルート END"
+          },
+          "description": {
+            "en": "See the Margit END.",
+            "ja": "マルギッテルート END を見た"
+          }
+        },
+        {
+          "id": "mjs_012",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Margit Route: Miyako END",
+            "ja": "マルギッテルート 京END"
+          },
+          "description": {
+            "en": "See the Margit route's Miyako END.",
+            "ja": "マルギッテルート 京END を見た"
+          }
+        },
+        {
+          "id": "mjs_013",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Tatsuko END",
+            "ja": "辰子ルート END"
+          },
+          "description": {
+            "en": "See the Tatsuko END.",
+            "ja": "辰子ルート END を見た"
+          }
+        },
+        {
+          "id": "mjs_014",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Itagaki Harem END",
+            "ja": "板垣ハーレムEND"
+          },
+          "description": {
+            "en": "See the Itagaki route's Christmas harem ending.",
+            "ja": "板垣ハーレムEND を見た"
+          }
+        },
+        {
+          "id": "mjs_015",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Koyuki END",
+            "ja": "小雪ルート END"
+          },
+          "description": {
+            "en": "See the Koyuki END.",
+            "ja": "小雪ルート END を見た"
+          }
+        },
+        {
+          "id": "mjs_016",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Iyo END",
+            "ja": "伊予ルート END"
+          },
+          "description": {
+            "en": "See the Iyo END.",
+            "ja": "伊予ルート END を見た"
+          }
+        },
+        {
+          "id": "mjs_017",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Yumiko END",
+            "ja": "弓子ルート END"
+          },
+          "description": {
+            "en": "See the Yumiko END.",
+            "ja": "弓子ルート END を見た"
+          }
+        },
+        {
+          "id": "mjs_018",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Yumiko Route: Hermit Crab END",
+            "ja": "弓子ルート ヤドカリEND"
+          },
+          "description": {
+            "en": "See the Yumiko route's Hermit Crab END.",
+            "ja": "弓子ルート ヤドカリEND を見た"
+          }
+        },
+        {
+          "id": "mjs_019",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Takae END",
+            "ja": "天衣ルート END"
+          },
+          "description": {
+            "en": "See the Takae END.",
+            "ja": "天衣ルート END を見た"
+          }
+        },
+        {
+          "id": "mjs_020",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Kosugi END",
+            "ja": "小杉ルート END"
+          },
+          "description": {
+            "en": "See the Kosugi END hidden in the tutorial room.",
+            "ja": "小杉ルート END を見た"
+          }
+        },
+        {
+          "id": "mjs_021",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Kosugi Route: Turn Away END",
+            "ja": "小杉ルート 見送りEND"
+          },
+          "description": {
+            "en": "Walk away from the tutorial room after overhearing Kosugi.",
+            "ja": "小杉ルート 見送りEND を見た"
+          }
+        },
+        {
+          "id": "mjs_022",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Momoyo After",
+            "ja": "百代アフター"
+          },
+          "description": {
+            "en": "See the end of Momoyo's after story.",
+            "ja": "百代アフター を見た"
+          }
+        },
+        {
+          "id": "mjs_023",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Kazuko After",
+            "ja": "一子アフター"
+          },
+          "description": {
+            "en": "See the end of Kazuko's after story.",
+            "ja": "一子アフター を見た"
+          }
+        },
+        {
+          "id": "mjs_024",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Miyako After",
+            "ja": "京アフター"
+          },
+          "description": {
+            "en": "See the end of Miyako's after story.",
+            "ja": "京アフター を見た"
+          }
+        },
+        {
+          "id": "mjs_025",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Yukie After",
+            "ja": "由紀江アフター"
+          },
+          "description": {
+            "en": "See the end of Yukie's after story.",
+            "ja": "由紀江アフター を見た"
+          }
+        },
+        {
+          "id": "mjs_026",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Chris After",
+            "ja": "クリスアフター"
+          },
+          "description": {
+            "en": "See the end of Chris's after story.",
+            "ja": "クリスアフター を見た"
+          }
+        },
+        {
+          "id": "mjs_027",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Monshiro After",
+            "ja": "紋白アフター"
+          },
+          "description": {
+            "en": "See the end of Monshiro's after story.",
+            "ja": "紋白アフター を見た"
+          }
+        },
+        {
+          "id": "mjs_028",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Koyuki After",
+            "ja": "小雪アフター"
+          },
+          "description": {
+            "en": "See the end of Koyuki's after story.",
+            "ja": "小雪アフター を見た"
+          }
+        },
+        {
+          "id": "mjs_029",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Tsubame After: Tsubame Takes the Lead",
+            "ja": "燕アフター（燕リード）"
+          },
+          "description": {
+            "en": "See the end of Tsubame's after story where she takes the lead.",
+            "ja": "燕アフター 燕リード を見た"
+          }
+        },
+        {
+          "id": "mjs_030",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Tsubame After: Yamato Takes the Lead",
+            "ja": "燕アフター（大和リード）"
+          },
+          "description": {
+            "en": "See the end of Tsubame's after story where Yamato takes the lead.",
+            "ja": "燕アフター 大和リード を見た"
+          }
+        }
+      ]
     },
     {
       "id": "majikoi-a1",

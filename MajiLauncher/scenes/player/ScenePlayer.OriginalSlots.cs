@@ -19,6 +19,7 @@ public partial class ScenePlayer
 
     private const int OgScriptName = 0x630878;
     private const int OgCheckpoint = 0x632168, OgSavePoint = 0x63216C, OgLocals = 0x632170, OgLocalCount = 64;
+    private const int OgRegisters = 0x6311BC;
     private const int OgSprites = 0x6286A8, OgSpriteSize = 228, OgSpriteCount = 100;
     private const int OgBackground = 0x632280, OgBgm = 0x6322BC;
     private const int OgMessage = 0x630D78, OgMessageSize = 1024, OgSpeaker = 0x631178;
@@ -54,6 +55,7 @@ public partial class ScenePlayer
         _ogFaceStand = face;
         _ogLineName = name;
         _ogLineText = text;
+        AchievementLine(text);
     }
 
     private void RestoreOriginalSlotState(SaveData data)
@@ -165,6 +167,11 @@ public partial class ScenePlayer
             {
                 SetStateInt(state, OgLocals + (int)key * 4, value);
             }
+        }
+
+        for (int i = 0; i < _originalRegisters.Length; i++)
+        {
+            SetStateInt(state, OgRegisters + i * 4, _originalRegisters[i]);
         }
 
         foreach (var (standSlot, standId) in _standIds)
@@ -500,6 +507,16 @@ public partial class ScenePlayer
         }
 
         _vm.Restore(vmState);
+        var registers = new int[_originalRegisters.Length];
+        for (int i = 0; i < registers.Length; i++)
+        {
+            registers[i] = OgStateInt(state, OgRegisters + i * 4);
+        }
+
+        if (Array.Exists(registers, value => value != 0))
+        {
+            registers.CopyTo(_originalRegisters, 0);
+        }
 
         int background = OgStateInt(state, OgBackground);
         if (background >= 0)

@@ -114,6 +114,7 @@ public partial class ScenePlayer
         _originalCalls.Clear();
         _ogAutosavePending = false;
         ResetOriginalSlotState();
+        ResetOriginalButtons();
         ShowOriginalFace(-1);
     }
 
@@ -130,8 +131,21 @@ public partial class ScenePlayer
         return BuiltinResult.Wait;
     }
 
-    private BuiltinResult WaitForLayerEffects(int layer, bool finish) =>
-        Layer(layer) is Sprite2D sprite ? WaitForLayerEffectsOn(sprite, finish) : BuiltinResult.Continue;
+    private BuiltinResult WaitForLayerEffects(int layer, bool finish)
+    {
+        if (Og(layer) is not OgLayer one)
+        {
+            return BuiltinResult.Continue;
+        }
+
+        if (!finish)
+        {
+            return WaitOriginalLayers(layer, false);
+        }
+
+        FinishOriginalLayer(one);
+        return BuiltinResult.Continue;
+    }
 
     private BuiltinResult WaitForLayerEffectsOn(Node node, bool finish = false)
     {
@@ -204,46 +218,6 @@ public partial class ScenePlayer
     }
     private readonly Dictionary<int, Vector2> _ogScaleCenter = new();
     private readonly Dictionary<int, Vector2> _ogRotateCenter = new();
-
-    private BuiltinResult OriginalLayerScale(int layer, int time, int sx, int sy, int wait)
-    {
-        if (Layer(layer) is not Sprite2D sprite)
-        {
-            return BuiltinResult.Continue;
-        }
-
-        Vector2 size = sprite.Texture?.GetSize() ?? Vector2.Zero;
-        Vector2 anchor = size / 2;
-        if (_ogScaleCenter.TryGetValue(layer, out Vector2 set))
-        {
-            anchor = new Vector2(set.X == -999999 ? size.X / 2 : set.X, set.Y == -999999 ? size.Y / 2 : set.Y);
-        }
-
-        Vector2 corner = sprite.Position - size * sprite.Scale / 2;
-        Vector2 point = corner + anchor * sprite.Scale;
-        var scale = new Vector2(Math.Max(sx, 0), Math.Max(sy, 0)) / 100f;
-        Vector2 position = point - anchor * scale + size * scale / 2;
-
-        Tween? tween = EffectTween(sprite, "scale", time);
-        if (tween == null)
-        {
-            sprite.Scale = scale;
-            sprite.Position = position;
-            return BuiltinResult.Continue;
-        }
-
-        tween.SetParallel();
-        tween.TweenProperty(sprite, "scale", scale, time / 100.0);
-        tween.TweenProperty(sprite, "position", position, time / 100.0);
-        if (wait != 0)
-        {
-            _waitTweens.Add(tween);
-            _waitingEffects = true;
-            return BuiltinResult.Wait;
-        }
-
-        return BuiltinResult.Continue;
-    }
 
     private BuiltinResult BackgroundZoom(int time, int sx, int sy, int cx, int cy, int wait)
     {
@@ -353,6 +327,7 @@ public partial class ScenePlayer
                     : Reveal(Int(a, 0), Int(a, a.Count - 1) == 0);
 
             case 15:
+                _ogHardWait = Int(a, 0) > 0 && Int(a, 1) != 0;
                 return WaitTime(Int(a, 0));
 
             case 384:
@@ -427,7 +402,7 @@ public partial class ScenePlayer
                 return BuiltinResult.Continue;
 
             case 86:
-                return CallS(vm, Builtins.LayerRotate, new[] { V(Int(a, 0)), V(Int(a, 3) != 0 ? Int(a, 1) & 0xFFFF : 0), V(Int(a, 2)), V(0), V(Int(a, 4)) });
+                return CallS(vm, Builtins.LayerRotate, new[] { V(Int(a, 0)), V(Int(a, 1) & 0xFFFF), V(Int(a, 2)), V(0), V(Int(a, 4)) });
             case 87:
                 if (Layer(Int(a, 0)) is Sprite2D turning)
                 {
@@ -437,14 +412,9 @@ public partial class ScenePlayer
                 return CallS(vm, Builtins.LayerRotate, new[] { V(Int(a, 0)), V(Int(a, 1) & 0xFFFF), V(Int(a, 3)), V(0), V(Int(a, 4)) });
 
             case 134:
+                return BuiltinResult.Return(Og(Int(a, 0))?.X ?? 0);
             case 135:
-                if (Layer(Int(a, 0)) is Sprite2D placed)
-                {
-                    Vector2 corner = placed.Position - (placed.Texture?.GetSize() ?? Vector2.Zero) * placed.Scale / 2;
-                    return BuiltinResult.Return((int)Math.Round(id == 134 ? corner.X : corner.Y));
-                }
-
-                return BuiltinResult.Return(0);
+                return BuiltinResult.Return(Og(Int(a, 0))?.Y ?? 0);
             case 140:
             case 141:
             {
@@ -505,35 +475,26 @@ public partial class ScenePlayer
                 return BuiltinResult.Continue;
 
             case 68:
-                LayerLoadImage(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4));
+                OriginalImageLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4));
                 return BuiltinResult.Continue;
             case 69:
-                ShowSpmLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
+                OriginalSpmLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
                 return BuiltinResult.Continue;
             case 78:
-                if (Int(a, 0) < 0)
-                {
-                    foreach (int layer in new List<int>(_layerSprites.Keys))
-                    {
-                        if (layer != OriginalBackground)
-                        {
-                            ClearLayer(layer);
-                        }
-                    }
-                }
-                else
-                {
-                    ClearLayer(Int(a, 0));
-                }
-
+                RemoveOriginalLayers(Int(a, 0), Int(a, 1) != 0);
                 return BuiltinResult.Continue;
             case 100:
-                return CallS(vm, Builtins.LayerFade, a);
+                return OriginalFade(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4) != 0, Int(a, 5) != 0);
+            case 101:
+                return OriginalPulse(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4) != 0);
             case 83:
-                return OriginalLayerScale(Int(a, 0), Int(a, 4) != 0 ? Int(a, 1) & 0xFFFF : 0, Int(a, 2), Int(a, 3), Int(a, 5));
+                return OriginalScale(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4) != 0, Int(a, 5) != 0);
             case 84:
-                OriginalLayerScale(Int(a, 0), 0, Int(a, 2), Int(a, 3), 0);
-                return OriginalLayerScale(Int(a, 0), Int(a, 1) & 0xFFFF, Int(a, 4), Int(a, 5), Int(a, 6));
+                OriginalScale(Int(a, 0), 0, Int(a, 2), Int(a, 3), false, false);
+                return OriginalScale(Int(a, 0), Int(a, 1), Int(a, 4), Int(a, 5), false, Int(a, 6) != 0);
+            case 109:
+                SetOriginalLayerMode(Int(a, 0), Int(a, 1));
+                return BuiltinResult.Continue;
             case 129:
                 _ogRotateCenter[Int(a, 0)] = new Vector2(Int(a, 1), Int(a, 2));
                 return BuiltinResult.Continue;
@@ -541,14 +502,10 @@ public partial class ScenePlayer
                 _ogScaleCenter[Int(a, 0)] = new Vector2(Int(a, 1), Int(a, 2));
                 return BuiltinResult.Continue;
             case 79:
-                return CallS(vm, Builtins.LayerMove, a);
+                return OriginalMove(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4) != 0, Int(a, 5) != 0);
 
             case 132:
-                if (_originalSpmLayers.TryGetValue(Int(a, 0), out var spmLayer))
-                {
-                    ShowSpmLayer(Int(a, 0), spmLayer.File, Int(a, 1), spmLayer.X, spmLayer.Y, spmLayer.Mode);
-                }
-
+                SetOriginalAnimation(Int(a, 0), Int(a, 1), Int(a, 2));
                 return BuiltinResult.Continue;
             case 85:
             case 88:
@@ -575,10 +532,36 @@ public partial class ScenePlayer
                 return BuiltinResult.Continue;
 
             case 108:
-                return CallS(vm, Builtins.MakeButton, new[] { V(Int(a, 0)), V(0), V(Int(a, 2)) });
+                MakeOriginalButton(Int(a, 0), Int(a, 1) != 0, Int(a, 2) != 0, Int(a, 3) != 0, Int(a, 4) != 0);
+                return BuiltinResult.Continue;
             case 171:
-                return CallS(vm, Builtins.WaitButton, Array.Empty<ScriptValue>());
+                return WaitOriginalButton(Int(a, 0), Int(a, 1), Int(a, 2) != 0, Int(a, 3), Int(a, 4) != 0);
             case 110:
+                return WaitOriginalLayers(Int(a, 0), true);
+            case 380:
+                return WaitOriginalSound(Int(a, 0));
+
+            case 19:
+            case 20:
+                _ogAutosaveAllowed = id == 19;
+                return BuiltinResult.Continue;
+            case 35:
+                SetAutoMode(false);
+                return BuiltinResult.Continue;
+            case 36:
+                SetSkipMode(false);
+                return BuiltinResult.Continue;
+            case 38:
+                _ogInputOff = false;
+                return BuiltinResult.Continue;
+            case 39:
+                _ogInputOff = true;
+                _ogInputLabel = Int(a, 0);
+                _ogInputLeft = Int(a, 1) != 0;
+                return BuiltinResult.Continue;
+            case 40:
+            case 41:
+                _ogSkipOff = id == 41;
                 return BuiltinResult.Continue;
 
             case 12:
@@ -635,25 +618,17 @@ public partial class ScenePlayer
             case 1:
             case 17:
             case 18:
-            case 19:
-            case 20:
             case 37:
             case 145:
             case 240:
             case 379:
             case 402:
-            case 35:
-            case 36:
-            case 38:
-            case 39:
-            case 109:
             case 105:
             case 106:
             case 107:
             case 111:
             case 33:
             case 91:
-            case 380:
             case 0:
                 return BuiltinResult.Continue;
             case 30:

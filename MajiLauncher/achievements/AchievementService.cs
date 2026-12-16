@@ -9,19 +9,13 @@ using Nexas.Pac;
 
 namespace MajiRemake.Achievements;
 
-/// <summary>
-/// Keeps track of which achievements are unlocked, saves them, and shows the unlock popup.
-/// It is an autoload called "Achievements" (project.godot), so from anywhere call
-/// <c>AchievementService.Instance.Unlock("mjr_002")</c>.
-/// </summary>
 public partial class AchievementService : Node
 {
     [Signal] public delegate void UnlockedEventHandler(string id);
     [Signal] public delegate void ChangedEventHandler();
 
-    /// <summary>The achievement list. A res:// path or a path on disk.</summary>
     [Export] public string CatalogPath = "res://achievements/achievements.json";
-    /// <summary>Where unlocks are saved.</summary>
+
     [Export] public string SavePath = "user://achievements.json";
 
     public static AchievementService Instance { get; private set; } = null!;
@@ -30,7 +24,7 @@ public partial class AchievementService : Node
     public AchievementToast Toast { get; private set; } = null!;
 
     AchievementLanguage language = AchievementLanguage.English;
-    /// <summary>Main language. The launcher sets this from its English / 日本語 buttons.</summary>
+
     public AchievementLanguage Language
     {
         get => language;
@@ -50,18 +44,15 @@ public partial class AchievementService : Node
         language = MajiRemake.Game.GameIdentity.PreferredLanguage == MajiRemake.Game.LanguagePacks.Japanese
             ? AchievementLanguage.Japanese : AchievementLanguage.English;
         Load();
-        var layer = new CanvasLayer { Layer = 120 };
+        var layer = new CanvasLayer { Layer = 128 };
         AddChild(layer);
         layer.AddChild(Toast = new AchievementToast());
     }
-
-    // ------------------------------------------------------------------ queries
 
     public bool IsUnlocked(string id) => unlocked.ContainsKey(id);
     public DateTime? UnlockedAt(string id) => unlocked.TryGetValue(id, out DateTime t) ? t : null;
     public bool IsRevealed(string id) => revealed.Contains(id);
 
-    /// <summary>True when the player may read the name and condition: unlocked, not hidden, or revealed.</summary>
     public bool IsVisible(AchievementDef a) => !a.Hidden || IsUnlocked(a.Id) || IsRevealed(a.Id);
 
     public (int Unlocked, int Total) Count(IEnumerable<AchievementDef> list)
@@ -74,9 +65,6 @@ public partial class AchievementService : Node
     public (int Unlocked, int Total) Count(AchievementGroup g) => Count(g.Achievements);
     public (int Unlocked, int Total) CountAll() => Count(Catalog.All);
 
-    // ------------------------------------------------------------------ changes
-
-    /// <summary>Unlocks an achievement and shows the popup. Returns false if it was already unlocked or doesn't exist.</summary>
     public bool Unlock(string id, bool showPopup = true)
     {
         if (!Catalog.ById.TryGetValue(id, out AchievementDef? a))
@@ -94,7 +82,6 @@ public partial class AchievementService : Node
         return true;
     }
 
-    /// <summary>Locks an achievement again (for testing).</summary>
     public void Lock(string id)
     {
         if (unlocked.Remove(id)) { Save(); EmitSignal(SignalName.Changed); }
@@ -117,14 +104,17 @@ public partial class AchievementService : Node
     {
         foreach (AchievementDef a in g.Achievements)
         {
-            if (a.Rule?.Type != "all_in_group" || unlocked.ContainsKey(a.Id)) continue;
-            if (g.Achievements.All(o => o == a || unlocked.ContainsKey(o.Id))) Unlock(a.Id, showPopup);
+            if (unlocked.ContainsKey(a.Id)) continue;
+            bool done = a.Rule?.Type switch
+            {
+                "all_in_group" => g.Achievements.All(o => o == a || unlocked.ContainsKey(o.Id)),
+                "all_of" => a.Rule.Ids.Count > 0 && a.Rule.Ids.All(unlocked.ContainsKey),
+                _ => false,
+            };
+            if (done) Unlock(a.Id, showPopup);
         }
     }
 
-    // ------------------------------------------------------------------ pictures
-
-    /// <summary>All achievement pictures live in this archive (no loose images). Build it with pack_achievement_icons.py.</summary>
     public const string IconPack = "res://achievements/AchievementIcons.pac";
     PacArchive? iconPack;
     bool iconPackTried;
@@ -143,7 +133,6 @@ public partial class AchievementService : Node
         return iconPack;
     }
 
-    /// <summary>A picture by its name inside AchievementIcons.pac, e.g. "majikoi/trop000.png".</summary>
     public Texture2D? Texture(string? path)
     {
         if (string.IsNullOrEmpty(path)) return null;
@@ -163,7 +152,6 @@ public partial class AchievementService : Node
 
     readonly Dictionary<string, Texture2D?> greys = new();
 
-    /// <summary>A black-and-white copy of a picture, for locked achievements.</summary>
     public Texture2D? GreyTexture(string? path)
     {
         if (string.IsNullOrEmpty(path)) return null;
@@ -197,15 +185,12 @@ public partial class AchievementService : Node
         return null;
     }
 
-    /// <summary>Paths in the catalog are relative to the catalog file.</summary>
     string Resolve(string path)
     {
         if (path.StartsWith("res://") || path.StartsWith("user://") || Path.IsPathRooted(path)) return path;
         string dir = CatalogPath.GetBaseDir();
         return dir.EndsWith("/") ? dir + path : dir + "/" + path;
     }
-
-    // ------------------------------------------------------------------ saving
 
     static string? ReadText(string path)
     {

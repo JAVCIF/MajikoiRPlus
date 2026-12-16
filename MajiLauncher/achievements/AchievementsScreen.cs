@@ -5,18 +5,12 @@ using Godot;
 
 namespace MajiRemake.Achievements;
 
-/// <summary>
-/// The achievements tab, styled like the launcher's settings and credits panels: the games, drama CDs and
-/// extras on the left, the selected group's achievements in the middle, and the selected achievement with its
-/// unlock condition on the right. It fills its parent; listen for Closed.
-/// </summary>
 public partial class AchievementsScreen : Control
 {
     [Signal] public delegate void ClosedEventHandler();
 
-    /// <summary>Shows Unlock / Lock buttons in the detail panel, for testing the popup.</summary>
     [Export] public bool DebugTools = false;
-    /// <summary>Group shown first. Empty = the first group that has achievements.</summary>
+
     [Export] public string StartGroup = "";
 
     public enum Filter { All, Unlocked, Locked }
@@ -60,7 +54,6 @@ public partial class AchievementsScreen : Control
 
     public override void _GuiInput(InputEvent e)
     {
-        // Right click closes, like the launcher's other panels.
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) { AcceptEvent(); EmitSignal(SignalName.Closed); }
     }
 
@@ -71,11 +64,8 @@ public partial class AchievementsScreen : Control
 
     public override void _Draw()
     {
-        // Same frame as the launcher's credits and settings panels.
         AchievementStyle.Box(this, new Rect2(Vector2.Zero, Size), AchievementStyle.Navy, new Color(1, 1, 1, 0.55f), 12, 2);
     }
-
-    // ------------------------------------------------------------------ layout
 
     void Build()
     {
@@ -100,7 +90,6 @@ public partial class AchievementsScreen : Control
         row.AddThemeConstantOverride("separation", 16);
         outer.AddChild(row);
 
-        // left: groups
         var sideScroll = new ScrollContainer
         {
             CustomMinimumSize = new Vector2(236, 0),
@@ -111,7 +100,6 @@ public partial class AchievementsScreen : Control
         sidebarList.AddThemeConstantOverride("separation", 4);
         sideScroll.AddChild(sidebarList);
 
-        // middle: header, filters, cards
         var mid = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         mid.AddThemeConstantOverride("separation", 12);
         row.AddChild(mid);
@@ -149,7 +137,6 @@ public partial class AchievementsScreen : Control
         empty.AddThemeColorOverride("font_color", AchievementStyle.TextFaint);
         stack.AddChild(empty);
 
-        // right: detail
         row.AddChild(detail = new DetailPanel(this) { CustomMinimumSize = new Vector2(300, 0) });
     }
 
@@ -228,9 +215,6 @@ public partial class AchievementsScreen : Control
         detail.Refresh();
     }
 
-    // ================================================================== pieces
-
-    /// <summary>A custom-drawn control with hover and click.</summary>
     public abstract partial class Clickable : Control
     {
         protected readonly AchievementsScreen Screen;
@@ -259,7 +243,6 @@ public partial class AchievementsScreen : Control
         protected AchievementLanguage Lang => Svc.Language;
     }
 
-    /// <summary>A button drawn exactly like the launcher's MakeButton buttons.</summary>
     public partial class Pill : Clickable
     {
         readonly Func<string> text;
@@ -307,7 +290,6 @@ public partial class AchievementsScreen : Control
             float x = AchievementStyle.Bold.GetStringSize(title, HorizontalAlignment.Left, -1, 30).X + 14;
             DrawString(AchievementStyle.Jp, new Vector2(x, 32), AchievementStyle.T(l, "実績", "Achievements"), HorizontalAlignment.Left, -1, 17, AchievementStyle.TextFaint);
 
-            // overall progress, right side
             float bw = 220, bx = Size.X - bw - 14;
             string stat = $"{u} / {t}  ・  {Mathf.RoundToInt(p * 100)}%";
             DrawString(AchievementStyle.Bold, new Vector2(bx, 18), stat, HorizontalAlignment.Right, bw, 15, AchievementStyle.TextDim);
@@ -360,7 +342,6 @@ public partial class AchievementsScreen : Control
                 sel ? AchievementStyle.FillOn : Hover ? AchievementStyle.FillHover : AchievementStyle.Fill,
                 sel ? Colors.White : Hover ? AchievementStyle.BorderHover : new Color(1, 1, 1, 0.25f));
 
-            // colour swatch from the launcher card
             var sw = new Rect2(8, 9, 24, 24);
             Vector2[] sws = AchievementStyle.RoundRect(sw, 4, 3);
             AchievementStyle.FillDiagonal(this, sws, sw, g.Deep, g.Light);
@@ -375,7 +356,6 @@ public partial class AchievementsScreen : Control
         }
     }
 
-    /// <summary>The selected group, drawn like a launcher game card: white frame, the game's colour gradient.</summary>
     partial class GroupHeader : Control
     {
         readonly AchievementsScreen s;
@@ -391,7 +371,7 @@ public partial class AchievementsScreen : Control
             var inner = new Rect2(3, 3, Size.X - 11, Size.Y - 12);
             DrawPolygon(new[] { inner.Position, new Vector2(inner.End.X, inner.Position.Y), inner.End, new Vector2(inner.Position.X, inner.End.Y) },
                 new[] { g.Deep, g.Light, g.Light.Darkened(0.15f), g.Deep });
-            // soft shade at the bottom, like the cards
+
             DrawPolygon(new[] { new Vector2(inner.Position.X, inner.GetCenter().Y), new Vector2(inner.End.X, inner.GetCenter().Y), inner.End, new Vector2(inner.Position.X, inner.End.Y) },
                 new[] { new Color(0, 0, 0, 0), new Color(0, 0, 0, 0), new Color(0, 0, 0, 0.35f), new Color(0, 0, 0, 0.35f) });
 
@@ -470,6 +450,7 @@ public partial class AchievementsScreen : Control
             {
                 Texture2D? tex = got ? Svc.Texture(Def.Icon) : Svc.GreyTexture(Def.Icon);
                 if (tex != null) AchievementStyle.TextureRound(this, tex, ir, 6, got ? Colors.White : new Color(1, 1, 1, 0.75f));
+                else NoPicture(this, ir, 6, got);
             }
             else HiddenTile(this, ir, 6, 28);
             if (!got) Lock(this, ir.End - new Vector2(10, 10));
@@ -491,6 +472,12 @@ public partial class AchievementsScreen : Control
         }
     }
 
+    static void NoPicture(CanvasItem ci, Rect2 r, float radius, bool got)
+    {
+        AchievementStyle.Box(ci, r, new Color(0, 0, 0, 0.25f), new Color(1, 1, 1, got ? 0.45f : 0.3f), radius, 1.5f);
+        AchievementStyle.Cup(ci, r.GetCenter() + new Vector2(0, -r.Size.Y * 0.02f), r.Size.X * 0.42f,
+            got ? new Color(1f, 0.84f, 0.35f) : new Color(1, 1, 1, 0.35f));
+    }
     internal static void HiddenTile(CanvasItem ci, Rect2 r, float radius, int fontSize)
     {
         AchievementStyle.Box(ci, r, new Color(0, 0, 0, 0.25f), new Color(1, 1, 1, 0.3f), radius, 1.5f);
@@ -505,8 +492,6 @@ public partial class AchievementsScreen : Control
         ci.DrawArc(c + new Vector2(0, -2) * k, 3.6f * k, Mathf.Pi, Mathf.Tau, 12, Colors.White, 1.8f * k, true);
         ci.DrawRect(new Rect2(c + new Vector2(-5, -2) * k, new Vector2(10, 7.5f) * k), Colors.White);
     }
-
-    // ------------------------------------------------------------------ right panel
 
     partial class DetailPanel : Control
     {
@@ -557,7 +542,6 @@ public partial class AchievementsScreen : Control
             var l = svc.Language;
             float pad = 22, w = Size.X - pad * 2;
 
-            // big picture in a white frame, like the launcher cards
             float side = Mathf.Min(168, w);
             var ir = new Rect2((Size.X - side) / 2, 22, side, side);
             if (got) for (int i = 5; i >= 1; i--) DrawCircle(ir.GetCenter(), side * 0.45f + i * 8, new Color(grade, 0.04f));
@@ -565,6 +549,7 @@ public partial class AchievementsScreen : Control
             {
                 Texture2D? tex = got ? svc.Texture(a.Icon) : svc.GreyTexture(a.Icon);
                 if (tex != null) AchievementStyle.TextureRound(this, tex, ir, 10, Colors.White, 0.02f);
+                else NoPicture(this, ir, 10, got);
             }
             else HiddenTile(this, ir, 10, 64);
             if (!got) Lock(this, ir.End - new Vector2(14, 14), 1.5f);

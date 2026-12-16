@@ -4,16 +4,10 @@ using Godot;
 
 namespace MajiRemake.Achievements;
 
-/// <summary>
-/// The "achievement unlocked" popup. A medal with the trophy picture pops in, a capsule opens out of it
-/// with the name, light sweeps across, and it folds away again. Popups that arrive together queue up.
-/// AchievementService makes one of these for you.
-/// </summary>
 public partial class AchievementToast : Control
 {
-    /// <summary>Show at the top of the screen instead of the bottom.</summary>
     [Export] public bool AtTop = false;
-    /// <summary>Seconds the popup stays fully open.</summary>
+
     [Export] public float HoldSeconds = 4.2f;
     [Export] public float VolumeDb = -4f;
 
@@ -74,8 +68,6 @@ public partial class AchievementToast : Control
         QueueRedraw();
     }
 
-    // ------------------------------------------------------------------ drawing
-
     public override void _Draw()
     {
         if (current == null || t > End) return;
@@ -84,7 +76,6 @@ public partial class AchievementToast : Control
         float s = Mathf.Clamp(Size.Y / 720f, 0.6f, 3f);
         Color grade = AchievementStyle.GradeColor(current.Grade);
 
-        // Timeline
         float pop = AchievementStyle.Back(t / Pop);
         float open = AchievementStyle.Ease((t - 0.25f) / Open);
         float textA = AchievementStyle.Ease((t - OpenEnd + 0.15f) / TextIn);
@@ -97,7 +88,6 @@ public partial class AchievementToast : Control
             pop = 1 - AchievementStyle.Ease((closing - 0.15f - Close + 0.1f) / 0.3f);
         }
 
-        // Text decides the width.
         Font bold = AchievementStyle.Bold, reg = AchievementStyle.Regular;
         string header = lang == AchievementLanguage.Japanese ? "実績解除 ・ ACHIEVEMENT UNLOCKED" : "ACHIEVEMENT UNLOCKED ・ 実績解除";
         string title = current.Name.Get(lang);
@@ -111,7 +101,7 @@ public partial class AchievementToast : Control
         float w = Mathf.Lerp(H, W, open);
 
         DrawSetTransform(new Vector2(Size.X / 2, AtTop ? 70 * s : Size.Y - 92 * s), 0, Vector2.One * s);
-        // From here on (0,0) is the middle of the capsule.
+
         float left = -w / 2;
         var cap = new Rect2(left, -H / 2, w, H);
         var disc = new Vector2(left + H / 2, 0);
@@ -119,19 +109,18 @@ public partial class AchievementToast : Control
         if (open > 0.001f)
         {
             float capA = Mathf.Clamp(open * 3, 0, 1);
-            // shadow
+
             AchievementStyle.FillGradient(this, AchievementStyle.RoundRect(new Rect2(cap.Position + new Vector2(0, 7), cap.Size), H / 2),
                 cap, new Color(0, 0, 0, 0.0f), new Color(0, 0, 0, 0.45f * capA));
             Vector2[] shape = AchievementStyle.RoundRect(cap, H / 2, 12);
-            // launcher navy, lighter at the top, with a thin grade tint along the bottom
+
             AchievementStyle.FillGradient(this, shape, cap, new Color(AchievementStyle.NavyLight, capA), new Color(AchievementStyle.NavyDark, capA));
             AchievementStyle.FillGradient(this, shape, cap, new Color(grade, 0), new Color(grade, 0.14f * capA));
             AchievementStyle.Outline(this, shape, new Color(1, 1, 1, 0.85f * capA), 2f);
-            // glass highlight on the top half
+
             var gloss = new Rect2(cap.Position + new Vector2(H * 0.45f, 4), new Vector2(Mathf.Max(w - H * 0.9f, 1), H * 0.42f));
             AchievementStyle.FillGradient(this, AchievementStyle.RoundRect(gloss, H * 0.2f), gloss, new Color(1, 1, 1, 0.06f * capA), new Color(1, 1, 1, 0));
 
-            // light sweep
             if (sweep > 0 && sweep < 1 && closing <= 0)
             {
                 float x0 = Mathf.Lerp(left + H * 0.6f, left + w - H * 0.4f, sweep);
@@ -145,7 +134,6 @@ public partial class AchievementToast : Control
                 DrawPolygon(band, new[] { new Color(1, 1, 1, 0), new Color(1, 1, 1, a), new Color(1, 1, 1, a), new Color(1, 1, 1, 0) });
             }
 
-            // text
             if (textA > 0)
             {
                 float slide = (1 - textA) * 14;
@@ -157,7 +145,6 @@ public partial class AchievementToast : Control
                 AchievementStyle.Shadowed(this, bold, new Vector2(tx, y2), AchievementStyle.Fit(title, bold, fTitle, maxW), HorizontalAlignment.Left, maxW, fTitle, new Color(1, 1, 1, textA));
                 if (two) DrawString(reg, new Vector2(tx, y3), sub, HorizontalAlignment.Left, maxW, fSub, new Color(1, 1, 1, 0.75f * textA));
 
-                // grade gem and label on the right
                 var gc = new Vector2(left + w - 46 - slide * 0.5f, -7);
                 AchievementStyle.Gem(this, gc, 13, current.Grade, textA);
                 string gl = AchievementStyle.GradeLabel(current.Grade, lang);
@@ -166,11 +153,10 @@ public partial class AchievementToast : Control
             }
         }
 
-        // medal
         if (pop > 0.001f)
         {
             float r = R * pop;
-            // glow
+
             float glow = Mathf.Clamp(1 - Mathf.Abs(t - 0.45f) / 0.6f, 0, 1) * (closing > 0 ? 0 : 1);
             for (int i = 6; i >= 1; i--)
                 DrawCircle(disc, r + i * 7, new Color(grade, 0.05f * glow));
@@ -178,7 +164,11 @@ public partial class AchievementToast : Control
             DrawCircle(disc, r + 5, Colors.White);
             DrawCircle(disc, r + 2, grade.Darkened(0.55f));
             if (icon != null) AchievementStyle.TextureCircle(this, icon, disc, r - 2, Colors.White);
-            else DrawCircle(disc, r - 2, AchievementStyle.Navy);
+            else
+            {
+                DrawCircle(disc, r - 2, AchievementStyle.Navy);
+                AchievementStyle.Cup(this, disc + new Vector2(0, -1), (r - 2) * 0.95f, grade.Lightened(0.25f));
+            }
             DrawArc(disc, r, 0, Mathf.Tau, 72, grade, 4, true);
             DrawArc(disc, r - 2, Mathf.Pi * 1.1f, Mathf.Pi * 1.9f, 32, new Color(1, 1, 1, 0.55f), 1.5f, true);
             if (current.Grade == AchievementGrade.Platinum)
@@ -188,7 +178,6 @@ public partial class AchievementToast : Control
                 DrawArc(disc, r + 1, spin + Mathf.Pi, spin + Mathf.Pi + 1.1f, 24, new Color(1, 0.8f, 0.95f, 0.8f), 4, true);
             }
 
-            // sparks
             float st = t - 0.18f;
             if (st > 0 && st < 1.1f && closing <= 0)
                 foreach (var (dir, speed, size, spin) in sparks)

@@ -85,6 +85,7 @@ public partial class ScenePlayer
         using var file = FileAccess.Open(SystemFile, FileAccess.ModeFlags.Write);
         file?.StoreString(JsonSerializer.Serialize(_system, SaveJson.Default.SystemData));
         _systemDirty = false;
+        AchievementCgCheck();
         if (_originalGame)
         {
             ExportOriginalProgress();
@@ -436,6 +437,20 @@ public partial class ScenePlayer
         public float ScaleY { get; set; } = 1;
         public float Rotation { get; set; }
         public float Alpha { get; set; } = 1;
+        public OgLayerState? Og { get; set; }
+    }
+
+    private sealed class OgLayerState
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int Blend { get; set; }
+        public float Opacity { get; set; }
+        public double Tick { get; set; }
+        public double PulsePeriod { get; set; }
+        public float PulseMin { get; set; }
+        public float PulseMax { get; set; }
+        public bool[]? Button { get; set; }
     }
 
     private sealed class StandState
@@ -467,6 +482,8 @@ public partial class ScenePlayer
         public string Date { get; set; } = "";
         public string ReadKey { get; set; } = "";
         public string OgFile { get; set; } = "";
+        public int[]? OgRegisters { get; set; }
+        public SelectState? OgSelect { get; set; }
     }
 
     private readonly Dictionary<int, (string File, bool Nmv, int Mode)> _layerFiles = new();
@@ -476,7 +493,7 @@ public partial class ScenePlayer
     private string _shownNameKey = "";
     private string _shownText = "";
 
-    private bool CanSave => _vm != null && _waitingClick && !_vm.InFunction && !IsSystemScript(_vm.ScriptName) && !_ogExiting;
+    private bool CanSave => _vm != null && (_waitingClick || OgSelecting) && !_vm.InFunction && !IsSystemScript(_vm.ScriptName) && !_ogExiting;
 
     private static int TitleLabel => _originalGame ? 30 : 11;
 
@@ -517,6 +534,24 @@ public partial class ScenePlayer
                 X = sprite.Position.X, Y = sprite.Position.Y, ScaleX = sprite.Scale.X, ScaleY = sprite.Scale.Y,
                 Rotation = sprite.RotationDegrees, Alpha = sprite.Modulate.A,
             });
+            if (_originalGame && id != OriginalBackground && !file.Nmv)
+            {
+                SaveOriginalLayer(id, data.Layers[^1]);
+            }
+        }
+
+        if (_originalGame)
+        {
+            data.OgRegisters = (int[])_originalRegisters.Clone();
+            if (OgSelecting)
+            {
+                SelectState select = _ogSelect!;
+                data.OgSelect = new SelectState
+                {
+                    Label = select.Label, Default = select.Default, Cancel = select.Cancel, Limit = select.Limit,
+                    Autosave = select.Autosave, Focus = _hoverButton,
+                };
+            }
         }
 
         foreach (var (slot, sprite) in _stands)
@@ -563,6 +598,11 @@ public partial class ScenePlayer
         _vm.Restore(data.Vm);
         foreach (LayerState layer in data.Layers)
         {
+            if (_originalGame && RestoreOriginalLayer(layer))
+            {
+                continue;
+            }
+
             if (layer.Nmv)
             {
                 LayerLoadNmv(layer.Id, layer.File, 0, 0, layer.Mode);
@@ -596,6 +636,7 @@ public partial class ScenePlayer
         if (_originalGame)
         {
             RestoreOriginalSlotState(data);
+            data.OgRegisters?.CopyTo(_originalRegisters, 0);
         }
 
         _layers.Scale = new Vector2(data.CameraScaleX, data.CameraScaleY);
@@ -604,6 +645,18 @@ public partial class ScenePlayer
         if (data.Bgm >= 0)
         {
             PlayBgm(data.Bgm);
+        }
+
+        if (data.OgSelect is SelectState select)
+        {
+            _ogSelect = new SelectState
+            {
+                Label = select.Label, Default = select.Default, Cancel = select.Cancel, Limit = select.Limit, Autosave = select.Autosave,
+            };
+            _hoverButton = select.Focus;
+            _lastMessagePoint = null;
+            _waitingButton = true;
+            return;
         }
 
         _speaker = data.Name;
@@ -650,7 +703,7 @@ public partial class ScenePlayer
             return;
         }
 
-        if (WriteOriginalSlot(slot, thumbnail))
+        if (!OgSelecting && WriteOriginalSlot(slot, thumbnail))
         {
             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "json")));
             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "png")));

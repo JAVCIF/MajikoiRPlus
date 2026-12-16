@@ -1,7 +1,4 @@
 #!/bin/sh
-# Builds MajiLauncher.x86_64 with the "Linux" export preset.
-# Usage: ./build_launcher_linux.sh /path/to/Godot_v4.7.1-stable_mono_linux.x86_64
-# (or set GODOT to that path first). Needs Godot 4.7.1 .NET with its export templates.
 set -e
 GODOT_EXE="${1:-$GODOT}"
 if [ -z "$GODOT_EXE" ]; then

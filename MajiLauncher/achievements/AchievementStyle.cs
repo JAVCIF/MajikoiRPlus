@@ -5,22 +5,19 @@ using MajiRemake.Game;
 
 namespace MajiRemake.Achievements;
 
-/// <summary>Colours, fonts and drawing helpers, matched to the launcher (navy panels, white outlined buttons).</summary>
 public static class AchievementStyle
 {
-    // Launcher colours
-    public static readonly Color Navy = new("#0d2152");        // settings / credits panel
-    public static readonly Color NavyDark = new("#0a1f4a");    // background top
-    public static readonly Color NavyLight = new("#1c4f98");   // background bottom
-    public static readonly Color ButtonText = new("#0c1a40");  // text on a pressed button
-    public static readonly Color Link = new("#9cc8ff");        // link blue
+    public static readonly Color Navy = new("#0d2152");
+    public static readonly Color NavyDark = new("#0a1f4a");
+    public static readonly Color NavyLight = new("#1c4f98");
+    public static readonly Color ButtonText = new("#0c1a40");
+    public static readonly Color Link = new("#9cc8ff");
 
     public static readonly Color Text = Colors.White;
     public static readonly Color TextDim = new(1, 1, 1, 0.75f);
     public static readonly Color TextFaint = new(1, 1, 1, 0.5f);
     public static readonly Color Line = new(1, 1, 1, 0.18f);
 
-    // Button states, as in GameLauncher.MakeButton
     public static readonly Color Fill = new(1, 1, 1, 0.1f);
     public static readonly Color FillHover = new(1, 1, 1, 0.22f);
     public static readonly Color FillOn = new(1, 1, 1, 0.92f);
@@ -41,7 +38,6 @@ public static class AchievementStyle
 
     public static string T(AchievementLanguage lang, string en, string ja) => lang == AchievementLanguage.Japanese ? ja : en;
 
-    // Launcher fonts: Segoe UI for Latin, Yu Gothic for Japanese.
     static readonly string[] Latin = { "Segoe UI", "Helvetica Neue", "Arial", "Noto Sans", "DejaVu Sans" };
     static readonly string[] Japanese = { "Yu Gothic UI", "Yu Gothic", "Meiryo", "MS Gothic", "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP" };
     static Font? bold, regular, jp;
@@ -57,7 +53,6 @@ public static class AchievementStyle
         return FontFallback.Cjk(f);
     }
 
-    /// <summary>Shortens text with "…" so it fits in the width.</summary>
     public static string Fit(string text, Font font, int size, float width)
     {
         if (width <= 0 || font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X <= width) return text;
@@ -66,16 +61,12 @@ public static class AchievementStyle
         return text[..n].TrimEnd() + "…";
     }
 
-    /// <summary>Text with the launcher's soft drop shadow.</summary>
     public static void Shadowed(CanvasItem ci, Font font, Vector2 pos, string text, HorizontalAlignment align, float width, int size, Color color)
     {
         ci.DrawString(font, pos + new Vector2(2, 2), text, align, width, size, new Color(0, 0, 0, 0.6f * color.A));
         ci.DrawString(font, pos, text, align, width, size, color);
     }
 
-    // ------------------------------------------------------------------ shapes
-
-    /// <summary>Outline of a rounded rectangle, clockwise.</summary>
     public static Vector2[] RoundRect(Rect2 r, float radius, int steps = 6)
     {
         radius = Mathf.Min(radius, Mathf.Min(r.Size.X, r.Size.Y) / 2);
@@ -99,7 +90,6 @@ public static class AchievementStyle
         return pts.ToArray();
     }
 
-    /// <summary>A filled, outlined rounded box (the launcher's StyleBoxFlat look).</summary>
     public static void Box(CanvasItem ci, Rect2 r, Color fill, Color border, float radius = 6, float width = 2)
     {
         Vector2[] s = RoundRect(r, radius);
@@ -107,7 +97,6 @@ public static class AchievementStyle
         if (border.A > 0 && width > 0) Outline(ci, RoundRect(r.Grow(-width / 2), Mathf.Max(radius - width / 2, 0)), border, width);
     }
 
-    /// <summary>Fills a polygon with a vertical gradient from top to bottom.</summary>
     public static void FillGradient(CanvasItem ci, Vector2[] pts, Rect2 bounds, Color top, Color bottom)
     {
         var cols = new Color[pts.Length];
@@ -116,7 +105,6 @@ public static class AchievementStyle
         ci.DrawPolygon(pts, cols);
     }
 
-    /// <summary>Fills a polygon with a diagonal gradient, like the launcher's game cards.</summary>
     public static void FillDiagonal(CanvasItem ci, Vector2[] pts, Rect2 bounds, Color from, Color to)
     {
         var cols = new Color[pts.Length];
@@ -136,7 +124,6 @@ public static class AchievementStyle
         ci.DrawPolyline(closed, c, width, true);
     }
 
-    /// <summary>Draws a texture inside a circle.</summary>
     public static void TextureCircle(CanvasItem ci, Texture2D tex, Vector2 centre, float radius, Color modulate, float inset = 0.06f)
     {
         const int n = 64;
@@ -148,14 +135,13 @@ public static class AchievementStyle
             float a = i * Mathf.Tau / n;
             var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
             pts[i] = centre + d * radius;
-            // Trophy icons have a frame round the edge, so sample slightly inside it.
+
             uvs[i] = new Vector2(0.5f, 0.5f) + d * (0.5f - inset);
             cols[i] = modulate;
         }
         ci.DrawPolygon(pts, cols, uvs, tex);
     }
 
-    /// <summary>Draws a texture inside a rounded square.</summary>
     public static void TextureRound(CanvasItem ci, Texture2D tex, Rect2 r, float radius, Color modulate, float inset = 0.03f)
     {
         Vector2[] pts = RoundRect(r, radius, 6);
@@ -170,7 +156,6 @@ public static class AchievementStyle
         ci.DrawPolygon(pts, cols, uvs, tex);
     }
 
-    /// <summary>A small cut gem in the grade colour.</summary>
     public static void Gem(CanvasItem ci, Vector2 c, float r, AchievementGrade g, float alpha = 1)
     {
         Color col = GradeColor(g);
@@ -183,10 +168,8 @@ public static class AchievementStyle
         ci.DrawColoredPolygon(glint, new Color(1, 1, 1, 0.65f * alpha));
     }
 
-    /// <summary>A trophy cup, for the launcher button.</summary>
     public static void Cup(CanvasItem ci, Vector2 c, float s, Color col)
     {
-        // bowl
         var bowl = new List<Vector2>();
         for (int i = 0; i <= 12; i++)
         {
@@ -197,10 +180,10 @@ public static class AchievementStyle
         bowl.Add(c + new Vector2(0.62f * s, -0.62f * s));
         bowl.Reverse();
         ci.DrawColoredPolygon(bowl.ToArray(), col);
-        // handles
+
         ci.DrawArc(c + new Vector2(-0.62f * s, -0.32f * s), 0.24f * s, Mathf.Pi * 0.5f, Mathf.Pi * 1.5f, 10, col, 0.12f * s, true);
         ci.DrawArc(c + new Vector2(0.62f * s, -0.32f * s), 0.24f * s, -Mathf.Pi * 0.5f, Mathf.Pi * 0.5f, 10, col, 0.12f * s, true);
-        // stem and base
+
         ci.DrawRect(new Rect2(c + new Vector2(-0.1f * s, 0.18f * s), new Vector2(0.2f * s, 0.3f * s)), col);
         ci.DrawColoredPolygon(AchievementStyle.RoundRect(new Rect2(c + new Vector2(-0.42f * s, 0.46f * s), new Vector2(0.84f * s, 0.2f * s)), 0.06f * s, 2), col);
     }

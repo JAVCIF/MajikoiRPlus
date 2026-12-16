@@ -307,7 +307,7 @@ public partial class ScenePlayer : Control, INexasHost
             ApplyA1Layout();
         }
 
-        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game, A4Ops = _a4Game };
+        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game };
         LoadSystemData();
         if (_originalGame)
         {
@@ -445,8 +445,8 @@ public partial class ScenePlayer : Control, INexasHost
         UpdateClickIcon(delta);
         UpdateOriginalFace();
         RunPendingAutosave();
-        UpdateButtons();
-        if (_waitingVoice && (!_voice.Playing || HoldSkip))
+        UpdateButtons(delta);
+        if (_waitingVoice && (!_voice.Playing || (HoldSkip && !SkipBlocked)))
         {
             _waitingVoice = false;
             _vm.Resume(ScriptValue.Zero);
@@ -454,7 +454,8 @@ public partial class ScenePlayer : Control, INexasHost
 
         UpdateNmvLayers(delta);
         UpdateShakes(delta);
-        bool skipping = HoldSkip || _skipMode || _skipToChoice || _jumpToChoice;
+        UpdateOriginalLayers(delta);
+        bool skipping = Skipping;
         if (_waitingEffects)
         {
             _waitTweens.RemoveAll(t => !t.IsValid() || !t.IsRunning());
@@ -470,6 +471,7 @@ public partial class ScenePlayer : Control, INexasHost
 
             _waitTweens.Clear();
             _waitingEffects = false;
+            EndOriginalWait();
             _vm.Resume(ScriptValue.Zero);
         }
 
@@ -543,7 +545,7 @@ public partial class ScenePlayer : Control, INexasHost
                 return;
             }
 
-            if (_skipMode || _autoMode)
+            if ((_skipMode || _autoMode) && !OgSelecting && !SkipBlocked)
             {
                 SetAutoMode(false);
                 SetSkipMode(false);
@@ -580,11 +582,18 @@ public partial class ScenePlayer : Control, INexasHost
             }
         }
 
+        if (_originalGame && OriginalButtonInput(@event))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         bool advance = @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } ||
                        (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } && !_waitingButton) ||
                        IsButtonA(@event);
-        if (advance && _waitingEffects)
+        if (advance && _waitingEffects && !_ogHardWait)
         {
+            StopOriginalSoundWait();
             foreach (Tween tween in _waitTweens)
             {
                 if (tween.IsValid())
@@ -754,6 +763,7 @@ public partial class ScenePlayer : Control, INexasHost
             {
                 string file = Str(a, 0);
                 int label = a.Count > 1 && !a[1].IsString ? a[1].Int : -1;
+                AchievementJump(vm.ScriptName, file.GetFile());
                 if (_a1Game && id == Builtins.JumpScriptB && label >= 0 &&
                     string.Equals(file, vm.ScriptName, StringComparison.OrdinalIgnoreCase))
                 {
@@ -1055,7 +1065,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private readonly Dictionary<(ulong, string), Tween> _effectTweens = new();
 
-    private bool Skipping => HoldSkip || _skipMode || _skipToChoice || _jumpToChoice;
+    private bool Skipping => _jumpToChoice || (!SkipBlocked && (HoldSkip || _skipMode || _skipToChoice));
 
     private int _fadeMode;
 
@@ -1170,8 +1180,14 @@ public partial class ScenePlayer : Control, INexasHost
         return best;
     }
 
-    private void UpdateButtons()
+    private void UpdateButtons(double delta)
     {
+        if (_originalGame)
+        {
+            UpdateOriginalButtons(delta);
+            return;
+        }
+
         SetHover(_waitingButton ? ButtonAt() : -1);
     }
 
@@ -1179,6 +1195,12 @@ public partial class ScenePlayer : Control, INexasHost
     {
         if (id == _hoverButton)
         {
+            return;
+        }
+
+        if (_originalGame)
+        {
+            FocusOriginalButton(id);
             return;
         }
 
@@ -1283,6 +1305,7 @@ public partial class ScenePlayer : Control, INexasHost
         _choiceBox.Visible = false;
         _waitingClick = _waitingButton = _waitingVoice = _waitingEffects = false;
         _waitTweens.Clear();
+        EndOriginalWait();
         _layers.Scale = Vector2.One;
         _layers.Position = Vector2.Zero;
         _layers.Modulate = Colors.White;
@@ -1634,6 +1657,7 @@ public partial class ScenePlayer : Control, INexasHost
             _buttons.Clear();
             _layerImages.Clear();
             _layerFiles.Clear();
+            ForgetOriginalLayer(-1);
             return;
         }
 
@@ -1641,6 +1665,7 @@ public partial class ScenePlayer : Control, INexasHost
         _buttons.Remove(id);
         _layerImages.Remove(id);
         _layerFiles.Remove(id);
+        ForgetOriginalLayer(id);
         if (_layerSprites.Remove(id, out Sprite2D? one))
         {
             one.QueueFree();
@@ -1894,6 +1919,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void ShowMessage(int faceStand, string raw)
     {
+        AchievementMessage(raw);
         Match voice = VoiceTag.Match(raw);
         _lastVoice = voice.Success ? voice.Groups[1].Value : "";
         if (voice.Success)
@@ -2075,6 +2101,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private BuiltinResult ShowChoices()
     {
+        AchievementChoice();
         RememberChoicePoint();
         SetSkipMode(false);
         SetAutoMode(false);

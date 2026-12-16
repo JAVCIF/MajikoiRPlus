@@ -15,7 +15,6 @@ shader_type canvas_item;
 uniform sampler2D cb_tex : filter_linear;
 uniform sampler2D cr_tex : filter_linear;
 void fragment() {
-	// ITU-R BT.601, studio range.
 	float l = (texture(TEXTURE, UV).r * 255.0 - 16.0) * 1.164383;
 	float u = texture(cb_tex, UV).r * 255.0 - 128.0;
 	float v = texture(cr_tex, UV).r * 255.0 - 128.0;

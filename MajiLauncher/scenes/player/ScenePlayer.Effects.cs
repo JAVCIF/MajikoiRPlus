@@ -43,7 +43,6 @@ public partial class ScenePlayer
             return;
         }
 
-        // Select the visual.dat background and its difference overlay before tinting.
         LayerLoadImage(VisualBackground, VisualPrefix + visual, (int)row[3], (int)row[4], 0);
         MarkVisualSeen(visual);
         _layers.Modulate = new Color(r / 255f, g / 255f, b / 255f);

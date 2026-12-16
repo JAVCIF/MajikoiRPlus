@@ -3,7 +3,6 @@ using MajiRemake.Achievements;
 
 namespace MajiRemake.Launch;
 
-/// <summary>The Achievements button (bottom right, in line with the Games / Drama CDs / Extras tabs) and its panel.</summary>
 public partial class GameLauncher
 {
     private Button? _achievementsButton;
@@ -18,7 +17,6 @@ public partial class GameLauncher
         _stage.AddChild(_achievementsButton);
         AchievementService.Instance.Changed += _achievementsButton.QueueRedraw;
         PlaceAchievementsButton();
-        AddChild(new AchievementTestKeys()); // TEMPORARY: R / P / Backspace test keys, remove when done
     }
 
     private void PlaceAchievementsButton()

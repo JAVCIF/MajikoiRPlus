@@ -14,7 +14,10 @@ public sealed class SpmFile
 
     public sealed record Part(int Image, Rect2I Destination, Rect2I Source);
 
-    public sealed record Pattern(Vector2I Size, Rect2I Bounds, List<Part> Parts);
+    public sealed record Pattern(Vector2I Size, Rect2I Bounds, List<Part> Parts)
+    {
+        public List<Rect2I> Hits { get; } = new();
+    }
 
     public sealed record Frame(int Duration, int[] Patterns);
 
@@ -62,11 +65,14 @@ public sealed class SpmFile
             int bottom = I32();
             _p += 12;
             int mask = I32();
-            if (mask != 0)
+            if (mask < 0 || mask > 10_000)
             {
-                Error = $"pattern {i} uses extra data this viewer does not read";
+                Error = $"pattern {i} has a bad mask count";
                 return false;
             }
+
+            int masks = _p;
+            _p += mask * 28;
 
             if (partCount < 0 || partCount > 10_000 || _p > bytes.Length)
             {
@@ -87,8 +93,21 @@ public sealed class SpmFile
                     new Rect2I(v[7], v[8], v[9] - v[7], v[10] - v[8])));
             }
 
-            Patterns.Add(new Pattern(new Vector2I(width, height),
-                new Rect2I(left, top, right - left, bottom - top), parts));
+            var pattern = new Pattern(new Vector2I(width, height),
+                new Rect2I(left, top, right - left, bottom - top), parts);
+            int next = _p;
+            for (int j = 0; j < mask; j++)
+            {
+                _p = masks + j * 28;
+                if (I32() == 2)
+                {
+                    int hitLeft = I32(), hitTop = I32();
+                    pattern.Hits.Add(new Rect2I(hitLeft, hitTop, I32() - hitLeft, I32() - hitTop));
+                }
+            }
+
+            _p = next;
+            Patterns.Add(pattern);
         }
 
         int imageCount = I32();

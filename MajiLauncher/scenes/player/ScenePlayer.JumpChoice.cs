@@ -46,7 +46,7 @@ public partial class ScenePlayer
         ulong end = Time.GetTicksMsec() + 30;
         while (_jumpToChoice && Time.GetTicksMsec() < end)
         {
-            if (_vm.Finished || _menuOpen || _choiceBox.Visible)
+            if (_vm.Finished || _menuOpen || _choiceBox.Visible || OgSelecting)
             {
                 EndJump(false);
                 return;
@@ -69,8 +69,10 @@ public partial class ScenePlayer
                     }
                 }
 
+                FinishOriginalEffects();
                 _waitTweens.Clear();
                 _waitingEffects = false;
+                EndOriginalWait();
                 _vm.Resume(ScriptValue.Zero);
                 continue;
             }
