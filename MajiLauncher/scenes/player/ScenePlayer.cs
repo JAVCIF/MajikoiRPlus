@@ -146,6 +146,7 @@ public partial class ScenePlayer : Control, INexasHost
         PrepareMobileWindow();
         OpenDebugRun();
         BuildUi();
+        AttachController();
         string? sDirectory = GameData.FindSDirectory();
         string? originalDirectory = GameData.FindOriginalDirectory();
         string? a1Directory = GameData.FindA1Directory();
@@ -501,6 +502,12 @@ public partial class ScenePlayer : Control, INexasHost
     }
 
     public override void _Input(InputEvent @event)
+    {
+        if (@event is not (InputEventJoypadButton or InputEventJoypadMotion))
+            HandlePlayerInput(@event);
+    }
+
+    private void HandlePlayerInput(InputEvent @event)
     {
         if (CaptureBinding(@event))
         {
@@ -1193,7 +1200,7 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
-        SetHover(_waitingButton ? ButtonAt() : -1);
+        if (!_waitingButton || !_pad.Active) SetHover(_waitingButton ? ButtonAt() : -1);
     }
 
     private void SetHover(int id)

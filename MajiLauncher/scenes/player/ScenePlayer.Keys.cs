@@ -50,7 +50,22 @@ public partial class ScenePlayer
         int value = Binding(row);
         if (IsPad(row))
         {
-            return value < 0 ? "—" : $"Button {value + 1}";
+            if (value < 0) return "—";
+            var pads = Input.GetConnectedJoypads();
+            string name = pads.Count == 0 ? "" : Input.GetJoyName(pads[0]).ToLowerInvariant();
+            if (name.Contains("playstation") || name.Contains("dualsense") || name.Contains("dualshock") ||
+                name.Contains("sony") || name == "wireless controller")
+            {
+                return (JoyButton)value switch
+                {
+                    JoyButton.A => "×",
+                    JoyButton.B => "○",
+                    JoyButton.X => "□",
+                    JoyButton.Y => "△",
+                    _ => ((JoyButton)value).ToString()
+                };
+            }
+            return ((JoyButton)value).ToString();
         }
 
         return value == 0 ? "—" : OS.GetKeycodeString((Key)value);
@@ -168,7 +183,7 @@ public partial class ScenePlayer
     private bool HoldSkip =>
         (Input.IsKeyPressed(Key.Ctrl) && FunctionOf(FuncCtrl) >= 2) ||
         (Input.IsKeyPressed(Key.Shift) && FunctionOf(FuncShift) >= 2) ||
-        HeldKey(RowSpeed);
+        HeldKey(RowSpeed) || (_pad.Trigger && !_padBar && !_menuOpen && !_choiceBox.Visible && !_waitingButton && _vm != null && !IsSystemScript(_vm.ScriptName));
 
     private void RunFunction(int first)
     {

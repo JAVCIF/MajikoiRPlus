@@ -689,6 +689,7 @@ public partial class ScenePlayer
     private void ShowGamePicker(List<(string Name, string Directory)> games)
     {
         var picker = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 4000 };
+        _padPicker = picker;
         _stage.AddChild(picker);
         picker.AddChild(new ColorRect { Size = Screen, Color = new Color(0.03f, 0.06f, 0.14f), MouseFilter = MouseFilterEnum.Ignore });
         var title = new Label
@@ -729,6 +730,7 @@ public partial class ScenePlayer
 
         names.Sort(StringComparer.OrdinalIgnoreCase);
         var panel = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 4000 };
+        _padPicker = panel;
         _stage.AddChild(panel);
         panel.AddChild(new ColorRect { Size = Screen, Color = new Color(0.03f, 0.06f, 0.14f), MouseFilter = MouseFilterEnum.Ignore });
         var heading = new Label { Text = "Majikoi! (original) — test launcher: title menu not translated yet", Position = new Vector2(20, 12), MouseFilter = MouseFilterEnum.Ignore };

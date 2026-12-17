@@ -838,7 +838,9 @@ public partial class ScenePlayer
     {
         object[] data = ButtonRow(row);
         int animation = alternate && (int)data[4] >= 0 ? (int)data[4] : (int)data[3];
-        return UiButton(parent, animation, origin + new Vector2((int)data[0], (int)data[1]), onPress, (string)data[6]);
+        var button = UiButton(parent, animation, origin + new Vector2((int)data[0], (int)data[1]), onPress, (string)data[6]);
+        if (parent == _controlBar) _padBarRows[button] = row;
+        return button;
     }
 
     private object[] ButtonRow(int row)
@@ -1032,6 +1034,7 @@ public partial class ScenePlayer
         }
 
         var box = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 900 };
+        _padDialog = box;
         _ui.AddChild(box);
         var origin = new Vector2(SystemInt(UiField(342), 185), SystemInt(UiField(343), 245));
         TextureRect window = UiPicture(box, UiAnim(windowAnimation), origin);
@@ -1052,7 +1055,7 @@ public partial class ScenePlayer
 
             onYes();
         });
-        RowButton(box, UiRow(86), origin, () => box.QueueFree());
+        _padNo = RowButton(box, UiRow(86), origin, () => box.QueueFree());
 
         if (kind >= 0)
         {
@@ -1382,7 +1385,7 @@ public partial class ScenePlayer
         }
 
         Vector2 mouse = _stage.GetLocalMousePosition();
-        bool near = mouse.X > 760 && mouse.X < 815 && mouse.Y >= 0 && mouse.Y < 600;
+        bool near = !_pad.Active && mouse.X > 760 && mouse.X < 815 && mouse.Y >= 0 && mouse.Y < 600;
         float target = _quickLocked || near ? 770 : 802;
         _quickBar.Position = new Vector2(Mathf.MoveToward(_quickBar.Position.X, target, (float)delta * 300), 0);
     }
@@ -1470,8 +1473,8 @@ public partial class ScenePlayer
         }
 
         Vector2 mouse = _stage.GetLocalMousePosition();
-        bool near = mouse.Y > 555 && mouse.Y < 610 && mouse.X > 180 && mouse.X < 815;
-        float target = _barLocked || near ? 570 : 602;
+        bool near = !_pad.Active && mouse.Y > 555 && mouse.Y < 610 && mouse.X > 180 && mouse.X < 815;
+        float target = _padBar || _barLocked || near ? 570 : 602;
         Vector2 position = _controlBar.Position;
         position.Y = Mathf.MoveToward(position.Y, target, (float)delta * 300);
         _controlBar.Position = position;
@@ -1499,7 +1502,7 @@ public partial class ScenePlayer
         object[] data = ButtonRow(row);
         Vector2 start = origin + new Vector2((int)data[0], (int)data[1]);
         int width = Math.Max((int)data[2], 20);
-        var track = new Control
+        var track = new PadController.Slider
         {
             Position = start + new Vector2(0, -10),
             Size = new Vector2(width, 20),
@@ -1521,6 +1524,7 @@ public partial class ScenePlayer
             Place();
         }
 
+        track.Adjust = step => SetFrom(width * (ConfigValue(configRow, fallback) + step * 5) / 100f);
         track.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)

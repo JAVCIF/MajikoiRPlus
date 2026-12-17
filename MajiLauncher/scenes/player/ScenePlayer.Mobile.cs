@@ -559,6 +559,7 @@ public partial class ScenePlayer
 
     public bool HandleCloseRequest()
     {
+        ResumePlayer();
         if (_vm == null)
         {
             return false;

@@ -436,7 +436,7 @@
       "achievements": [
         {
           "id": "mjs_000",
-          "icon": "",
+          "icon": "majikoi-s/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -453,7 +453,7 @@
         },
         {
           "id": "mjs_001",
-          "icon": "",
+          "icon": "majikoi-s/trop001.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -467,7 +467,7 @@
         },
         {
           "id": "mjs_002",
-          "icon": "",
+          "icon": "majikoi-s/trop002.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -481,7 +481,7 @@
         },
         {
           "id": "mjs_003",
-          "icon": "",
+          "icon": "majikoi-s/trop003.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -495,7 +495,7 @@
         },
         {
           "id": "mjs_004",
-          "icon": "",
+          "icon": "majikoi-s/trop004.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -509,7 +509,7 @@
         },
         {
           "id": "mjs_005",
-          "icon": "",
+          "icon": "majikoi-s/trop005.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -523,7 +523,7 @@
         },
         {
           "id": "mjs_006",
-          "icon": "",
+          "icon": "majikoi-s/trop006.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -537,7 +537,7 @@
         },
         {
           "id": "mjs_007",
-          "icon": "",
+          "icon": "majikoi-s/trop007.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -551,7 +551,7 @@
         },
         {
           "id": "mjs_008",
-          "icon": "",
+          "icon": "majikoi-s/trop008.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -565,7 +565,7 @@
         },
         {
           "id": "mjs_009",
-          "icon": "",
+          "icon": "majikoi-s/trop009.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -579,7 +579,7 @@
         },
         {
           "id": "mjs_010",
-          "icon": "",
+          "icon": "majikoi-s/trop010.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -593,7 +593,7 @@
         },
         {
           "id": "mjs_011",
-          "icon": "",
+          "icon": "majikoi-s/trop011.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -607,7 +607,7 @@
         },
         {
           "id": "mjs_012",
-          "icon": "",
+          "icon": "majikoi-s/trop012.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -621,7 +621,7 @@
         },
         {
           "id": "mjs_013",
-          "icon": "",
+          "icon": "majikoi-s/trop013.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -635,7 +635,7 @@
         },
         {
           "id": "mjs_014",
-          "icon": "",
+          "icon": "majikoi-s/trop014.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -649,7 +649,7 @@
         },
         {
           "id": "mjs_015",
-          "icon": "",
+          "icon": "majikoi-s/trop015.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -663,7 +663,7 @@
         },
         {
           "id": "mjs_016",
-          "icon": "",
+          "icon": "majikoi-s/trop016.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -677,7 +677,7 @@
         },
         {
           "id": "mjs_017",
-          "icon": "",
+          "icon": "majikoi-s/trop017.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -691,7 +691,7 @@
         },
         {
           "id": "mjs_018",
-          "icon": "",
+          "icon": "majikoi-s/trop018.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -705,7 +705,7 @@
         },
         {
           "id": "mjs_019",
-          "icon": "",
+          "icon": "majikoi-s/trop019.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -719,7 +719,7 @@
         },
         {
           "id": "mjs_020",
-          "icon": "",
+          "icon": "majikoi-s/trop020.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -733,7 +733,7 @@
         },
         {
           "id": "mjs_021",
-          "icon": "",
+          "icon": "majikoi-s/trop021.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -747,7 +747,7 @@
         },
         {
           "id": "mjs_022",
-          "icon": "",
+          "icon": "majikoi-s/trop022.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -761,7 +761,7 @@
         },
         {
           "id": "mjs_023",
-          "icon": "",
+          "icon": "majikoi-s/trop023.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -775,7 +775,7 @@
         },
         {
           "id": "mjs_024",
-          "icon": "",
+          "icon": "majikoi-s/trop024.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -789,7 +789,7 @@
         },
         {
           "id": "mjs_025",
-          "icon": "",
+          "icon": "majikoi-s/trop025.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -803,7 +803,7 @@
         },
         {
           "id": "mjs_026",
-          "icon": "",
+          "icon": "majikoi-s/trop026.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -817,7 +817,7 @@
         },
         {
           "id": "mjs_027",
-          "icon": "",
+          "icon": "majikoi-s/trop027.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -831,7 +831,7 @@
         },
         {
           "id": "mjs_028",
-          "icon": "",
+          "icon": "majikoi-s/trop028.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -845,7 +845,7 @@
         },
         {
           "id": "mjs_029",
-          "icon": "",
+          "icon": "majikoi-s/trop029.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -859,7 +859,7 @@
         },
         {
           "id": "mjs_030",
-          "icon": "",
+          "icon": "majikoi-s/trop030.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -889,7 +889,7 @@
       "achievements": [
         {
           "id": "mja1_000",
-          "icon": "",
+          "icon": "majikoi-a1/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -906,7 +906,7 @@
         },
         {
           "id": "mja1_001",
-          "icon": "",
+          "icon": "majikoi-a1/trop001.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -920,7 +920,7 @@
         },
         {
           "id": "mja1_002",
-          "icon": "",
+          "icon": "majikoi-a1/trop002.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -934,7 +934,7 @@
         },
         {
           "id": "mja1_003",
-          "icon": "",
+          "icon": "majikoi-a1/trop003.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -948,7 +948,7 @@
         },
         {
           "id": "mja1_004",
-          "icon": "",
+          "icon": "majikoi-a1/trop004.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -962,7 +962,7 @@
         },
         {
           "id": "mja1_005",
-          "icon": "",
+          "icon": "majikoi-a1/trop005.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -976,7 +976,7 @@
         },
         {
           "id": "mja1_006",
-          "icon": "",
+          "icon": "majikoi-a1/trop006.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -990,7 +990,7 @@
         },
         {
           "id": "mja1_007",
-          "icon": "",
+          "icon": "majikoi-a1/trop007.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1004,7 +1004,7 @@
         },
         {
           "id": "mja1_008",
-          "icon": "",
+          "icon": "majikoi-a1/trop008.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1018,7 +1018,7 @@
         },
         {
           "id": "mja1_009",
-          "icon": "",
+          "icon": "majikoi-a1/trop009.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -1040,7 +1040,7 @@
         },
         {
           "id": "mja1_010",
-          "icon": "",
+          "icon": "majikoi-a1/trop010.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1070,7 +1070,7 @@
       "achievements": [
         {
           "id": "mja2_000",
-          "icon": "",
+          "icon": "majikoi-a2/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1087,7 +1087,7 @@
         },
         {
           "id": "mja2_001",
-          "icon": "",
+          "icon": "majikoi-a2/trop001.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1101,7 +1101,7 @@
         },
         {
           "id": "mja2_002",
-          "icon": "",
+          "icon": "majikoi-a2/trop002.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1115,7 +1115,7 @@
         },
         {
           "id": "mja2_003",
-          "icon": "",
+          "icon": "majikoi-a2/trop003.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1129,7 +1129,7 @@
         },
         {
           "id": "mja2_004",
-          "icon": "",
+          "icon": "majikoi-a2/trop004.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1143,7 +1143,7 @@
         },
         {
           "id": "mja2_005",
-          "icon": "",
+          "icon": "majikoi-a2/trop005.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1157,7 +1157,7 @@
         },
         {
           "id": "mja2_006",
-          "icon": "",
+          "icon": "majikoi-a2/trop006.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1171,7 +1171,7 @@
         },
         {
           "id": "mja2_007",
-          "icon": "",
+          "icon": "majikoi-a2/trop007.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1185,7 +1185,7 @@
         },
         {
           "id": "mja2_008",
-          "icon": "",
+          "icon": "majikoi-a2/trop008.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1199,7 +1199,7 @@
         },
         {
           "id": "mja2_009",
-          "icon": "",
+          "icon": "majikoi-a2/trop009.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1213,7 +1213,7 @@
         },
         {
           "id": "mja2_010",
-          "icon": "",
+          "icon": "majikoi-a2/trop010.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1243,7 +1243,7 @@
       "achievements": [
         {
           "id": "mja3_000",
-          "icon": "",
+          "icon": "majikoi-a3/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1260,7 +1260,7 @@
         },
         {
           "id": "mja3_001",
-          "icon": "",
+          "icon": "majikoi-a3/trop001.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1274,7 +1274,7 @@
         },
         {
           "id": "mja3_002",
-          "icon": "",
+          "icon": "majikoi-a3/trop002.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1288,7 +1288,7 @@
         },
         {
           "id": "mja3_003",
-          "icon": "",
+          "icon": "majikoi-a3/trop003.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1302,7 +1302,7 @@
         },
         {
           "id": "mja3_004",
-          "icon": "",
+          "icon": "majikoi-a3/trop004.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1316,7 +1316,7 @@
         },
         {
           "id": "mja3_005",
-          "icon": "",
+          "icon": "majikoi-a3/trop005.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1330,7 +1330,7 @@
         },
         {
           "id": "mja3_006",
-          "icon": "",
+          "icon": "majikoi-a3/trop006.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1344,7 +1344,7 @@
         },
         {
           "id": "mja3_007",
-          "icon": "",
+          "icon": "majikoi-a3/trop007.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1358,7 +1358,7 @@
         },
         {
           "id": "mja3_008",
-          "icon": "",
+          "icon": "majikoi-a3/trop008.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1372,7 +1372,7 @@
         },
         {
           "id": "mja3_009",
-          "icon": "",
+          "icon": "majikoi-a3/trop009.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1386,7 +1386,7 @@
         },
         {
           "id": "mja3_010",
-          "icon": "",
+          "icon": "majikoi-a3/trop010.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -1400,7 +1400,7 @@
         },
         {
           "id": "mja3_011",
-          "icon": "",
+          "icon": "majikoi-a3/trop011.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1430,7 +1430,7 @@
       "achievements": [
         {
           "id": "mja4_000",
-          "icon": "",
+          "icon": "majikoi-a4/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1447,7 +1447,7 @@
         },
         {
           "id": "mja4_001",
-          "icon": "",
+          "icon": "majikoi-a4/trop001.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1461,7 +1461,7 @@
         },
         {
           "id": "mja4_002",
-          "icon": "",
+          "icon": "majikoi-a4/trop002.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1475,7 +1475,7 @@
         },
         {
           "id": "mja4_003",
-          "icon": "",
+          "icon": "majikoi-a4/trop003.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1489,7 +1489,7 @@
         },
         {
           "id": "mja4_004",
-          "icon": "",
+          "icon": "majikoi-a4/trop004.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1503,7 +1503,7 @@
         },
         {
           "id": "mja4_005",
-          "icon": "",
+          "icon": "majikoi-a4/trop005.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1517,7 +1517,7 @@
         },
         {
           "id": "mja4_006",
-          "icon": "",
+          "icon": "majikoi-a4/trop006.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -1531,7 +1531,7 @@
         },
         {
           "id": "mja4_007",
-          "icon": "",
+          "icon": "majikoi-a4/trop007.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1561,7 +1561,7 @@
       "achievements": [
         {
           "id": "mja5_000",
-          "icon": "",
+          "icon": "majikoi-a5/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1578,7 +1578,7 @@
         },
         {
           "id": "mja5_001",
-          "icon": "",
+          "icon": "majikoi-a5/trop001.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1592,7 +1592,7 @@
         },
         {
           "id": "mja5_002",
-          "icon": "",
+          "icon": "majikoi-a5/trop002.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1606,7 +1606,7 @@
         },
         {
           "id": "mja5_003",
-          "icon": "",
+          "icon": "majikoi-a5/trop003.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1620,7 +1620,7 @@
         },
         {
           "id": "mja5_004",
-          "icon": "",
+          "icon": "majikoi-a5/trop004.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1634,7 +1634,7 @@
         },
         {
           "id": "mja5_005",
-          "icon": "",
+          "icon": "majikoi-a5/trop005.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1648,7 +1648,7 @@
         },
         {
           "id": "mja5_006",
-          "icon": "",
+          "icon": "majikoi-a5/trop006.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1662,7 +1662,7 @@
         },
         {
           "id": "mja5_007",
-          "icon": "",
+          "icon": "majikoi-a5/trop007.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1676,7 +1676,7 @@
         },
         {
           "id": "mja5_008",
-          "icon": "",
+          "icon": "majikoi-a5/trop008.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1690,7 +1690,7 @@
         },
         {
           "id": "mja5_009",
-          "icon": "",
+          "icon": "majikoi-a5/trop009.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1704,7 +1704,7 @@
         },
         {
           "id": "mja5_010",
-          "icon": "",
+          "icon": "majikoi-a5/trop010.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -1734,7 +1734,7 @@
       "achievements": [
         {
           "id": "mjap_000",
-          "icon": "",
+          "icon": "majikoi-a-plus/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1751,7 +1751,7 @@
         },
         {
           "id": "mjap_001",
-          "icon": "",
+          "icon": "majikoi-a-plus/trop001.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1765,7 +1765,7 @@
         },
         {
           "id": "mjap_002",
-          "icon": "",
+          "icon": "majikoi-a-plus/trop002.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1779,7 +1779,7 @@
         },
         {
           "id": "mjap_003",
-          "icon": "",
+          "icon": "majikoi-a-plus/trop003.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1793,7 +1793,7 @@
         },
         {
           "id": "mjap_004",
-          "icon": "",
+          "icon": "majikoi-a-plus/trop004.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1807,7 +1807,7 @@
         },
         {
           "id": "mjap_005",
-          "icon": "",
+          "icon": "majikoi-a-plus/trop005.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1821,7 +1821,7 @@
         },
         {
           "id": "mjap_006",
-          "icon": "",
+          "icon": "majikoi-a-plus/trop006.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1851,7 +1851,7 @@
       "achievements": [
         {
           "id": "dcd1_000",
-          "icon": "",
+          "icon": "drama-cd-1/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1868,7 +1868,7 @@
         },
         {
           "id": "dcd1_001",
-          "icon": "",
+          "icon": "drama-cd-1/trop001.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -1882,7 +1882,7 @@
         },
         {
           "id": "dcd1_002",
-          "icon": "",
+          "icon": "drama-cd-1/trop002.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1896,7 +1896,7 @@
         },
         {
           "id": "dcd1_003",
-          "icon": "",
+          "icon": "drama-cd-1/trop003.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1910,7 +1910,7 @@
         },
         {
           "id": "dcd1_004",
-          "icon": "",
+          "icon": "drama-cd-1/trop004.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1924,7 +1924,7 @@
         },
         {
           "id": "dcd1_005",
-          "icon": "",
+          "icon": "drama-cd-1/trop005.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1954,7 +1954,7 @@
       "achievements": [
         {
           "id": "dcd2_000",
-          "icon": "",
+          "icon": "drama-cd-2/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1971,7 +1971,7 @@
         },
         {
           "id": "dcd2_001",
-          "icon": "",
+          "icon": "drama-cd-2/trop001.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1985,7 +1985,7 @@
         },
         {
           "id": "dcd2_002",
-          "icon": "",
+          "icon": "drama-cd-2/trop002.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1999,7 +1999,7 @@
         },
         {
           "id": "dcd2_003",
-          "icon": "",
+          "icon": "drama-cd-2/trop003.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -2029,7 +2029,7 @@
       "achievements": [
         {
           "id": "dcd3_000",
-          "icon": "",
+          "icon": "drama-cd-3/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -2046,7 +2046,7 @@
         },
         {
           "id": "dcd3_001",
-          "icon": "",
+          "icon": "drama-cd-3/trop001.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -2060,7 +2060,7 @@
         },
         {
           "id": "dcd3_002",
-          "icon": "",
+          "icon": "drama-cd-3/trop002.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -2074,7 +2074,7 @@
         },
         {
           "id": "dcd3_003",
-          "icon": "",
+          "icon": "drama-cd-3/trop003.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -2104,7 +2104,7 @@
       "achievements": [
         {
           "id": "dcd4_000",
-          "icon": "",
+          "icon": "drama-cd-4/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -2121,7 +2121,7 @@
         },
         {
           "id": "dcd4_001",
-          "icon": "",
+          "icon": "drama-cd-4/trop001.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -2135,7 +2135,7 @@
         },
         {
           "id": "dcd4_002",
-          "icon": "",
+          "icon": "drama-cd-4/trop002.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -2165,7 +2165,7 @@
       "achievements": [
         {
           "id": "dcd5_000",
-          "icon": "",
+          "icon": "drama-cd-5/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -2182,7 +2182,7 @@
         },
         {
           "id": "dcd5_001",
-          "icon": "",
+          "icon": "drama-cd-5/trop001.png",
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -2196,7 +2196,7 @@
         },
         {
           "id": "dcd5_002",
-          "icon": "",
+          "icon": "drama-cd-5/trop002.png",
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -2210,7 +2210,7 @@
         },
         {
           "id": "dcd5_003",
-          "icon": "",
+          "icon": "drama-cd-5/trop003.png",
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -2240,7 +2240,7 @@
       "achievements": [
         {
           "id": "mjg_000",
-          "icon": "",
+          "icon": "mahjong/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -2257,7 +2257,7 @@
         },
         {
           "id": "mjg_001",
-          "icon": "",
+          "icon": "mahjong/trop001.png",
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2271,7 +2271,7 @@
         },
         {
           "id": "mjg_002",
-          "icon": "",
+          "icon": "mahjong/trop002.png",
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2285,7 +2285,7 @@
         },
         {
           "id": "mjg_003",
-          "icon": "",
+          "icon": "mahjong/trop003.png",
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2299,7 +2299,7 @@
         },
         {
           "id": "mjg_004",
-          "icon": "",
+          "icon": "mahjong/trop004.png",
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2313,7 +2313,7 @@
         },
         {
           "id": "mjg_005",
-          "icon": "",
+          "icon": "mahjong/trop005.png",
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2327,7 +2327,7 @@
         },
         {
           "id": "mjg_006",
-          "icon": "",
+          "icon": "mahjong/trop006.png",
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2341,7 +2341,7 @@
         },
         {
           "id": "mjg_007",
-          "icon": "",
+          "icon": "mahjong/trop007.png",
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2355,7 +2355,7 @@
         },
         {
           "id": "mjg_008",
-          "icon": "",
+          "icon": "mahjong/trop008.png",
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2369,7 +2369,7 @@
         },
         {
           "id": "mjg_009",
-          "icon": "",
+          "icon": "mahjong/trop009.png",
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2383,7 +2383,7 @@
         },
         {
           "id": "mjg_010",
-          "icon": "",
+          "icon": "mahjong/trop010.png",
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2397,7 +2397,7 @@
         },
         {
           "id": "mjg_011",
-          "icon": "",
+          "icon": "mahjong/trop011.png",
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2411,7 +2411,7 @@
         },
         {
           "id": "mjg_012",
-          "icon": "",
+          "icon": "mahjong/trop012.png",
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2425,7 +2425,7 @@
         },
         {
           "id": "mjg_013",
-          "icon": "",
+          "icon": "mahjong/trop013.png",
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2439,7 +2439,7 @@
         },
         {
           "id": "mjg_014",
-          "icon": "",
+          "icon": "mahjong/trop014.png",
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2469,7 +2469,7 @@
       "achievements": [
         {
           "id": "kt_000",
-          "icon": "",
+          "icon": "kawakami-taisen/trop000.png",
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -2486,7 +2486,7 @@
         },
         {
           "id": "kt_001",
-          "icon": "",
+          "icon": "kawakami-taisen/trop001.png",
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2500,7 +2500,7 @@
         },
         {
           "id": "kt_002",
-          "icon": "",
+          "icon": "kawakami-taisen/trop002.png",
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2514,7 +2514,7 @@
         },
         {
           "id": "kt_003",
-          "icon": "",
+          "icon": "kawakami-taisen/trop003.png",
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2528,7 +2528,7 @@
         },
         {
           "id": "kt_004",
-          "icon": "",
+          "icon": "kawakami-taisen/trop004.png",
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2542,7 +2542,7 @@
         },
         {
           "id": "kt_005",
-          "icon": "",
+          "icon": "kawakami-taisen/trop005.png",
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2556,7 +2556,7 @@
         },
         {
           "id": "kt_006",
-          "icon": "",
+          "icon": "kawakami-taisen/trop006.png",
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2570,7 +2570,7 @@
         },
         {
           "id": "kt_007",
-          "icon": "",
+          "icon": "kawakami-taisen/trop007.png",
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2584,7 +2584,7 @@
         },
         {
           "id": "kt_008",
-          "icon": "",
+          "icon": "kawakami-taisen/trop008.png",
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2598,7 +2598,7 @@
         },
         {
           "id": "kt_009",
-          "icon": "",
+          "icon": "kawakami-taisen/trop009.png",
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2612,7 +2612,7 @@
         },
         {
           "id": "kt_010",
-          "icon": "",
+          "icon": "kawakami-taisen/trop010.png",
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2626,7 +2626,7 @@
         },
         {
           "id": "kt_011",
-          "icon": "",
+          "icon": "kawakami-taisen/trop011.png",
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2640,7 +2640,7 @@
         },
         {
           "id": "kt_012",
-          "icon": "",
+          "icon": "kawakami-taisen/trop012.png",
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2654,7 +2654,7 @@
         },
         {
           "id": "kt_013",
-          "icon": "",
+          "icon": "kawakami-taisen/trop013.png",
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2668,7 +2668,7 @@
         },
         {
           "id": "kt_014",
-          "icon": "",
+          "icon": "kawakami-taisen/trop014.png",
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2682,7 +2682,7 @@
         },
         {
           "id": "kt_015",
-          "icon": "",
+          "icon": "kawakami-taisen/trop015.png",
           "grade": "silver",
           "hidden": false,
           "name": {

@@ -10,6 +10,7 @@ public partial class ScenePlayer
     private void ShowLanguagePicker()
     {
         var picker = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 4000 };
+        _padPicker = picker;
         _stage.AddChild(picker);
         picker.AddChild(new ColorRect { Size = Screen, Color = new Color(0.03f, 0.06f, 0.14f), MouseFilter = MouseFilterEnum.Ignore });
 

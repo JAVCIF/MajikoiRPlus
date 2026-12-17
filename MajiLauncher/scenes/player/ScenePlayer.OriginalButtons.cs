@@ -131,6 +131,7 @@ public partial class ScenePlayer
             _hoverButton = -1;
         }
 
+        if (_pad.Active) return;
         Vector2I step = Vector2I.Zero;
         if (Input.IsActionJustPressed("ui_left"))
         {
@@ -363,7 +364,7 @@ public partial class ScenePlayer
             }
         }
 
-        FocusOriginalButton(best);
+        if (best >= 0) FocusOriginalButton(best);
     }
 
     private int OriginalButtonAt()

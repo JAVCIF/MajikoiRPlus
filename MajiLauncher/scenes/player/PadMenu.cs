@@ -22,13 +22,13 @@ public sealed class PadState
 
     public bool Trigger => Axis(JoyAxis.TriggerRight) > TriggerOn;
 
-    public void Feed(InputEvent @event)
+    public bool Feed(InputEvent @event)
     {
         if (@event is InputEventJoypadButton button)
         {
             if (button.Pressed)
             {
-                _held.Add((button.Device, button.ButtonIndex));
+                if (!_held.Add((button.Device, button.ButtonIndex))) return false;
             }
             else
             {
@@ -41,7 +41,7 @@ public sealed class PadState
         }
         else
         {
-            return;
+            return false;
         }
 
         Vector2I now = Direction();
@@ -51,6 +51,7 @@ public sealed class PadState
             _pending = now != Vector2I.Zero ? now : _pending;
             _repeat = RepeatDelay;
         }
+        return true;
     }
 
     public bool Moving => _direction != Vector2I.Zero || Math.Abs(Axis(JoyAxis.RightY)) > StickOn || Trigger;
@@ -58,6 +59,7 @@ public sealed class PadState
     public void Clear()
     {
         _held.Clear();
+        _repeat = _scrollRepeat = 0;
         _axes.Clear();
         _stick = _direction = _pending = Vector2I.Zero;
     }
@@ -322,37 +324,36 @@ public static class PadMenu
         GlobalPosition = control.GetGlobalRect().GetCenter(),
     };
 
+    public static readonly Color Highlight = new("#ffdb54");
+
     public static Panel Ring(int z)
     {
-        var box = new StyleBoxFlat { DrawCenter = false, BorderColor = new Color(1f, 0.86f, 0.35f) };
-        box.SetBorderWidthAll(2);
+        var box = new StyleBoxFlat
+        {
+            DrawCenter = false,
+            BorderColor = Highlight,
+            ShadowColor = new Color(0, 0, 0, 0.9f),
+            ShadowSize = 4
+        };
+        box.SetBorderWidthAll(3);
         box.SetCornerRadiusAll(5);
-        box.ShadowColor = new Color(0, 0, 0, 0.45f);
-        box.ShadowSize = 2;
         var ring = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = z, Visible = false };
         ring.AddThemeStyleboxOverride("panel", box);
         return ring;
     }
 
-    public static void PlaceRing(Panel ring, Control? focus, Control? view)
+    public static void PlaceRing(Panel ring, Rect2 bounds, Control? view)
     {
-        ring.Visible = focus != null;
-        if (focus == null)
-        {
-            return;
-        }
-
-        Rect2 rect = focus.GetGlobalRect().Grow(2);
+        Rect2 rect = bounds.Grow(2);
         if (view != null)
         {
             rect = rect.Intersection(view.GetGlobalRect().Grow(2));
         }
 
         Transform2D into = ((CanvasItem)ring.GetParent()).GetGlobalTransform().AffineInverse();
-        rect = into * rect;
+        rect = into * rect.Intersection(ring.GetViewportRect());
         ring.Position = rect.Position;
         ring.Size = rect.Size;
         ring.Visible = rect.HasArea();
-        ring.SelfModulate = new Color(1, 1, 1, 0.75f + 0.25f * Mathf.Sin(Time.GetTicksMsec() / 180f));
     }
 }

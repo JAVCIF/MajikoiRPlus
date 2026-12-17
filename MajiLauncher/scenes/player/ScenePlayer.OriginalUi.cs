@@ -482,7 +482,7 @@ public partial class ScenePlayer
 
             Vector2 mouse = menu.GetLocalMousePosition();
             bool near = mouse.Y >= 600 - 30 && mouse.X >= bar.Position.X - 10;
-            float target = near ? 570 : 600;
+            float target = _pad.Active || near ? 570 : 600;
             bar.Position = new Vector2(bar.Position.X, Mathf.MoveToward(bar.Position.Y, target, 8));
         }
 
@@ -559,7 +559,7 @@ public partial class ScenePlayer
             _ => 100,
         };
 
-        var track = new Control
+        var track = new PadController.Slider
         {
             Position = at - new Vector2(0, 9),
             Size = new Vector2(width, 18),
@@ -577,6 +577,7 @@ public partial class ScenePlayer
             SetOgConfig(row, value);
         }
 
+        track.Adjust = step => Set(width * (OgConfig(row, fallback) + step * 5) / 100f);
         track.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)

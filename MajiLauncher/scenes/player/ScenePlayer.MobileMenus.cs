@@ -216,6 +216,7 @@ public partial class ScenePlayer
         float u = PhoneUnit;
         var overlay = new ColorRect { Color = new Color(0, 0, 0, 0.6f), MouseFilter = MouseFilterEnum.Stop };
         overlay.SetAnchorsPreset(LayoutPreset.FullRect);
+        _padDialog = overlay;
         _phoneMenu!.AddChild(overlay);
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         center.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -281,6 +282,7 @@ public partial class ScenePlayer
         };
         buttons.AddChild(yes);
         Button no = PhoneArtButton(PhoneRowArt(UiRow(86)), MobileText("No", "いいえ"), u);
+        _padNo = no;
         no.Pressed += () => overlay.QueueFree();
         buttons.AddChild(no);
     }

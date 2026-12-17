@@ -229,6 +229,7 @@ public partial class AchievementsScreen : Control
             FocusEntered += () => { OnFocus(); QueueRedraw(); };
             FocusExited += QueueRedraw;
         }
+        internal void ActivateFromPad() => Activate();
         protected abstract void Activate();
         protected virtual void OnFocus() { }
         public override void _GuiInput(InputEvent e)

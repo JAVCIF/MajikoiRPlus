@@ -190,6 +190,7 @@ public partial class GameLauncher : Control
         AddTopBar();
         AddTabs();
         AddAchievementsButton();
+        AttachController();
         _soundedSelection = _selected;
 
         if (FileAccess.FileExists(ScenePlayer.RunFile) || FileAccess.FileExists(ScenePlayer.ResumeFile))
