@@ -10,6 +10,7 @@ public interface IMahjongHost
     void StopSound(int kind);
     bool IsPlaying(int kind);
     void SetVolumes(int music, int effects, int voice);
+    void Achievement(string id);
 }
 
 public static partial class Mj

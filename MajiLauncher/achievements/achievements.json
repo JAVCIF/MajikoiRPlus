@@ -886,7 +886,173 @@
         "#c4487c"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "mja1_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Majikoi! A-1 achievement.",
+            "ja": "まじこいＡ－１の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "mja1_001",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Benkei END",
+            "ja": "弁慶ルート END"
+          },
+          "description": {
+            "en": "Finish Benkei's route.",
+            "ja": "弁慶ルート END を見た"
+          }
+        },
+        {
+          "id": "mja1_002",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Azumi END",
+            "ja": "あずみルート END"
+          },
+          "description": {
+            "en": "Finish Azumi's route.",
+            "ja": "あずみルート END を見た"
+          }
+        },
+        {
+          "id": "mja1_003",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Sayaka END",
+            "ja": "沙也佳ルート END"
+          },
+          "description": {
+            "en": "Finish Sayaka's route.",
+            "ja": "沙也佳ルート END を見た"
+          }
+        },
+        {
+          "id": "mja1_004",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Benkei Route: Miyako END",
+            "ja": "弁慶ルート 京END"
+          },
+          "description": {
+            "en": "Heed Yoichi's warning and stay just friends with Benkei.",
+            "ja": "与一の忠告を聞き、弁慶と友達のままでいた"
+          }
+        },
+        {
+          "id": "mja1_005",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Benkei Route: Breakup END",
+            "ja": "弁慶ルート 別れEND"
+          },
+          "description": {
+            "en": "Agree to break up with Benkei when the Kuki ask you to.",
+            "ja": "九鬼に言われるまま弁慶と別れた"
+          }
+        },
+        {
+          "id": "mja1_006",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Azumi Route: Touma END",
+            "ja": "あずみルート 冬馬END"
+          },
+          "description": {
+            "en": "Trust Touma and let him approach.",
+            "ja": "冬馬を信じて近づくのを許した"
+          }
+        },
+        {
+          "id": "mja1_007",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Azumi Route: Miyako END",
+            "ja": "あずみルート 京END"
+          },
+          "description": {
+            "en": "Take the path with a youkai.",
+            "ja": "妖怪のいる道を選んだ"
+          }
+        },
+        {
+          "id": "mja1_008",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Sayaka Route: Miyako END",
+            "ja": "沙也佳ルート 京END"
+          },
+          "description": {
+            "en": "Choose the Miyako END option at night.",
+            "ja": "夜の選択肢で京エンドを選んだ"
+          }
+        },
+        {
+          "id": "mja1_009",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Miyako Never Loses",
+            "ja": "京は負けない"
+          },
+          "description": {
+            "en": "See all three Miyako ENDs in A-1.",
+            "ja": "Ａ－１の京ENDを３つ全て見た"
+          },
+          "rule": {
+            "type": "all_of",
+            "ids": [
+              "mja1_004",
+              "mja1_007",
+              "mja1_008"
+            ]
+          }
+        },
+        {
+          "id": "mja1_010",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Turn Away",
+            "ja": "チュートリアルを断る"
+          },
+          "description": {
+            "en": "Say \"Don't listen\" in the tutorial.",
+            "ja": "チュートリアルで「聞かない」を選んだ"
+          }
+        }
+      ]
     },
     {
       "id": "majikoi-a2",
@@ -901,7 +1067,165 @@
         "#2f9b64"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "mja2_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Majikoi! A-2 achievement.",
+            "ja": "まじこいＡ－２の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "mja2_001",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Seiso END",
+            "ja": "清楚ルート END"
+          },
+          "description": {
+            "en": "Finish Seiso's route with Seiso.",
+            "ja": "清楚ルート 清楚END を見た"
+          }
+        },
+        {
+          "id": "mja2_002",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Hegemon END",
+            "ja": "清楚ルート 覇王END"
+          },
+          "description": {
+            "en": "Finish Seiso's route with the Hegemon.",
+            "ja": "清楚ルート 覇王END を見た"
+          }
+        },
+        {
+          "id": "mja2_003",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Monshiro END: All Grown Up",
+            "ja": "紋白ルート END（成長）"
+          },
+          "description": {
+            "en": "Finish Monshiro's route where she has grown up.",
+            "ja": "紋白ルート 成長した紋白のEND を見た"
+          }
+        },
+        {
+          "id": "mja2_004",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Monshiro END: Same as Ever",
+            "ja": "紋白ルート END（そのまま）"
+          },
+          "description": {
+            "en": "Finish Monshiro's route where she stays the same as ever.",
+            "ja": "紋白ルート 変わらない紋白のEND を見た"
+          }
+        },
+        {
+          "id": "mja2_005",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Aiess END",
+            "ja": "クッキー４ルート アイエスEND"
+          },
+          "description": {
+            "en": "Finish the Cookie 4 route with Aiess.",
+            "ja": "アイエスEND を見た"
+          }
+        },
+        {
+          "id": "mja2_006",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Cookie & Aiess END",
+            "ja": "クッキー４ルート クッキー＆アイエスEND"
+          },
+          "description": {
+            "en": "Finish the Cookie 4 route with Cookie and Aiess both.",
+            "ja": "クッキー＆アイエスEND を見た"
+          }
+        },
+        {
+          "id": "mja2_007",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Seiso Route: Touma END",
+            "ja": "清楚ルート 冬馬END"
+          },
+          "description": {
+            "en": "End up working at Touma's hospital.",
+            "ja": "葵紋病院で働くことになった"
+          }
+        },
+        {
+          "id": "mja2_008",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Cookie Route: New Life END",
+            "ja": "クッキー４ルート 新しい人生END"
+          },
+          "description": {
+            "en": "Give in to temptation and start a whole new life.",
+            "ja": "誘惑に負けて新しい人生を歩み始めた"
+          }
+        },
+        {
+          "id": "mja2_009",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Cookie Route: Miyako END",
+            "ja": "クッキー４ルート 京END"
+          },
+          "description": {
+            "en": "Let Miyako get her way.",
+            "ja": "京ENDを見た"
+          }
+        },
+        {
+          "id": "mja2_010",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Turn Away",
+            "ja": "チュートリアルを断る"
+          },
+          "description": {
+            "en": "Say \"Don't listen\" in the tutorial.",
+            "ja": "チュートリアルで「聞かない」を選んだ"
+          }
+        }
+      ]
     },
     {
       "id": "majikoi-a3",
@@ -916,7 +1240,179 @@
         "#7c52c6"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "mja3_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Majikoi! A-3 achievement.",
+            "ja": "まじこいＡ－３の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "mja3_001",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Lee END",
+            "ja": "李ルート END"
+          },
+          "description": {
+            "en": "Finish Lee's route.",
+            "ja": "李ルート END を見た"
+          }
+        },
+        {
+          "id": "mja3_002",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Stacy END",
+            "ja": "ステイシールート END"
+          },
+          "description": {
+            "en": "Finish Stacy's route.",
+            "ja": "ステイシールート END を見た"
+          }
+        },
+        {
+          "id": "mja3_003",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Tsubame END: Family",
+            "ja": "燕ルート END（家族）"
+          },
+          "description": {
+            "en": "Finish Tsubame's route with her family.",
+            "ja": "燕ルート 家族END を見た"
+          }
+        },
+        {
+          "id": "mja3_004",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Tsubame END: School Festival",
+            "ja": "燕ルート END（学園祭）"
+          },
+          "description": {
+            "en": "Finish Tsubame's route after the school festival.",
+            "ja": "燕ルート 学園祭END を見た"
+          }
+        },
+        {
+          "id": "mja3_005",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Lee Route: Miyako END",
+            "ja": "李ルート 京END"
+          },
+          "description": {
+            "en": "Become married servants with Miyako.",
+            "ja": "京と夫婦で従者になった"
+          }
+        },
+        {
+          "id": "mja3_006",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Stacy Route: Miyako END",
+            "ja": "ステイシールート 京END"
+          },
+          "description": {
+            "en": "Let Miyako have her dessert.",
+            "ja": "京ENDを見た"
+          }
+        },
+        {
+          "id": "mja3_007",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Stacy Route: Chika END",
+            "ja": "ステイシールート 千花END"
+          },
+          "description": {
+            "en": "Fall for Chika's trap.",
+            "ja": "千花の策にはまった"
+          }
+        },
+        {
+          "id": "mja3_008",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Stacy Route: Sheila END",
+            "ja": "ステイシールート シェイラEND"
+          },
+          "description": {
+            "en": "Go to meet Sheila's family.",
+            "ja": "シェイラの家族に会いに行った"
+          }
+        },
+        {
+          "id": "mja3_009",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Tsubame Route: Crossdressing END",
+            "ja": "燕ルート 女装END"
+          },
+          "description": {
+            "en": "Discover a new you.",
+            "ja": "新しい自分を見つけた"
+          }
+        },
+        {
+          "id": "mja3_010",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Magical Pugilist Musacoss",
+            "ja": "魔法拳士ムサコッス"
+          },
+          "description": {
+            "en": "Watch Kosugi's Musacoss episode in the tutorial.",
+            "ja": "チュートリアルでムサコッスの話を見た"
+          }
+        },
+        {
+          "id": "mja3_011",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Turn Away",
+            "ja": "チュートリアルを断る"
+          },
+          "description": {
+            "en": "Say \"Don't listen\" in the tutorial.",
+            "ja": "チュートリアルで「聞かない」を選んだ"
+          }
+        }
+      ]
     },
     {
       "id": "majikoi-a4",
@@ -931,7 +1427,123 @@
         "#2895a8"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "mja4_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Majikoi! A-4 achievement.",
+            "ja": "まじこいＡ－４の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "mja4_001",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Haru END",
+            "ja": "天神館ルート 尼子晴END"
+          },
+          "description": {
+            "en": "Finish the Tenjin route with Amago Haru.",
+            "ja": "尼子晴END を見た"
+          }
+        },
+        {
+          "id": "mja4_002",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Homura END",
+            "ja": "天神館ルート 大友焔END"
+          },
+          "description": {
+            "en": "Finish the Tenjin route with Ootomo Homura.",
+            "ja": "大友焔END を見た"
+          }
+        },
+        {
+          "id": "mja4_003",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Lin Chong END",
+            "ja": "林冲ルート END"
+          },
+          "description": {
+            "en": "Finish Lin Chong's route.",
+            "ja": "林冲ルート END を見た"
+          }
+        },
+        {
+          "id": "mja4_004",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Tenjin Route: Miyako END",
+            "ja": "天神館ルート 京END"
+          },
+          "description": {
+            "en": "Stay home instead of heading west.",
+            "ja": "西へ行かず家に残った"
+          }
+        },
+        {
+          "id": "mja4_005",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Lin Chong Route: Lu Junyi END",
+            "ja": "林冲ルート 盧俊義END"
+          },
+          "description": {
+            "en": "Choose to become Lu Junyi.",
+            "ja": "盧俊義になる道を選んだ"
+          }
+        },
+        {
+          "id": "mja4_006",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Magical Pugilist Musacoss",
+            "ja": "魔法拳士ムサコッス"
+          },
+          "description": {
+            "en": "Watch Kosugi's Musacoss episode in the tutorial.",
+            "ja": "チュートリアルでムサコッスの話を見た"
+          }
+        },
+        {
+          "id": "mja4_007",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Turn Away",
+            "ja": "チュートリアルを断る"
+          },
+          "description": {
+            "en": "Say \"Don't listen\" in the tutorial.",
+            "ja": "チュートリアルで「聞かない」を選んだ"
+          }
+        }
+      ]
     },
     {
       "id": "majikoi-a5",
@@ -946,7 +1558,165 @@
         "#d27b1c"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "mja5_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Majikoi! A-5 achievement.",
+            "ja": "まじこいＡ－５の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "mja5_001",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Yoshitsune END",
+            "ja": "義経ルート END"
+          },
+          "description": {
+            "en": "Finish Yoshitsune's route.",
+            "ja": "義経ルート END を見た"
+          }
+        },
+        {
+          "id": "mja5_002",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Yoshitsune & Benkei END",
+            "ja": "義経ルート 義経＆弁慶END"
+          },
+          "description": {
+            "en": "Finish Yoshitsune's route with Benkei too.",
+            "ja": "義経＆弁慶END を見た"
+          }
+        },
+        {
+          "id": "mja5_003",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Asahi END",
+            "ja": "旭END"
+          },
+          "description": {
+            "en": "Finish the route with Mogami Asahi.",
+            "ja": "最上旭END を見た"
+          }
+        },
+        {
+          "id": "mja5_004",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Yoshitsune Route: Dawn Plan END",
+            "ja": "義経ルート 暁光計画END"
+          },
+          "description": {
+            "en": "Side with Mogami and let the Dawn Plan begin.",
+            "ja": "最上につき、暁光計画が始まった"
+          }
+        },
+        {
+          "id": "mja5_005",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Margit END",
+            "ja": "マルギッテルート END"
+          },
+          "description": {
+            "en": "Finish Margit's route.",
+            "ja": "マルギッテルート END を見た"
+          }
+        },
+        {
+          "id": "mja5_006",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Margit Route: Hound Unit Harem END",
+            "ja": "マルギッテルート ハーレムEND"
+          },
+          "description": {
+            "en": "Take the harem route with the Hound Unit.",
+            "ja": "猟犬部隊ハーレムEND を見た"
+          }
+        },
+        {
+          "id": "mja5_007",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Amai END",
+            "ja": "天衣ルート END"
+          },
+          "description": {
+            "en": "Finish Amai's route.",
+            "ja": "天衣ルート END を見た"
+          }
+        },
+        {
+          "id": "mja5_008",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Amai Route: Sheila END",
+            "ja": "天衣ルート シェイラEND"
+          },
+          "description": {
+            "en": "Choose Sheila over Amai.",
+            "ja": "天衣よりシェイラを選んだ"
+          }
+        },
+        {
+          "id": "mja5_009",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Amai Route: Miyako END",
+            "ja": "天衣ルート 京END"
+          },
+          "description": {
+            "en": "Let Miyako take the lead.",
+            "ja": "京ENDを見た"
+          }
+        },
+        {
+          "id": "mja5_010",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Magical Pugilist Musacoss",
+            "ja": "魔法拳士ムサコッス"
+          },
+          "description": {
+            "en": "Watch Kosugi's Musacoss episode in the tutorial.",
+            "ja": "チュートリアルでムサコッスの話を見た"
+          }
+        }
+      ]
     },
     {
       "id": "majikoi-a-plus",
@@ -961,7 +1731,109 @@
         "#8b8ba3"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "mjap_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Majikoi! A-Plus achievement.",
+            "ja": "まじこいＡ－Ｐの実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "mjap_001",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Momoyo END",
+            "ja": "百代ルート END"
+          },
+          "description": {
+            "en": "Finish Momoyo's route.",
+            "ja": "百代ルート END を見た"
+          }
+        },
+        {
+          "id": "mjap_002",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Asahi END",
+            "ja": "旭ルート END"
+          },
+          "description": {
+            "en": "Finish Asahi's route.",
+            "ja": "旭ルート END を見た"
+          }
+        },
+        {
+          "id": "mjap_003",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Teruma END",
+            "ja": "テルマルート END"
+          },
+          "description": {
+            "en": "Finish Teruma's route.",
+            "ja": "テルマルート END を見た"
+          }
+        },
+        {
+          "id": "mjap_004",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Wu Song END",
+            "ja": "武松ルート END"
+          },
+          "description": {
+            "en": "Finish Wu Song's route.",
+            "ja": "武松ルート END を見た"
+          }
+        },
+        {
+          "id": "mjap_005",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Liangshan END",
+            "ja": "梁山泊END"
+          },
+          "description": {
+            "en": "Become the Jade Qilin of the Liangshan.",
+            "ja": "玉麒麟として梁山泊で活躍した"
+          }
+        },
+        {
+          "id": "mjap_006",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Turn Away",
+            "ja": "チュートリアルを断る"
+          },
+          "description": {
+            "en": "Say no to the tutorial.",
+            "ja": "チュートリアルを聞かずに終えた"
+          }
+        }
+      ]
     },
     {
       "id": "drama-cd-1",
@@ -976,7 +1848,95 @@
         "#c2457f"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "dcd1_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Drama CD Vol.1 achievement.",
+            "ja": "ドラマＣＤ Vol.１の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "dcd1_001",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Welcome to Majikoi",
+            "ja": "はじめてのまじこい"
+          },
+          "description": {
+            "en": "Finish \"First Majikoi\".",
+            "ja": "「はじめてのまじこい」を最後まで見た"
+          }
+        },
+        {
+          "id": "dcd1_002",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Gone Fishing",
+            "ja": "釣りデート"
+          },
+          "description": {
+            "en": "See the fishing ending of \"A Day with Momoyo\".",
+            "ja": "「百代と一緒」で釣りのエンディングを見た"
+          }
+        },
+        {
+          "id": "dcd1_003",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Manga Café Date",
+            "ja": "漫画喫茶デート"
+          },
+          "description": {
+            "en": "See the manga café ending of \"A Day with Momoyo\".",
+            "ja": "「百代と一緒」で漫画喫茶のエンディングを見た"
+          }
+        },
+        {
+          "id": "dcd1_004",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Night on the Town",
+            "ja": "繁華街デート"
+          },
+          "description": {
+            "en": "See the downtown ending of \"A Day with Momoyo\".",
+            "ja": "「百代と一緒」で繁華街のエンディングを見た"
+          }
+        },
+        {
+          "id": "dcd1_005",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Five More Minutes",
+            "ja": "二度寝"
+          },
+          "description": {
+            "en": "Go back to sleep with Momoyo in \"A Day with Momoyo\".",
+            "ja": "「百代と一緒」で百代と二度寝した"
+          }
+        }
+      ]
     },
     {
       "id": "drama-cd-2",
@@ -991,7 +1951,67 @@
         "#3f8fc2"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "dcd2_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Drama CD Vol.2 achievement.",
+            "ja": "ドラマＣＤ Vol.２の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "dcd2_001",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Kazuko's Good End",
+            "ja": "一子 GOOD END"
+          },
+          "description": {
+            "en": "See the good ending of \"With Kazuko\".",
+            "ja": "「一子と一緒」のグッドエンディングを見た"
+          }
+        },
+        {
+          "id": "dcd2_002",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Surströmming Incident",
+            "ja": "シュールストレミング事件"
+          },
+          "description": {
+            "en": "See the surströmming ending of \"With Kazuko\".",
+            "ja": "「一子と一緒」でシュールストレミングのエンディングを見た"
+          }
+        },
+        {
+          "id": "dcd2_003",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Burned Out",
+            "ja": "燃え尽きた"
+          },
+          "description": {
+            "en": "See the failed top-breeder ending of \"With Kazuko\".",
+            "ja": "「一子と一緒」でトップブリーダー失敗のエンディングを見た"
+          }
+        }
+      ]
     },
     {
       "id": "drama-cd-3",
@@ -1006,7 +2026,67 @@
         "#86b33a"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "dcd3_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Drama CD Vol.3 achievement.",
+            "ja": "ドラマＣＤ Vol.３の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "dcd3_001",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Frank's Story",
+            "ja": "フランクといっしょ"
+          },
+          "description": {
+            "en": "Finish \"With Frank\".",
+            "ja": "「フランクといっしょ」を最後まで見た"
+          }
+        },
+        {
+          "id": "dcd3_002",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Miyako's Odds",
+            "ja": "くっつく確率"
+          },
+          "description": {
+            "en": "See the normal ending of \"With Miyako\".",
+            "ja": "「京といっしょ」の通常エンディングを見た"
+          }
+        },
+        {
+          "id": "dcd3_003",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Captured",
+            "ja": "ざんねん！"
+          },
+          "description": {
+            "en": "Get caught by Miyako in \"With Miyako\".",
+            "ja": "「京といっしょ」で京に捕まった"
+          }
+        }
+      ]
     },
     {
       "id": "drama-cd-4",
@@ -1021,7 +2101,53 @@
         "#c28d3f"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "dcd4_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Drama CD Vol.4 achievement.",
+            "ja": "ドラマＣＤ Vol.４の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "dcd4_001",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Extra! Extra!",
+            "ja": "まじこい瓦版"
+          },
+          "description": {
+            "en": "Finish \"Majikoi News\".",
+            "ja": "「まじこい瓦版」を最後まで見た"
+          }
+        },
+        {
+          "id": "dcd4_002",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "With Chris",
+            "ja": "クリスと一緒"
+          },
+          "description": {
+            "en": "Finish \"With Chris\".",
+            "ja": "「クリスと一緒」を最後まで見た"
+          }
+        }
+      ]
     },
     {
       "id": "drama-cd-5",
@@ -1036,7 +2162,67 @@
         "#8a55c9"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "dcd5_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Drama CD Vol.5 achievement.",
+            "ja": "ドラマＣＤ Vol.５の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "dcd5_001",
+          "icon": "",
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Extra! Extra! 2",
+            "ja": "まじこい瓦版２"
+          },
+          "description": {
+            "en": "Finish \"Majikoi News 2\".",
+            "ja": "「まじこい瓦版２」を最後まで見た"
+          }
+        },
+        {
+          "id": "dcd5_002",
+          "icon": "",
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "With Yukie",
+            "ja": "由紀江といっしょ"
+          },
+          "description": {
+            "en": "See the normal ending of \"With Yukie\".",
+            "ja": "「由紀江といっしょ」の通常エンディングを見た"
+          }
+        },
+        {
+          "id": "dcd5_003",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Matsukaze Route",
+            "ja": "松風ルート"
+          },
+          "description": {
+            "en": "Oversleep your way into Matsukaze's route in \"With Yukie\".",
+            "ja": "「由紀江といっしょ」で松風ルートに入った"
+          }
+        }
+      ]
     },
     {
       "id": "mahjong",
@@ -1051,7 +2237,221 @@
         "#2f9a5c"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "mjg_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other mahjong achievement.",
+            "ja": "まじこい麻雀の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "mjg_001",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": false,
+          "name": {
+            "en": "First Win",
+            "ja": "初和了"
+          },
+          "description": {
+            "en": "Win a hand.",
+            "ja": "和了する"
+          }
+        },
+        {
+          "id": "mjg_002",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": false,
+          "name": {
+            "en": "Riichi!",
+            "ja": "リーチ！"
+          },
+          "description": {
+            "en": "Win a hand after declaring riichi.",
+            "ja": "リーチをかけて和了する"
+          }
+        },
+        {
+          "id": "mjg_003",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Ippatsu",
+            "ja": "一発"
+          },
+          "description": {
+            "en": "Win within one turn of declaring riichi.",
+            "ja": "一発で和了する"
+          }
+        },
+        {
+          "id": "mjg_004",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": false,
+          "name": {
+            "en": "Off the Wall",
+            "ja": "ツモ和了"
+          },
+          "description": {
+            "en": "Win by self-draw (tsumo).",
+            "ja": "ツモで和了する"
+          }
+        },
+        {
+          "id": "mjg_005",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Seven Pairs",
+            "ja": "七対子"
+          },
+          "description": {
+            "en": "Win with Seven Pairs (chiitoitsu).",
+            "ja": "七対子で和了する"
+          }
+        },
+        {
+          "id": "mjg_006",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "All Triplets",
+            "ja": "対々和"
+          },
+          "description": {
+            "en": "Win with All Triplets (toitoi).",
+            "ja": "対々和で和了する"
+          }
+        },
+        {
+          "id": "mjg_007",
+          "icon": "",
+          "grade": "gold",
+          "hidden": false,
+          "name": {
+            "en": "One Colour",
+            "ja": "清一色"
+          },
+          "description": {
+            "en": "Win with a Full Flush (chinitsu).",
+            "ja": "清一色で和了する"
+          }
+        },
+        {
+          "id": "mjg_008",
+          "icon": "",
+          "grade": "gold",
+          "hidden": false,
+          "name": {
+            "en": "Red Hot",
+            "ja": "赤三枚"
+          },
+          "description": {
+            "en": "Win holding all three red fives.",
+            "ja": "赤牌を3枚使って和了する"
+          }
+        },
+        {
+          "id": "mjg_009",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Mangan",
+            "ja": "満貫"
+          },
+          "description": {
+            "en": "Win a hand worth a mangan or more.",
+            "ja": "満貫以上で和了する"
+          }
+        },
+        {
+          "id": "mjg_010",
+          "icon": "",
+          "grade": "gold",
+          "hidden": false,
+          "name": {
+            "en": "Baiman",
+            "ja": "倍満"
+          },
+          "description": {
+            "en": "Win a hand worth a baiman or more.",
+            "ja": "倍満以上で和了する"
+          }
+        },
+        {
+          "id": "mjg_011",
+          "icon": "",
+          "grade": "gold",
+          "hidden": false,
+          "name": {
+            "en": "Yakuman!",
+            "ja": "役満！"
+          },
+          "description": {
+            "en": "Win with a yakuman.",
+            "ja": "役満で和了する"
+          }
+        },
+        {
+          "id": "mjg_012",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Top of the Table",
+            "ja": "トップ"
+          },
+          "description": {
+            "en": "Finish a free-play game in 1st place.",
+            "ja": "フリー対局で1位になる"
+          }
+        },
+        {
+          "id": "mjg_013",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Halfway There",
+            "ja": "折り返し"
+          },
+          "description": {
+            "en": "Reach stage 5 in trial mode.",
+            "ja": "トライアルモードでステージ5に到達する"
+          }
+        },
+        {
+          "id": "mjg_014",
+          "icon": "",
+          "grade": "gold",
+          "hidden": false,
+          "name": {
+            "en": "Trial Champion",
+            "ja": "全ステージ制覇"
+          },
+          "description": {
+            "en": "Clear trial mode.",
+            "ja": "トライアルモードをクリアする"
+          }
+        }
+      ]
     },
     {
       "id": "kawakami-taisen",
@@ -1066,7 +2466,235 @@
         "#d9652b"
       ],
       "cover": null,
-      "achievements": []
+      "achievements": [
+        {
+          "id": "kt_000",
+          "icon": "",
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Kawakami Taisen achievement.",
+            "ja": "川神大戦の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "kt_001",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": false,
+          "name": {
+            "en": "First Victory",
+            "ja": "初勝利"
+          },
+          "description": {
+            "en": "Win a match.",
+            "ja": "対戦に勝利する"
+          }
+        },
+        {
+          "id": "kt_002",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Close Call",
+            "ja": "辛勝"
+          },
+          "description": {
+            "en": "Win a match by exactly 1 point.",
+            "ja": "1点差で勝利する"
+          }
+        },
+        {
+          "id": "kt_003",
+          "icon": "",
+          "grade": "gold",
+          "hidden": false,
+          "name": {
+            "en": "Flawless",
+            "ja": "完全勝利"
+          },
+          "description": {
+            "en": "Win a match with the enemy on 0 points.",
+            "ja": "敵軍を0点に抑えて勝利する"
+          }
+        },
+        {
+          "id": "kt_004",
+          "icon": "",
+          "grade": "gold",
+          "hidden": false,
+          "name": {
+            "en": "Hard Mode Victory",
+            "ja": "最高難度制覇"
+          },
+          "description": {
+            "en": "Win a match on the hardest difficulty.",
+            "ja": "最高難易度で勝利する"
+          }
+        },
+        {
+          "id": "kt_005",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Veteran",
+            "ja": "歴戦"
+          },
+          "description": {
+            "en": "Win 6 matches.",
+            "ja": "6回勝利する"
+          }
+        },
+        {
+          "id": "kt_006",
+          "icon": "",
+          "grade": "gold",
+          "hidden": false,
+          "name": {
+            "en": "Warlord",
+            "ja": "覇者"
+          },
+          "description": {
+            "en": "Win 16 matches.",
+            "ja": "16回勝利する"
+          }
+        },
+        {
+          "id": "kt_007",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Combo",
+            "ja": "一網打尽"
+          },
+          "description": {
+            "en": "Capture 3 or more cards with one placement.",
+            "ja": "1枚で3枚以上のカードを奪う"
+          }
+        },
+        {
+          "id": "kt_008",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": false,
+          "name": {
+            "en": "Demon Unleashed",
+            "ja": "鬼降臨"
+          },
+          "description": {
+            "en": "Play an oni card.",
+            "ja": "鬼カードを出す"
+          }
+        },
+        {
+          "id": "kt_009",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Demon Hunter",
+            "ja": "鬼退治"
+          },
+          "description": {
+            "en": "Capture an oni with a trap cell.",
+            "ja": "罠マスで鬼を捕らえる"
+          }
+        },
+        {
+          "id": "kt_010",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Scorched Earth",
+            "ja": "焦土作戦"
+          },
+          "description": {
+            "en": "Erase all 4 enemy territories with one special card.",
+            "ja": "特殊カード1枚で敵陣地を4つ消す"
+          }
+        },
+        {
+          "id": "kt_011",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": false,
+          "name": {
+            "en": "Spoils of War",
+            "ja": "戦利品"
+          },
+          "description": {
+            "en": "Keep an enemy card you captured by winning the match.",
+            "ja": "奪ったカードを勝利して手に入れる"
+          }
+        },
+        {
+          "id": "kt_012",
+          "icon": "",
+          "grade": "bronze",
+          "hidden": false,
+          "name": {
+            "en": "Collector",
+            "ja": "収集家"
+          },
+          "description": {
+            "en": "Own 50 cards.",
+            "ja": "カードを50枚集める"
+          }
+        },
+        {
+          "id": "kt_013",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Hoarder",
+            "ja": "大収集家"
+          },
+          "description": {
+            "en": "Own 100 cards.",
+            "ja": "カードを100枚集める"
+          }
+        },
+        {
+          "id": "kt_014",
+          "icon": "",
+          "grade": "gold",
+          "hidden": false,
+          "name": {
+            "en": "Complete Collection",
+            "ja": "全カード収集"
+          },
+          "description": {
+            "en": "Own all 126 cards.",
+            "ja": "全126枚のカードを集める"
+          }
+        },
+        {
+          "id": "kt_015",
+          "icon": "",
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Full Deck",
+            "ja": "四属性"
+          },
+          "description": {
+            "en": "Play a ten, chi, jin and oni card in one match.",
+            "ja": "1回の対戦で天・地・人・鬼のカードを全て出す"
+          }
+        }
+      ]
     }
   ]
 }

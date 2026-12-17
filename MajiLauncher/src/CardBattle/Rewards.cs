@@ -29,6 +29,7 @@ public static partial class Kt
         Wins++;
         W32(State() + 28, flag_progress(12) != 0 ? 3 : 2);
         Plat_Save();
+        AchProgress();
     }
 
     const int OwnedFlags = 2432;

@@ -544,6 +544,7 @@ public static partial class Kt
                             W32(v1 + 44, I32(v1 + 44) + 1);
                             W32(3171820, 0);
                             W32(0x3065E8, 0);
+                            AchMatchStart();
                             deck_build(0);
                             deck_build(1);
                             capture_queue_clear();
@@ -1678,6 +1679,7 @@ public static partial class Kt
         if ((cr17 & 2) == 0) goto L_8C574;
         v158 = v152 + I32(0x3065E8);
         v159 = v153 + I32(3171820);
+        AchMatchEnd(v158, v159);
         W32(3171820, 0);
         W32(0x3065E8, 0);
         W32(v10 + 8, 0);
@@ -2225,6 +2227,7 @@ public static partial class Kt
         v311 = capture_queue_pop();
         if (v311 < 0) goto L_8C2D0;
         card_owned_set(v311);
+        AchSpoils();
         card_slot_to_record(v311, sp + 116, sp + 120);
         W8(sp + 128, -127);
         v312 = I32(sp + 116);

@@ -65,7 +65,22 @@ public partial class AchievementService : Node
     public (int Unlocked, int Total) Count(AchievementGroup g) => Count(g.Achievements);
     public (int Unlocked, int Total) CountAll() => Count(Catalog.All);
 
-    public bool Unlock(string id, bool showPopup = true)
+    readonly Dictionary<Window, AchievementToast> windowToasts = new();
+
+    AchievementToast ToastFor(Node? source)
+    {
+        Window? window = source != null && source.IsInsideTree() ? source.GetWindow() : null;
+        if (window == null || window == GetTree().Root) return Toast;
+        if (windowToasts.TryGetValue(window, out AchievementToast? toast) && IsInstanceValid(toast)) return toast;
+        var layer = new CanvasLayer { Layer = 128, ProcessMode = ProcessModeEnum.Always };
+        window.AddChild(layer);
+        layer.AddChild(toast = new AchievementToast());
+        windowToasts[window] = toast;
+        window.TreeExiting += () => windowToasts.Remove(window);
+        return toast;
+    }
+
+    public bool Unlock(string id, bool showPopup = true, Node? source = null)
     {
         if (!Catalog.ById.TryGetValue(id, out AchievementDef? a))
         {
@@ -74,9 +89,9 @@ public partial class AchievementService : Node
         }
         if (unlocked.ContainsKey(id)) return false;
         unlocked[id] = DateTime.UtcNow;
-        if (showPopup) Toast.Push(a);
+        if (showPopup) ToastFor(source).Push(a);
         EmitSignal(SignalName.Unlocked, id);
-        CheckAutoUnlocks(a.Group, showPopup);
+        CheckAutoUnlocks(a.Group, showPopup, source);
         Save();
         EmitSignal(SignalName.Changed);
         return true;
@@ -100,7 +115,7 @@ public partial class AchievementService : Node
         EmitSignal(SignalName.Changed);
     }
 
-    void CheckAutoUnlocks(AchievementGroup g, bool showPopup)
+    void CheckAutoUnlocks(AchievementGroup g, bool showPopup, Node? source)
     {
         foreach (AchievementDef a in g.Achievements)
         {
@@ -111,7 +126,7 @@ public partial class AchievementService : Node
                 "all_of" => a.Rule.Ids.Count > 0 && a.Rule.Ids.All(unlocked.ContainsKey),
                 _ => false,
             };
-            if (done) Unlock(a.Id, showPopup);
+            if (done) Unlock(a.Id, showPopup, source);
         }
     }
 

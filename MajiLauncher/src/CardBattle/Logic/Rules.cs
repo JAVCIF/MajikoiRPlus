@@ -528,6 +528,7 @@ public static partial class Kt
         int v101 = 0, v102 = 0, v103 = 0, v104 = 0, v105 = 0, v106 = 0, v107 = 0, v108 = 0, n2 = 0, v109 = 0, v110 = 0, v111 = 0, v112 = 0, v113 = 0;
         int v114 = 0, v115 = 0, v116 = 0;
         int sp = Enter(336);
+        AchPlaceBegin(a1);
         v1 = 0;
         v2 = kt_game();
         v3 = v2 + 312;
@@ -750,6 +751,7 @@ public static partial class Kt
         W32(v16 * 20 + (v18 - v17) + v2 + 96, 0);
         W32(v2 + (v46 - v47) + 64, 1);
         W32(v16 * 20 + (v18 - v17) + v2 + 100, 0);
+        AchPlaceEnd(a1);
         Leave(336);
         return;
         L_86608:;

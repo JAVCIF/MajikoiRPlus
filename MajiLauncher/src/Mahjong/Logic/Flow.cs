@@ -3021,6 +3021,7 @@ public static partial class Mj
                 W32(obj, 110);
                 goto L_99854;
             case 3:
+                AchGameEnd(obj);
                 goto L_998D8;
             case 4:
                 ui_set_phase(obj + 15836, 2);
@@ -3045,6 +3046,7 @@ public static partial class Mj
         L_997D8:;
         over50000_flag_set(obj + 932);
         v1 = trial_next_kind(obj + 932);
+        AchTrial(obj, v1);
         W32(obj + 15828, v1);
         if (v1 == 1)
         {

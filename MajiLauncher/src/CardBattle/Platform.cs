@@ -10,6 +10,7 @@ public interface ICardBattleHost
     void StopSound(int kind);
     bool IsPlaying(int kind);
     void Save();
+    void Achievement(string id);
 }
 
 public static partial class Kt

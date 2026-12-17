@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using Godot;
+using MajiRemake.Achievements;
 using MajiRemake.Game;
 using Nexas.Pac;
 
@@ -65,7 +66,10 @@ public partial class CardBattleGame : Control, ICardBattleHost
         for (int i = 0; i < Kt.SaveCount; i++) Kt.SaveSet(i, saved != null ? saved[i] : 0);
         Kt.Boot();
         running = true;
+        Kt.AchProgress();
     }
+
+    public void Achievement(string id) => AchievementService.Instance?.Unlock(id, true, this);
 
     public override void _PhysicsProcess(double delta)
     {

@@ -409,6 +409,7 @@ public partial class ScenePlayer
             case 362:
                 return CallS(vm, Builtins.JumpScript, a);
             case 364:
+                AchievementScene(vm.ScriptName, Int(a, 0));
                 return CallS(vm, Builtins.CallSystem, a);
             case 366:
                 return CallS(vm, Builtins.CallLabelA, a);

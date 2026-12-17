@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Godot;
+using MajiRemake.Achievements;
 using MajiRemake.Game;
 using Nexas.Pac;
 
@@ -63,6 +64,8 @@ public partial class MahjongGame : Control, IMahjongHost
         ReadSettings(lastSave);
         running = true;
     }
+
+    public void Achievement(string id) => AchievementService.Instance?.Unlock(id, true, this);
 
     public override void _PhysicsProcess(double delta)
     {
