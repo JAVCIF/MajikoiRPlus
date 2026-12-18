@@ -19,7 +19,8 @@ Finally, OG Majikoi is missing H-scenes. Sorry guys, I'm not rich. I have the st
 ![Resolution.png](Images/Resolution.png)
 - Linux support
 - Android support --- no IOS due to apple store
-
+![Android_1.png](Images/Android_1.png)
+![Android_2.png](Images/Android_2.png)
 - Supports Majikoi, Majikoi S, Majikoi A1-5, Majikoi A-Plus, Drama CD's 1-5.
 - Controller support.
 - Achievements for every game and the minigames.
