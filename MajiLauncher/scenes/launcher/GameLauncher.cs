@@ -447,7 +447,7 @@ public partial class GameLauncher : Control
         });
         _entries.Add(new Entry
         {
-            Title = "Majikoi! A-5", TitleJa = "まじこい！Ａ－５", Game = GameId.A5, Find = GameData.FindA5Directory, ArtArchive = "System5", ArtFile = "chara51.png", Subtitle = "真剣で私に恋しなさい！A-5", Mark = "A5",
+            Title = "Majikoi! A-5", TitleJa = "まじこい！Ａ－５", Game = GameId.A5, Find = GameData.FindA5Directory, ArtArchive = "System5", ArtFile = "chara52.png", FaceX = 720, Subtitle = "真剣で私に恋しなさい！A-5", Mark = "A5",
             Deep = new Color("#4a2707"), Light = new Color("#d27b1c"),
             Directory = Verified(GameId.A5, GameData.FindA5Directory()),
         });
@@ -1531,6 +1531,16 @@ public partial class GameLauncher : Control
                 continue;
             }
             GameIdentity.Result found = GameIdentity.Identify(entry.Directory);
+            if (entry.Game == GameId.Original && GameData.DramaCdNumber(entry.Directory) == 0)
+            {
+                OriginalEdition edition = OriginalScripts.Identify(entry.Directory);
+                if (edition != OriginalEdition.Unknown)
+                {
+                    status.Text = edition == OriginalEdition.Patched ? T("✓ Patched", "✓ パッチ適用済み") : T("✓ Unpatched", "✓ パッチ未適用");
+                    status.Modulate = new Color(0.6f, 1f, 0.65f);
+                    continue;
+                }
+            }
             bool chosen = GameIdentity.ChosenDirectory(entry.Game) != null;
             status.Text = (found.ByHash ? T("✓ Verified", "✓ 確認済み") : T("✓ Unknown version", "✓ 不明なバージョン"))
                 + (chosen ? T(" · chosen", "・選択") : T(" · found", "・自動検出"));
@@ -1685,6 +1695,8 @@ public partial class GameLauncher : Control
                 .OrderByDescending(result => result.Directory.Replace('\\', '/') == path.Replace('\\', '/'))
                 .ThenByDescending(result => result.Directory.Replace('\\', '/') == entry.Directory?.Replace('\\', '/'))
                 .ThenByDescending(result => result.ByHash)
+                .ThenByDescending(result => entry.Game == GameId.Original && candidates.Count > 1 &&
+                    OriginalScripts.Identify(result.Directory) == OriginalEdition.Patched)
                 .ThenBy(result => result.Directory, StringComparer.Ordinal)
                 .First().Directory.Replace('\\', '/');
             GameIdentity.SetChosenDirectory(entry.Game, directory);
