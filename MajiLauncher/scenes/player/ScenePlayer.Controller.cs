@@ -171,7 +171,12 @@ public partial class ScenePlayer
 
     private void PadNavigate(Vector2I step, int scroll)
     {
-        if (_pauseShade != null || _moviePlaying || _bindingRow >= 0) return;
+        if (_pauseShade != null || _moviePlaying || _bindingRow >= 0 || _cgInput != null) return;
+        if (_sizeDropdown != null)
+        {
+            if (step.Y != 0 || scroll != 0) _moveSize?.Invoke(step.Y != 0 ? step.Y : scroll);
+            return;
+        }
         if (_padBar && (_menuOpen || _choiceBox.Visible || _vm == null || IsSystemScript(_vm.ScriptName)))
             ClosePadBar();
 
@@ -227,6 +232,17 @@ public partial class ScenePlayer
         if (_pauseShade != null)
         {
             if (key == JoyButton.Start || accept || cancel) ResumePlayer();
+            return;
+        }
+        if (_sizeDropdown != null)
+        {
+            if (cancel || key == JoyButton.Back) CloseSizeDropdown();
+            else if (accept) _acceptSize?.Invoke();
+            return;
+        }
+        if (_cgInput != null)
+        {
+            if (accept || cancel || key == JoyButton.Back) _cgInput(accept);
             return;
         }
         if (_bindingRow >= 0 && key is JoyButton.Start or JoyButton.Back)

@@ -7,7 +7,6 @@ namespace MajiRemake.Player;
 public partial class ScenePlayer
 {
     private Button? _mobilePin;
-    private TextureRect? _mobilePinArt;
     private bool? _mobilePinned;
     private bool _mobileRevealed;
     private float _mobileSlide = 1;
@@ -37,67 +36,21 @@ public partial class ScenePlayer
             return;
         }
 
-        _mobilePin = new Button
-        {
-            FocusMode = FocusModeEnum.None,
-            ClipContents = true,
-            ActionMode = BaseButton.ActionModeEnum.Press,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        _mobilePin.AddThemeStyleboxOverride("normal", MobileBox(false));
-        _mobilePin.AddThemeStyleboxOverride("hover", MobileBox(false));
-        _mobilePin.AddThemeStyleboxOverride("pressed", MobileBox(true));
-        _mobilePin.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
-        _mobilePin.AddThemeFontOverride("font", PhoneUiFont);
-        _mobilePin.AddThemeColorOverride("font_color", Colors.White);
-        _mobilePinArt = new TextureRect
-        {
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            MouseFilter = MouseFilterEnum.Ignore,
-            TextureFilter = TextureFilterEnum.Linear,
-        };
-        _mobilePinArt.SetAnchorsPreset(LayoutPreset.FullRect);
-        _mobilePinArt.OffsetLeft = 4;
-        _mobilePinArt.OffsetRight = -4;
-        _mobilePinArt.OffsetTop = 4;
-        _mobilePinArt.OffsetBottom = -4;
-        _mobilePin.AddChild(_mobilePinArt);
+        _mobilePin = CommandButton(CommandIcon.Pin, "");
         _mobileRoot.AddChild(_mobilePin);
         RefreshMobilePin();
     }
 
     private void RefreshMobilePin()
     {
-        if (_mobilePin == null || _mobilePinArt == null)
+        if (_mobilePin == null)
         {
             return;
         }
 
-        object[] row = ButtonRow(3);
-        int animation = row.Length > 4 && row[MobilePinned ? 4 : 3] is int a ? a : -1;
-        Texture2D? art = animation >= 0 ? TrimmedArt(UiTexture(animation)?.Texture) : null;
-        _mobilePinArt.Texture = art;
-        _mobilePin.Text = art == null ? (MobilePinned ? "●" : "○") : "";
+        _mobilePin.SetPressedNoSignal(MobilePinned);
         _mobilePin.TooltipText = MobilePinned ? MobileText("Unpin", "固定解除") : MobileText("Pin", "固定");
-    }
-
-    private static Texture2D? TrimmedArt(Texture2D? texture)
-    {
-        if (texture?.GetImage() is not Image image || image.IsEmpty())
-        {
-            return texture;
-        }
-
-        if (image.IsCompressed())
-        {
-            image.Decompress();
-        }
-
-        Rect2I used = image.GetUsedRect();
-        return used.Size.X <= 0 || used.Size == image.GetSize()
-            ? texture
-            : new AtlasTexture { Atlas = texture, Region = new Rect2(used.Position, used.Size) };
+        _mobilePin.QueueRedraw();
     }
 
     private void PlaceMobilePin(Rect2 safe, float side, float gap, Rect2 stage)
@@ -118,7 +71,6 @@ public partial class ScenePlayer
         {
             float size = Math.Clamp((side - 2 * gap) * 0.4f, 36, 72);
             _mobilePin.Size = new Vector2(size, size);
-            _mobilePin.AddThemeFontSizeOverride("font_size", (int)(size * 0.5f));
             _mobilePinHome = new Vector2(safe.Position.X + (side - size) / 2, safe.Position.Y + gap);
             _mobilePin.Position = _mobilePinHome;
         }

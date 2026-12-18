@@ -215,7 +215,7 @@ public partial class ScenePlayer
         return result;
     }
 
-    private void LanguageButton(Control page, string text, string language, Vector2 at)
+    private void LanguageButton(Control page, string text, string language, Vector2 at, Font? displayFont = null)
     {
         bool on = _system.Language == language;
         var origin = UiTexture(199)?.Origin ?? new Vector2(-39, -9);
@@ -248,6 +248,12 @@ public partial class ScenePlayer
         {
             caption.AddThemeColorOverride("font_color", on ? new Color(0.08f, 0.08f, 0.08f) : new Color(0.42f, 0.4f, 0.36f));
             caption.AddThemeFontSizeOverride("font_size", latin ? 13 : 12);
+            caption.Position = new Vector2(0, -2);
+        }
+        if (displayFont != null)
+        {
+            caption.AddThemeFontOverride("font", displayFont);
+            caption.AddThemeFontSizeOverride("font_size", 11);
             caption.Position = new Vector2(0, -2);
         }
         button.AddChild(caption);

@@ -215,6 +215,8 @@ public partial class ScenePlayer
         {
             host.Mode = fullScreen ? Window.ModeEnum.Fullscreen : Window.ModeEnum.Windowed;
         }
+
+        ApplyWindowSize(host);
     }
 
     private const int RowCursor = 118;
@@ -244,6 +246,13 @@ public partial class ScenePlayer
 
         Image image = picture.Value.Texture.GetImage();
         image.Decompress();
+        Vector2I shown = (Vector2I)picture.Value.Texture.GetSize();
+        if (image.GetSize() != shown)
+        {
+            image.ClearMipmaps();
+            image.Resize(shown.X, shown.Y, Image.Interpolation.Lanczos);
+        }
+
         Input.SetCustomMouseCursor(ImageTexture.CreateFromImage(image), Input.CursorShape.Arrow, Vector2.Zero);
     }
 
@@ -789,7 +798,7 @@ public partial class ScenePlayer
             var pattern = _game.InterfacePattern(frames[0].Pattern);
             if (pattern != null)
             {
-                result = (ImageTexture.CreateFromImage(pattern.Value.Image), pattern.Value.Origin);
+                result = (Upscaler.Texture(pattern.Value.Image), pattern.Value.Origin);
             }
         }
 
@@ -919,6 +928,7 @@ public partial class ScenePlayer
 
     private void CloseMenuNode()
     {
+        CloseSizeDropdown();
         if (_menu != null && IsInstanceValid(_menu))
         {
             _menu.QueueFree();
@@ -1756,6 +1766,30 @@ public partial class ScenePlayer
         menu.AddChild(view);
         var page = new Control { MouseFilter = MouseFilterEnum.Ignore };
         view.AddChild(page);
+        float height;
+        if (_configTab != 0 || !TryBuildSystemMenu(page, () => OpenConfig(onClosed), out height))
+        {
+            height = BuildConfigPage(page, onClosed);
+        }
+
+        _configScroll = Mathf.Clamp(_configScroll, 0, Math.Max(0, height - 525));
+        page.Position = new Vector2(0, -_configScroll);
+        view.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: true } wheel &&
+                wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                view.AcceptEvent();
+                float step = wheel.ButtonIndex == MouseButton.WheelUp ? -60 : 60;
+                _configScroll = Mathf.Clamp(_configScroll + step, 0, Math.Max(0, height - 525));
+                page.Position = new Vector2(0, -_configScroll);
+            }
+        };
+        AddSystemBar(menu);
+    }
+
+    private float BuildConfigPage(Control page, Action? onClosed)
+    {
         TextureRect background = UiPicture(page, 84 + _configTab, Vector2.Zero);
         float height = background.Texture?.GetHeight() ?? 525;
         if (_configTab == 1)
@@ -1768,14 +1802,17 @@ public partial class ScenePlayer
             AddLanguageRow(page);
         }
 
-        page.Position = new Vector2(0, -_configScroll);
-
         var groups = new Dictionary<int, List<int>>();
         foreach (var (first, last) in _a1Game ? A1ConfigRanges[_configTab] : ConfigRows[_configTab])
         {
             for (int at = first; at <= last; at++)
             {
                 int row = _a1Game ? A1PortRow(at) : at;
+                if (_a1Game && _configTab == 0 && WindowSizeAvailable && at >= A1WindowSizeFirst && at <= A1WindowSizeLast)
+                {
+                    continue;
+                }
+
                 object[] data = ButtonRow(row);
                 if ((int)data[3] < 0 && (int)data[5] < 0)
                 {
@@ -1835,18 +1872,12 @@ public partial class ScenePlayer
             height += AddA1LanguageRow(page, background);
         }
 
-        view.GuiInput += @event =>
+        if (_configTab == 0)
         {
-            if (@event is InputEventMouseButton { Pressed: true } wheel &&
-                wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-            {
-                view.AcceptEvent();
-                float step = wheel.ButtonIndex == MouseButton.WheelUp ? -60 : 60;
-                _configScroll = Mathf.Clamp(_configScroll + step, 0, Math.Max(0, height - 525));
-                page.Position = new Vector2(0, -_configScroll);
-            }
-        };
-        AddSystemBar(menu);
+            height += AddWindowSizeRowS(page, background, () => OpenConfig(onClosed));
+        }
+
+        return height;
     }
 
     private void AddCheckBox(Control page, int row)
@@ -2048,8 +2079,19 @@ public partial class ScenePlayer
             closed?.Invoke();
         }, dim: false);
         AddExtraBackground(menu);
+        if (_originalGame && mode == 1)
+        {
+            menu.AddChild(new ColorRect { Size = Screen, Color = new Color(0.02f, 0.1f, 0.09f, 0.32f), MouseFilter = MouseFilterEnum.Ignore });
+        }
         int title = mode switch { 1 => 91, 2 => 92, 4 => 93, _ => 94 };
         UiPicture(menu, UiAnim(title), _originalGame ? Vector2.Zero : new Vector2(10, 5));
+
+        if (TitleGallery && mode == 1)
+        {
+            BuildCgMode(menu);
+            RowButton(menu, 29, new Vector2(SystemInt(190, 505), 570), CloseMenu);
+            return;
+        }
 
         var bar = new Control
         {
@@ -2128,14 +2170,14 @@ public partial class ScenePlayer
 
     private readonly Dictionary<string, ImageTexture> _thumbnails = new(StringComparer.OrdinalIgnoreCase);
 
-    private ImageTexture? Thumbnail(string file)
+    private ImageTexture? Thumbnail(string file, int? visualId = null)
     {
         if (_thumbnails.TryGetValue(file, out ImageTexture? cached))
         {
             return cached;
         }
 
-        Image? image = _game?.LoadImage(file);
+        Image? image = visualId is int id ? VisualImage(id) : _game?.LoadImage(file);
         if (image == null)
         {
             return null;
@@ -2183,7 +2225,9 @@ public partial class ScenePlayer
     private void BuildCgMode(Control menu)
     {
         int rows = _game?.CgMode?.Rows.Count ?? 0;
-        ExtraGrid grid = ThumbnailGrid(276);
+        ExtraGrid grid = _originalGame
+            ? new ExtraGrid(4, 3, new Vector2(38, 65), new Vector2(183, 164))
+            : ThumbnailGrid(276);
         int perPage = grid.PerPage;
         int pages = (rows + perPage - 1) / perPage;
         for (int i = 0; i < perPage; i++)
@@ -2203,8 +2247,7 @@ public partial class ScenePlayer
             }
             else
             {
-                object[]? visual = _game?.VisualRow(open[0]);
-                ImageTexture? thumb = visual != null ? Thumbnail((string)visual[8]) : null;
+                ImageTexture? thumb = Thumbnail($"cg:{open[0]}", open[0]);
                 var picture = new TextureRect { Texture = thumb, Position = at, Size = new Vector2(144, 108), MouseFilter = MouseFilterEnum.Stop };
                 menu.AddChild(picture);
                 picture.MouseEntered += () => picture.SelfModulate = new Color(1.25f, 1.25f, 1.25f);
@@ -2214,58 +2257,80 @@ public partial class ScenePlayer
                     if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
                     {
                         picture.AcceptEvent();
-                        ViewCg(open, 0);
+                        ViewCg(open);
                     }
                 };
             }
 
             UiPicture(menu, UiAnim(257), at);
-            UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(100, 110), 12);
+            if (_originalGame)
+            {
+                var count = UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(0, 111), 14, new Vector2(144, 24));
+                count.HorizontalAlignment = HorizontalAlignment.Center;
+                count.AddThemeConstantOverride("outline_size", 4);
+            }
+            else
+            {
+                UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(100, 110), 12);
+            }
         }
 
         PageButtons(menu, pages, ReopenExtra);
     }
 
-    private void ViewCg(List<int> visuals, int index)
+    private Action<bool>? _cgInput;
+
+    private void ViewCg(List<int> visuals)
     {
-        var viewer = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 800 };
-        viewer.AddChild(new ColorRect { Size = Screen, Color = Colors.Black, MouseFilter = MouseFilterEnum.Ignore });
-        _ui.AddChild(viewer);
-        object[]? row = _game?.VisualRow(visuals[index]);
-        if (row != null)
+        Control? parent = _mobile ? _phoneMenu : _menu;
+        if (parent == null || _cgInput != null)
         {
-            Image? baseImage = _game!.LoadImage((string)row[8]);
-            if (baseImage != null)
-            {
-                Image picture = (Image)baseImage.Duplicate();
-                if (row[9] is string overlayName && overlayName.Length > 0 && VisualOverlay(overlayName) is Image overlay)
-                {
-                    if (picture.GetFormat() != overlay.GetFormat())
-                    {
-                        picture.Convert(overlay.GetFormat());
-                    }
-
-                    picture.BlendRect(overlay, new Rect2I(Vector2I.Zero, overlay.GetSize()), new Vector2I((int)row[10], (int)row[11]));
-                }
-
-                viewer.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(picture), MouseFilter = MouseFilterEnum.Ignore });
-            }
+            return;
         }
 
-        viewer.GuiInput += @event =>
+        var viewer = new ColorRect { Color = Colors.Black, MouseFilter = MouseFilterEnum.Stop, ZIndex = 300 };
+        viewer.SetAnchorsPreset(LayoutPreset.FullRect);
+        var shown = new TextureRect
         {
-            if (@event is not InputEventMouseButton { Pressed: true } click)
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        shown.SetAnchorsPreset(LayoutPreset.FullRect);
+        viewer.AddChild(shown);
+        parent.AddChild(viewer);
+        int index = 0;
+
+        void AdvanceCg(bool advance)
+        {
+            while (advance && index < visuals.Count)
             {
-                return;
+                if (VisualImage(visuals[index++]) is Image picture)
+                {
+                    shown.Texture = _mobile ? ImageTexture.CreateFromImage(picture) : Upscaler.Texture(picture);
+                    return;
+                }
             }
 
-            viewer.AcceptEvent();
+            _cgInput = null;
+            viewer.Hide();
             viewer.QueueFree();
-            if (click.ButtonIndex == MouseButton.Left && index + 1 < visuals.Count)
+        }
+
+        viewer.TreeExiting += () =>
+        {
+            if (_cgInput == AdvanceCg) _cgInput = null;
+        };
+        viewer.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: true } click)
             {
-                ViewCg(visuals, index + 1);
+                viewer.AcceptEvent();
+                AdvanceCg(click.ButtonIndex == MouseButton.Left);
             }
         };
+        _cgInput = AdvanceCg;
+        AdvanceCg(true);
     }
 
     private int _musicTrack = -1;

@@ -239,6 +239,21 @@ public partial class ScenePlayer
             return true;
         }
 
+        if (_sizeDropdown != null && @event is InputEventKey { Pressed: true } key)
+        {
+            if (key.Keycode == Key.Escape || IsButtonB(key)) CloseSizeDropdown();
+            else if (key.Keycode == Key.Up) _moveSize?.Invoke(-1);
+            else if (key.Keycode == Key.Down) _moveSize?.Invoke(1);
+            else if (key.Keycode == Key.Enter || IsButtonA(key)) _acceptSize?.Invoke();
+            return true;
+        }
+
+        if (_cgInput != null && (IsButtonA(@event) || IsButtonB(@event)))
+        {
+            _cgInput(IsButtonA(@event));
+            return true;
+        }
+
         if (_menuOpen)
         {
             if (IsButtonB(@event))

@@ -266,6 +266,22 @@ public static class GameIdentity
         }
     }
 
+    public static bool Upscaling
+    {
+        get
+        {
+            var config = new ConfigFile();
+            return config.Load(ChosenFile) != Error.Ok || config.GetValue("launcher", "upscaling", true).AsBool();
+        }
+        set
+        {
+            var config = new ConfigFile();
+            config.Load(ChosenFile);
+            config.SetValue("launcher", "upscaling", value);
+            config.Save(ChosenFile);
+        }
+    }
+
     public static bool LauncherSoundEffects
     {
         get

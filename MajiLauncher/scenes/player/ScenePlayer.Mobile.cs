@@ -55,7 +55,7 @@ public partial class ScenePlayer
 
         _mobileLeft = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
         _mobileRight = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
-        _mobileGrid = new GridContainer { Columns = 6, MouseFilter = MouseFilterEnum.Ignore };
+        _mobileGrid = new GridContainer { Columns = 4, MouseFilter = MouseFilterEnum.Ignore };
         _mobileRoot.AddChild(_mobileLeft);
         _mobileRoot.AddChild(_mobileRight);
         _mobileRoot.AddChild(_mobileGrid);
@@ -84,25 +84,25 @@ public partial class ScenePlayer
         _mobilePanel.AddChild(_mobileText);
         _mobilePanel.AddChild(_mobileClick);
 
-        var save = MobileButton(11, MobileText("Save", "セーブ"), () => OpenSaveLoad(true, null));
-        var load = MobileButton(12, MobileText("Load", "ロード"), () => OpenSaveLoad(false, null));
-        var quickSave = MobileButton(-1, MobileText("Q.Save", "Qセーブ"), MobileQuickSave);
-        var quickLoad = MobileButton(-1, MobileText("Q.Load", "Qロード"), MobileQuickLoad);
-        var config = MobileButton(13, MobileText("Config", "設定"), () => OpenConfig(null));
-        var choice = MobileButton(6, MobileText("◀ Choice", "前の選択肢"), JumpToPreviousChoice);
-        var log = MobileButton(7, MobileText("Log", "ログ"), OpenBacklog);
-        var auto = MobileButton(8, MobileText("Auto", "オート"), () => SetAutoMode(!_autoMode), () => _autoMode);
-        var skip = MobileButton(9, MobileText("Skip", "スキップ"), () => SetSkipMode(!_skipMode), () => _skipMode && !_skipToChoice);
-        var skipChoice = MobileButton(10, MobileText("Skip ▶", "次の選択肢"), SkipToNextChoice, () => _skipToChoice);
-        var voice = MobileButton(5, MobileText("Voice", "ボイス"), () =>
+        var save = MobileButton(CommandIcon.Save, MobileText("Save", "セーブ"), () => OpenSaveLoad(true, null));
+        var load = MobileButton(CommandIcon.Load, MobileText("Load", "ロード"), () => OpenSaveLoad(false, null));
+        var quickSave = MobileButton(CommandIcon.QuickSave, MobileText("Quick save", "Qセーブ"), MobileQuickSave);
+        var quickLoad = MobileButton(CommandIcon.QuickLoad, MobileText("Quick load", "Qロード"), MobileQuickLoad);
+        var config = MobileButton(CommandIcon.Config, MobileText("Settings", "設定"), () => OpenConfig(null));
+        var choice = MobileButton(CommandIcon.Previous, MobileText("Prev. choice", "前の選択肢"), JumpToPreviousChoice);
+        var log = MobileButton(CommandIcon.History, MobileText("History", "ログ"), OpenBacklog);
+        var auto = MobileButton(CommandIcon.Auto, MobileText("Auto", "オート"), () => SetAutoMode(!_autoMode), () => _autoMode);
+        var skip = MobileButton(CommandIcon.Skip, MobileText("Skip", "スキップ"), () => SetSkipMode(!_skipMode), () => _skipMode && !_skipToChoice);
+        var skipChoice = MobileButton(CommandIcon.Next, MobileText("Next choice", "次の選択肢"), SkipToNextChoice, () => _skipToChoice);
+        var voice = MobileButton(CommandIcon.Voice, MobileText("Replay", "ボイス"), () =>
         {
             if (_lastVoice.Length > 0)
             {
                 PlayVoice(_lastVoice);
             }
         });
-        var hide = MobileButton(4, MobileText("Hide", "消す"), () => SetMessageHidden(!_windowHidden), () => _windowHidden);
-        _mobileBack = MobileButton(-1, MobileText("Back", "戻る"), MobileBack);
+        var hide = MobileButton(CommandIcon.Hide, MobileText("Hide", "消す"), () => SetMessageHidden(!_windowHidden), () => _windowHidden);
+        _mobileBack = MobileButton(CommandIcon.Back, MobileText("Back", "戻る"), MobileBack);
 
         _mobileOrder = new[] { save, load, quickSave, quickLoad, config, choice, log, auto, skip, skipChoice, voice, hide };
         BuildMobilePin();
@@ -113,49 +113,9 @@ public partial class ScenePlayer
     private readonly Dictionary<Button, Action> _mobileActions = new();
     private bool _mobileButtonRelease;
 
-    private Button MobileButton(int row, string text, Action onPress, Func<bool>? lit = null)
+    private Button MobileButton(CommandIcon icon, string text, Action onPress, Func<bool>? lit = null)
     {
-        var button = new Button
-        {
-            FocusMode = FocusModeEnum.None,
-            ClipContents = true,
-            ActionMode = BaseButton.ActionModeEnum.Press,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        button.AddThemeStyleboxOverride("normal", MobileBox(false));
-        button.AddThemeStyleboxOverride("hover", MobileBox(false));
-        button.AddThemeStyleboxOverride("pressed", MobileBox(true));
-        button.AddThemeStyleboxOverride("disabled", MobileBox(false));
-        button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
-
-        Texture2D? art = row >= 0 && !_originalGame && (int)ButtonRow(row)[3] >= 0 ? UiTexture((int)ButtonRow(row)[3])?.Texture : null;
-        if (art != null)
-        {
-            var picture = new TextureRect
-            {
-                Texture = art,
-                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                MouseFilter = MouseFilterEnum.Ignore,
-                TextureFilter = TextureFilterEnum.Linear,
-            };
-            picture.SetAnchorsPreset(LayoutPreset.FullRect);
-            picture.OffsetLeft = 6;
-            picture.OffsetRight = -6;
-            picture.OffsetTop = 4;
-            picture.OffsetBottom = -4;
-            button.AddChild(picture);
-            button.TooltipText = text;
-        }
-        else
-        {
-            button.Text = text;
-            button.AddThemeFontOverride("font", PhoneUiFont);
-            button.AddThemeColorOverride("font_color", Colors.White);
-            button.AddThemeColorOverride("font_pressed_color", Colors.White);
-            button.AddThemeColorOverride("font_hover_color", Colors.White);
-        }
-
+        Button button = CommandButton(icon, text);
         _mobileActions[button] = onPress;
         _mobileButtons.Add((button, lit));
         return button;
@@ -216,7 +176,11 @@ public partial class ScenePlayer
         foreach (var (button, lit) in _mobileButtons)
         {
             bool on = lit?.Invoke() ?? false;
-            button.SelfModulate = on ? new Color(1.5f, 1.4f, 0.9f) : Colors.White;
+            if (button.ButtonPressed != on)
+            {
+                button.SetPressedNoSignal(on);
+                button.QueueRedraw();
+            }
         }
     }
 
@@ -259,9 +223,9 @@ public partial class ScenePlayer
             _stage.Scale = new Vector2(scale, scale);
             _stage.Position = safe.Position;
             float top = safe.Position.Y + Screen.Y * scale + gap;
-            float cell = (safe.Size.X - 7 * gap) / 6;
-            float cellHeight = Math.Min(cell * 0.6f, (safe.Size.Y - Screen.Y * scale) * 0.12f);
-            float gridHeight = 2 * cellHeight + gap;
+            float cell = Mathf.Floor((safe.Size.X - 5 * gap) / 4);
+            float cellHeight = Mathf.Floor(Math.Min(cell * 0.62f, (safe.Size.Y - Screen.Y * scale) * 0.16f));
+            float gridHeight = 3 * cellHeight + 2 * gap;
             float bottom = safe.Position.Y + safe.Size.Y - gap;
             _mobileFontScale = scale * 1.25f;
             if (_mobileGrid != null)
@@ -270,7 +234,6 @@ public partial class ScenePlayer
                 {
                     MoveTo(button, _mobileGrid);
                     button.CustomMinimumSize = new Vector2(cell, cellHeight);
-                    button.AddThemeFontSizeOverride("font_size", (int)(cellHeight * 0.36f));
                 }
 
                 _mobileGrid.AddThemeConstantOverride("h_separation", (int)gap);
@@ -290,7 +253,6 @@ public partial class ScenePlayer
         {
             MoveTo(_mobileBack, _mobileLeft);
             _mobileBack.CustomMinimumSize = _mobileOrder.Length > 0 ? _mobileOrder[0].CustomMinimumSize : new Vector2(120, 60);
-            _mobileBack.AddThemeFontSizeOverride("font_size", (int)(_mobileBack.CustomMinimumSize.Y * 0.34f));
         }
 
         LayoutMobilePanel();
@@ -298,13 +260,12 @@ public partial class ScenePlayer
 
     private void PlaceColumn(VBoxContainer column, Rect2 area, int first, float gap)
     {
-        float height = Math.Min(area.Size.X * 0.62f, (area.Size.Y - 5 * gap) / 6);
+        float height = Mathf.Floor(Math.Min(area.Size.X, (area.Size.Y - 5 * gap) / 6));
         for (int i = first; i < first + 6 && i < _mobileOrder.Length; i++)
         {
             Button button = _mobileOrder[i];
             MoveTo(button, column);
             button.CustomMinimumSize = new Vector2(area.Size.X, height);
-            button.AddThemeFontSizeOverride("font_size", (int)(height * 0.34f));
         }
 
         column.AddThemeConstantOverride("separation", (int)gap);
@@ -457,12 +418,12 @@ public partial class ScenePlayer
 
             _mobileButtonRelease = true;
             GetViewport().SetInputAsHandled();
-            button.AddThemeStyleboxOverride("normal", MobileBox(true));
+            button.SelfModulate = new Color(0.76f, 0.84f, 0.93f);
             GetTree().CreateTimer(0.12).Timeout += () =>
             {
                 if (IsInstanceValid(button))
                 {
-                    button.AddThemeStyleboxOverride("normal", MobileBox(false));
+                    button.SelfModulate = Colors.White;
                 }
             };
             action();
@@ -486,10 +447,9 @@ public partial class ScenePlayer
 
     private void MobileBack()
     {
-        if (_phoneViewer != null && IsInstanceValid(_phoneViewer))
+        if (_cgInput != null)
         {
-            _phoneViewer.QueueFree();
-            _phoneViewer = null;
+            _cgInput(false);
             return;
         }
 

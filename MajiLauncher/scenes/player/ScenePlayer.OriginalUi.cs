@@ -305,9 +305,17 @@ public partial class ScenePlayer
         float[] pageTop = _ogPageTop;
         float y = 0;
         var pictures = new TextureRect[4];
+        bool nativeSystem = false;
         for (int page = 0; page < 4; page++)
         {
             pageTop[page] = y;
+            if (page == 0 && TryBuildOriginalSystem(sheet, () => OpenOriginalConfig(onClosed), out float height))
+            {
+                nativeSystem = true;
+                y += height;
+                continue;
+            }
+
             TextureRect picture = UiPicture(sheet, SystemInt(233 + page, 68 + page), new Vector2(0, y));
             pictures[page] = picture;
             y += picture.Texture?.GetHeight() ?? 600;
@@ -320,6 +328,11 @@ public partial class ScenePlayer
         var groups = new Dictionary<(int Page, int Y), List<int>>();
         foreach (var (first, last, page) in OriginalConfigRows)
         {
+            if (nativeSystem && page == 0)
+            {
+                continue;
+            }
+
             var origin = new Vector2(0, pageTop[page]);
             for (int row = first; row <= last; row++)
             {
@@ -372,6 +385,16 @@ public partial class ScenePlayer
         {
             OriginalRadioGroup(sheet, group);
         }
+
+        float windowSizeRow = nativeSystem ? 0 : AddOriginalWindowSizeRow(sheet, pictures[0], pageTop[0], () => OpenOriginalConfig(onClosed));
+        for (int page = 1; page < 4; page++)
+        {
+            pageTop[page] += windowSizeRow;
+        }
+
+        sheetHeight += windowSizeRow;
+        maxScroll = Math.Max(0, sheetHeight - OriginalViewHeight);
+        _ogConfigScroll = Mathf.Clamp(_ogConfigScroll, 0, maxScroll);
 
         AddOriginalColorNames(sheet, pageTop[1]);
         AddOriginalFontName(sheet, pageTop[1]);
@@ -441,22 +464,53 @@ public partial class ScenePlayer
         UiPicture(menu, SystemInt(239, 74), Vector2.Zero);
         var tabs = new Control { Position = new Vector2(0, 600 - 35), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(tabs);
-        UiPicture(tabs, SystemInt(202, 38), Vector2.Zero);
+        var tabStrip = UiPicture(tabs, SystemInt(202, 38), Vector2.Zero);
         for (int page = 0; page < 4; page++)
         {
             float top = pageTop[page];
             RowButton(tabs, 44 + page, Vector2.Zero, () => Scroll(top));
         }
 
-        RowButton(tabs, 48, Vector2.Zero, () => Confirm(22, () =>
+        float left = tabStrip.Size.X;
+        float available = Screen.X - left;
+        var flowers = UiPicture(tabs, SystemInt(189, 34), new Vector2(left, 0));
+        flowers.StretchMode = TextureRect.StretchModeEnum.Scale;
+        flowers.Size = new Vector2(available, 30);
+
+        var defaults = RowButton(tabs, 48, Vector2.Zero, () => Confirm(22, () =>
         {
             _system.Config.Clear();
             MarkSystemDirty();
             ApplyConfig();
             OpenOriginalConfig(onClosed);
         }, AskDefault));
+        var title = RowButton(tabs, 27, Vector2.Zero, () => Confirm(26, ReturnToTitle));
+        var exit = RowButton(tabs, 28, Vector2.Zero, () => Confirm(27, QuitGame));
+        var back = RowButton(tabs, 29, Vector2.Zero, CloseMenu);
+        const int gap = 8;
+        float width = available - title.Size.X - exit.Size.X - back.Size.X - 5 * gap;
+        if (defaults.Texture is Texture2D atlas && width < defaults.Size.X)
+        {
+            float h = defaults.Size.Y;
+            float cap = Mathf.Ceil(h / 2);
+            float trim = (defaults.Size.X - width) / 2;
+            defaults.Texture = null;
+            defaults.Size = new Vector2(width, h);
+            defaults.Draw += () =>
+            {
+                void Slice(float x, float source, float length) =>
+                    defaults.DrawTextureRectRegion(atlas, new Rect2(x, 0, length, h), new Rect2(source, 0, length, h));
+                Slice(0, 0, cap);
+                Slice(cap, cap + trim, width - 2 * cap);
+                Slice(width - cap, atlas.GetWidth() - cap, cap);
+            };
+        }
 
-        AddOriginalSystemBar(menu);
+        foreach (var button in new[] { defaults, title, exit, back })
+        {
+            button.Position = new Vector2(left + gap, (30 - button.Size.Y) / 2);
+            left += button.Size.X + gap;
+        }
     }
 
     private void AddOriginalSystemBar(Control menu, bool allowTitle = true)

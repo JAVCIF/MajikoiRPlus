@@ -15,6 +15,7 @@ public partial class ScenePlayer
     {
         public Sprite2D Sprite = null!;
         public int X, Y, Mode;
+        public int? TitleQuitX;
         public Vector2 ScaleTo = Vector2.One;
         public int Blend;
         public float Opacity, OpacityTo;
@@ -68,6 +69,7 @@ public partial class ScenePlayer
     {
         if (id >= 0 || id == OriginalBackground)
         {
+            if (id == 19 && TitleGallery) ClearLayer(OgGallery);
             _ogLayers.Remove(id);
             _ogButtons.Remove(id);
             _ogScaleCenter.Remove(id);
@@ -273,7 +275,7 @@ public partial class ScenePlayer
         if (!layer.Patterns.TryGetValue(pattern, out var shown))
         {
             Image image = _game!.RenderSpmPattern(layer.Spm, pattern);
-            shown = (ImageTexture.CreateFromImage(image), image, layer.Spm.Patterns[pattern].Bounds.Position);
+            shown = (MajiRemake.Game.Upscaler.Texture(image), image, layer.Spm.Patterns[pattern].Bounds.Position);
             layer.Patterns[pattern] = shown;
         }
 
@@ -394,6 +396,7 @@ public partial class ScenePlayer
             {
                 layer.Opacity = value;
                 ApplyOriginalBlend(layer);
+                if (id == 19 && TitleGallery) _ogLayers[OgGallery].Sprite.Modulate = layer.Sprite.Modulate;
             }
 
             Tween? tween = OriginalTween(layer.Sprite, "modulate:a", time);

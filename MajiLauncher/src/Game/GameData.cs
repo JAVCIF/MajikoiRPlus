@@ -481,6 +481,14 @@ public sealed class GameData : IDisposable
         return image;
     }
 
+    public void Forget()
+    {
+        _images.Clear();
+        _spms.Clear();
+        _standImages.Clear();
+        _spmFrames.Clear();
+    }
+
     public SpmFile? LoadSpm(string name)
     {
         if (_spms.TryGetValue(name, out SpmFile? cached))
@@ -595,12 +603,12 @@ public sealed class GameData : IDisposable
             {
                 if (p < pictures.Count)
                 {
-                    LoadImage(pictures[p++]);
+                    Upscaler.Warm(LoadImage(pictures[p++]));
                 }
 
                 if (s < stands.Count)
                 {
-                    RenderStand(stands[s++]);
+                    Upscaler.Warm(RenderStand(stands[s++])?.Image);
                 }
             }
         }, cancel.Token);
@@ -616,7 +624,7 @@ public sealed class GameData : IDisposable
         var rendered = RenderStand(standId);
         (ImageTexture, Vector2I)? result = rendered == null
             ? null
-            : (ImageTexture.CreateFromImage(rendered.Value.Image), rendered.Value.Origin);
+            : (Upscaler.Texture(rendered.Value.Image), rendered.Value.Origin);
         _standTextures[standId] = result;
         return result;
     }

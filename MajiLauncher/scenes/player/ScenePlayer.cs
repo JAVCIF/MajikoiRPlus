@@ -146,6 +146,7 @@ public partial class ScenePlayer : Control, INexasHost
         PrepareMobileWindow();
         OpenDebugRun();
         BuildUi();
+        ShotDebugSetup();
         AttachController();
         string? sDirectory = GameData.FindSDirectory();
         string? originalDirectory = GameData.FindOriginalDirectory();
@@ -1637,7 +1638,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         sprite.ZIndex = LayerZ(id, mode);
         sprite.Material = null;
-        sprite.Texture = ImageTexture.CreateFromImage(image);
+        sprite.Texture = Upscaler.Texture(image);
         _layerImages[id] = image;
         _layerFiles[id] = (file, false, mode);
         if (_system.SeenImages.Add(file.ToLowerInvariant()))
@@ -2417,7 +2418,7 @@ public partial class ScenePlayer : Control, INexasHost
             }
 
             _clickFrames.Add(frame);
-            _clickTextures.Add(ImageTexture.CreateFromImage(pattern.Value.Image));
+            _clickTextures.Add(Upscaler.Texture(pattern.Value.Image));
         }
     }
 

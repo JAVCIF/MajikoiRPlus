@@ -23,15 +23,11 @@ public partial class ScenePlayer
 
     private bool PhoneMenuOpen => _phoneMenu != null && IsInstanceValid(_phoneMenu);
 
-    private VBoxContainer OpenPhoneMenu(string title, Action? onClosed, out HBoxContainer tools, out ScrollContainer scroll,
-        Texture2D? titleArt = null, bool allowTitle = true)
+    private Control PhoneMenuRoot(Action? onClosed)
     {
         Control stageMenu = OpenMenu(onClosed);
         stageMenu.Visible = false;
 
-        float u = PhoneUnit;
-        Rect2 safe = MobileSafeRect();
-        Vector2 size = GetViewportRect().Size;
         var root = new Control { MouseFilter = MouseFilterEnum.Stop };
         root.SetAnchorsPreset(LayoutPreset.FullRect);
         _mobileRoot?.AddChild(root);
@@ -49,6 +45,16 @@ public partial class ScenePlayer
             }
         };
 
+        return root;
+    }
+
+    private VBoxContainer OpenPhoneMenu(string title, Action? onClosed, out HBoxContainer tools, out ScrollContainer scroll,
+        Texture2D? titleArt = null, bool allowTitle = true)
+    {
+        Control root = PhoneMenuRoot(onClosed);
+        float u = PhoneUnit;
+        Rect2 safe = MobileSafeRect();
+        Vector2 size = GetViewportRect().Size;
         var background = new ColorRect { Color = new Color(_mobileTint.Darkened(0.55f), 0.97f), MouseFilter = MouseFilterEnum.Ignore };
         background.SetAnchorsPreset(LayoutPreset.FullRect);
         root.AddChild(background);
@@ -497,141 +503,16 @@ public partial class ScenePlayer
 
     private int _phoneConfigTab;
 
-    private void OpenPhoneConfig(Action? onClosed)
-    {
-        float u = PhoneUnit;
-        VBoxContainer body = OpenPhoneMenu(MobileText("Config", "設定"), onClosed, out HBoxContainer tools, out ScrollContainer _, PhoneArt(_originalGame ? UiAnim(90) : 90));
-        void Reopen() => OpenConfig(onClosed);
-
-        _phoneConfigTab = Math.Clamp(_phoneConfigTab, 0, 1);
-        (string Text, int Row)[] tabs = { (MobileText("Text", "テキスト"), 65), (MobileText("Sound", "サウンド"), 66) };
-        for (int i = 0; i < tabs.Length; i++)
-        {
-            int tab = i;
-            Button button = PhoneArtButton(PhoneRowArt(tabs[i].Row, sOnly: true), tabs[i].Text, u, _phoneConfigTab == i);
-            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            button.Pressed += () =>
-            {
-                _phoneConfigTab = tab;
-                Reopen();
-            };
-            tools.AddChild(button);
-        }
-
-        Button reset = PhoneArtButton(PhoneRowArt(68, sOnly: true), MobileText("Reset", "初期化"), u);
-        reset.Pressed += () => Confirm(22, () =>
-        {
-            _system.Config.Clear();
-            MarkSystemDirty();
-            ApplyConfig();
-            Reopen();
-        });
-        reset.Visible = !_originalGame;
-        tools.AddChild(reset);
-
-        switch (_phoneConfigTab)
-        {
-            case 1:
-                PhoneSlider(body, u, MobileText("Master volume", "全体音量"), RowMasterVolume, 100);
-                PhoneSlider(body, u, MobileText("Music", "BGM"), RowBgmVolume, 100);
-                PhoneSlider(body, u, MobileText("Sound effects", "効果音"), RowSeVolume, 100);
-                PhoneSlider(body, u, MobileText("Voices", "ボイス"), RowVoiceVolume, 100);
-                PhoneSlider(body, u, MobileText("System voice", "システムボイス"), RowSystemVoiceVolume, 100);
-                PhoneVoiceToggles(body, u);
-                break;
-            default:
-                PhoneSlider(body, u, MobileText("Text speed", "文字速度"), RowTextSpeed, 70);
-                PhoneSlider(body, u, MobileText("Auto speed", "オート速度"), RowAutoSpeed, 50);
-                PhoneSlider(body, u, MobileText("Skip speed", "スキップ速度"), RowSkipSpeed, 80);
-                PhoneSlider(body, u, MobileText("Window opacity", "ウィンドウ透明度"), RowWindowAlpha, 100);
-
-                var sizes = new (string, bool, Action)[TextSizes.Length];
-                for (int i = 0; i < TextSizes.Length; i++)
-                {
-                    int percent = TextSizes[i].Percent;
-                    sizes[i] = (TextSizes[i].Short, Mathf.IsEqualApprox(TextScale * 100, percent), () =>
-                    {
-                        SetTextSize(percent);
-                        Reopen();
-                    });
-                }
-
-                PhoneChoiceRow(body, u, MobileText("Text size", "文字サイズ"), sizes);
-                PhoneChoiceRow(body, u, MobileText("Skip", "スキップ"), new (string, bool, Action)[]
-                {
-                    (MobileText("Read only", "既読のみ"), SkipReadOnly, () =>
-                    {
-                        SetConfig(RowSkipMode, 169);
-                        Reopen();
-                    }),
-                    (MobileText("All", "すべて"), !SkipReadOnly, () =>
-                    {
-                        SetConfig(RowSkipMode, 168);
-                        Reopen();
-                    }),
-                });
-                {
-                    bool skit = ExitSkitEnabled;
-                    PhoneChoiceRow(body, u, MobileText("Exit skit", "終了時の寸劇"), new (string, bool, Action)[]
-                    {
-                        (MobileText("On", "オン"), skit, () =>
-                        {
-                            ExitSkitEnabled = true;
-                            Reopen();
-                        }),
-                        (MobileText("Off", "オフ"), !skit, () =>
-                        {
-                            ExitSkitEnabled = false;
-                            Reopen();
-                        }),
-                    });
-                }
-
-                {
-                    bool touch = MajiRemake.Game.TouchSparkles.Enabled;
-                    PhoneChoiceRow(body, u, MobileText("Touch effect", "タッチエフェクト"), new (string, bool, Action)[]
-                    {
-                        (MobileText("On", "オン"), touch, () =>
-                        {
-                            MajiRemake.Game.TouchSparkles.Enabled = true;
-                            Reopen();
-                        }),
-                        (MobileText("Off", "オフ"), !touch, () =>
-                        {
-                            MajiRemake.Game.TouchSparkles.Enabled = false;
-                            Reopen();
-                        }),
-                    });
-                }
-
-                if (!_originalGame)
-                {
-                    string language = _system.Language;
-                    PhoneChoiceRow(body, u, MobileText("Language", "言語"), new (string, bool, Action)[]
-                    {
-                        ("English", language == MajiRemake.Game.LanguagePacks.English,
-                            () => SwitchLanguage(MajiRemake.Game.LanguagePacks.English)),
-                        ("日本語", language == MajiRemake.Game.LanguagePacks.Japanese,
-                            () => SwitchLanguage(MajiRemake.Game.LanguagePacks.Japanese)),
-                    });
-                }
-
-                break;
-        }
-    }
-
     private void PhoneSlider(VBoxContainer body, float u, string title, int row, int fallback)
     {
-        PanelContainer card = PhoneCard(u);
-        body.AddChild(card);
         var lines = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        card.AddChild(lines);
+        PhoneSettingRow(body, u).AddChild(lines);
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         lines.AddChild(top);
-        Label name = PhoneLabel(title, 19 * u);
+        Label name = PhoneSettingLabel(title, u);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(name);
-        Label number = PhoneLabel(ConfigValue(row, fallback).ToString(), 19 * u, new Color(1f, 0.9f, 0.7f));
+        Label number = PhoneSettingLabel(ConfigValue(row, fallback).ToString(), u);
         top.AddChild(number);
 
         var slider = new HSlider
@@ -644,66 +525,30 @@ public partial class ScenePlayer
             CustomMinimumSize = new Vector2(0, 40 * u),
             MouseFilter = MouseFilterEnum.Stop,
         };
-        var track = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.45f), ContentMarginTop = 6 * u, ContentMarginBottom = 6 * u };
-        track.SetCornerRadiusAll((int)(6 * u));
-        var fill = new StyleBoxFlat { BgColor = _mobileTint.Lightened(0.6f), ContentMarginTop = 6 * u, ContentMarginBottom = 6 * u };
-        fill.SetCornerRadiusAll((int)(6 * u));
+        var track = new StyleBoxTexture
+        {
+            Texture = PhoneRowSheet(),
+            RegionRect = _originalGame ? new Rect2(254, 296, 362, 8) : new Rect2(254, _a1Game ? 825 : 865, 372, 10),
+            ContentMarginTop = 8 * u,
+            ContentMarginBottom = 8 * u,
+        };
         slider.AddThemeStyleboxOverride("slider", track);
-        slider.AddThemeStyleboxOverride("grabber_area", fill);
-        slider.AddThemeStyleboxOverride("grabber_area_highlight", fill);
-        Texture2D knob = PhoneKnob((int)(30 * u));
-        slider.AddThemeIconOverride("grabber", knob);
-        slider.AddThemeIconOverride("grabber_highlight", knob);
+        slider.AddThemeStyleboxOverride("grabber_area", new StyleBoxEmpty());
+        slider.AddThemeStyleboxOverride("grabber_area_highlight", new StyleBoxEmpty());
+        if (PhoneArt(UiAnim(253)) is Texture2D knob)
+        {
+            using Image image = knob.GetImage();
+            ImageTexture handle = ImageTexture.CreateFromImage(image);
+            handle.SetSizeOverride(new Vector2I(Mathf.RoundToInt(29 * u), Mathf.RoundToInt(35 * u)));
+            slider.AddThemeIconOverride("grabber", handle);
+            slider.AddThemeIconOverride("grabber_highlight", handle);
+        }
         slider.ValueChanged += value =>
         {
             SetConfig(row, (int)value);
             number.Text = ((int)value).ToString();
         };
         lines.AddChild(slider);
-    }
-
-    private static Texture2D PhoneKnob(int size)
-    {
-        var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
-        float r = size / 2f;
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float d = new Vector2(x + 0.5f - r, y + 0.5f - r).Length();
-                float a = Mathf.Clamp(r - d, 0, 1);
-                Color c = d > r - 2.5f ? new Color(0.2f, 0.2f, 0.25f, a) : new Color(1, 1, 1, a);
-                image.SetPixel(x, y, c);
-            }
-        }
-
-        return ImageTexture.CreateFromImage(image);
-    }
-
-    private void PhoneChoiceRow(VBoxContainer body, float u, string title, (string Text, bool On, Action Pick)[] options)
-    {
-        PanelContainer card = PhoneCard(u);
-        body.AddChild(card);
-        var lines = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        lines.AddThemeConstantOverride("separation", (int)(6 * u));
-        card.AddChild(lines);
-        lines.AddChild(PhoneLabel(title, 19 * u));
-        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", (int)(6 * u));
-        lines.AddChild(row);
-        foreach (var (text, on, pick) in options)
-        {
-            Button button = PhoneButton(text, u, on);
-            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            if (on)
-            {
-                button.SelfModulate = new Color(1.5f, 1.4f, 0.9f);
-            }
-
-            Action chosen = pick;
-            button.Pressed += () => chosen();
-            row.AddChild(button);
-        }
     }
 
     private void PhoneVoiceToggles(VBoxContainer body, float u)
@@ -755,7 +600,9 @@ public partial class ScenePlayer
 
             int toggle = row;
             bool on = isOn(toggle);
-            Button button = PhoneButton("", u, on);
+            Button button = PhoneSettingButton("", u);
+            button.ToggleMode = true;
+            button.ButtonPressed = on;
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             button.CustomMinimumSize = new Vector2(0, 48 * u);
             button.TooltipText = (string)data[6];
@@ -781,9 +628,7 @@ public partial class ScenePlayer
                 var texture = UiTexture(now ? (int)data[3] : (int)data[4] >= 0 ? (int)data[4] : (int)data[3]);
                 picture.Texture = texture?.Texture;
                 picture.Modulate = now ? Colors.White : new Color(1, 1, 1, 0.45f);
-                StyleBoxFlat box = MobileBox(now);
-                button.AddThemeStyleboxOverride("normal", box);
-                button.AddThemeStyleboxOverride("hover", box);
+                button.ButtonPressed = now;
             };
             grid.AddChild(button);
         }
@@ -796,7 +641,6 @@ public partial class ScenePlayer
         }
     }
 
-    private Control? _phoneViewer;
 
     private void OpenPhoneExtra(int mode)
     {
@@ -816,7 +660,7 @@ public partial class ScenePlayer
             (MobileText("Scenes", "回想"), 4),
             (MobileText("Events", "イベント"), 8),
         };
-        for (int i = 0; i < modes.Length; i++)
+        for (int i = 0; i < modes.Length && !TitleGallery; i++)
         {
             var (text, target) = modes[i];
             Button button = PhoneArtButton(PhoneRowArt(UiRow(80 + i), alternate: target != mode), text, u, target == mode);
@@ -909,73 +753,13 @@ public partial class ScenePlayer
         {
             List<int> variants = CgVariants(index);
             List<int> open = variants.Where(VisualSeen).ToList();
-            object[]? visual = open.Count > 0 ? _game?.VisualRow(open[0]) : null;
-            PanelContainer tile = PhoneTile(grid, u, visual != null ? Thumbnail((string)visual[8]) : null, $"{open.Count}/{variants.Count}");
+            ImageTexture? thumb = open.Count > 0 ? Thumbnail($"cg:{open[0]}", open[0]) : null;
+            PanelContainer tile = PhoneTile(grid, u, thumb, $"{open.Count}/{variants.Count}");
             if (open.Count > 0)
             {
-                OnTap(tile, () => PhoneViewCg(open, 0));
+                OnTap(tile, () => ViewCg(open));
             }
         }
-    }
-
-    private void PhoneViewCg(List<int> visuals, int index)
-    {
-        if (_phoneViewer != null && IsInstanceValid(_phoneViewer))
-        {
-            _phoneViewer.QueueFree();
-        }
-
-        var viewer = new Control { MouseFilter = MouseFilterEnum.Stop };
-        viewer.SetAnchorsPreset(LayoutPreset.FullRect);
-        var black = new ColorRect { Color = Colors.Black, MouseFilter = MouseFilterEnum.Ignore };
-        black.SetAnchorsPreset(LayoutPreset.FullRect);
-        viewer.AddChild(black);
-        _mobileRoot?.AddChild(viewer);
-        _phoneViewer = viewer;
-
-        object[]? row = _game?.VisualRow(visuals[index]);
-        if (row != null && _game!.LoadImage((string)row[8]) is Image baseImage)
-        {
-            Image picture = (Image)baseImage.Duplicate();
-            if (row[9] is string overlayName && overlayName.Length > 0 && VisualOverlay(overlayName) is Image overlay)
-            {
-                if (picture.GetFormat() != overlay.GetFormat())
-                {
-                    picture.Convert(overlay.GetFormat());
-                }
-
-                picture.BlendRect(overlay, new Rect2I(Vector2I.Zero, overlay.GetSize()), new Vector2I((int)row[10], (int)row[11]));
-            }
-
-            var shown = new TextureRect
-            {
-                Texture = ImageTexture.CreateFromImage(picture),
-                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                MouseFilter = MouseFilterEnum.Ignore,
-            };
-            shown.SetAnchorsPreset(LayoutPreset.FullRect);
-            viewer.AddChild(shown);
-        }
-
-        viewer.GuiInput += @event =>
-        {
-            if (@event is not InputEventMouseButton { Pressed: true } click)
-            {
-                return;
-            }
-
-            viewer.AcceptEvent();
-            if (click.ButtonIndex == MouseButton.Left && index + 1 < visuals.Count)
-            {
-                Callable.From(() => PhoneViewCg(visuals, index + 1)).CallDeferred();
-            }
-            else
-            {
-                viewer.QueueFree();
-                _phoneViewer = null;
-            }
-        };
     }
 
     private void PhoneMusicList(VBoxContainer body, float u)

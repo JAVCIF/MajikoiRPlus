@@ -1377,6 +1377,33 @@ public partial class GameLauncher : Control
             soundRow.AddChild(touch);
         }
 
+        if (!OS.HasFeature("mobile"))
+        {
+            var upscale = new CheckButton
+            {
+                Text = T("HD textures (Real-ESRGAN)", "HDテクスチャ（Real-ESRGAN）"),
+                ButtonPressed = Upscaler.Enabled,
+                FocusMode = FocusModeEnum.None,
+                MouseDefaultCursorShape = CursorShape.PointingHand,
+                TooltipText = Upscaler.Available
+                    ? T("Game pictures are upscaled once and kept in a cache.", "ゲームの画像を一度だけ高画質化してキャッシュに保存します。")
+                    : T("Real-ESRGAN was not found in tools/realesrgan.", "tools/realesrgan に Real-ESRGAN が見つかりません。"),
+            };
+            upscale.AddThemeFontOverride("font", bold);
+            upscale.AddThemeFontSizeOverride("font_size", 18);
+            upscale.AddThemeColorOverride("font_color", Colors.White);
+            upscale.AddThemeColorOverride("font_hover_color", Colors.White);
+            upscale.AddThemeColorOverride("font_pressed_color", Colors.White);
+            upscale.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
+            upscale.Toggled += on =>
+            {
+                Upscaler.Enabled = on;
+                PlaySound(_hoverSound);
+            };
+            soundRow.AddThemeConstantOverride("separation", 30);
+            soundRow.AddChild(upscale);
+        }
+
         column.AddChild(soundRow);
         column.AddChild(new HSeparator());
 
