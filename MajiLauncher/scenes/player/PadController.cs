@@ -191,7 +191,7 @@ public partial class PadController : Node
             Select(scope, null);
         }
         var items = new List<Control>();
-        PadMenu.Collect(scope, items, c => c is AchievementsScreen.Clickable or Slider || PadMenu.Clickable(c));
+        PadMenu.Collect(scope, items, c => c is AchievementsScreen.Clickable { MouseFilter: not Control.MouseFilterEnum.Ignore } or Slider || PadMenu.Clickable(c));
         if (Focus == null)
         {
             items.RemoveAll(c => !PadMenu.InView(c, PadMenu.View(c, scope)));

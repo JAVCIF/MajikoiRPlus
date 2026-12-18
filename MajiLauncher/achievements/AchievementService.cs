@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text.Json;
 using Godot;
 using MajiRemake.Game;
-using Nexas.Pac;
 
 namespace MajiRemake.Achievements;
 
@@ -33,7 +32,7 @@ public partial class AchievementService : Node
 
     readonly Dictionary<string, DateTime> unlocked = new();
     readonly HashSet<string> revealed = new();
-    readonly Dictionary<string, Texture2D?> textures = new();
+    readonly AchievementIcons icons = new(GameIdentity.ChosenDirectory, "user://achievements/icons");
 
     public override void _EnterTree() => Instance = this;
 
@@ -130,63 +129,13 @@ public partial class AchievementService : Node
         }
     }
 
-    public const string IconPack = "res://achievements/AchievementIcons.pac";
-    PacArchive? iconPack;
-    bool iconPackTried;
+    public void RefreshIconSources() => icons.Reset();
 
-    PacArchive? IconArchive()
-    {
-        if (iconPackTried) return iconPack;
-        iconPackTried = true;
-        try
-        {
-            string? path = LanguagePacks.RealPath(IconPack, "user://achievements/AchievementIcons.pac");
-            if (path != null) iconPack = PacArchive.Open(path);
-            else GD.PushWarning("Achievement icon pack not found: " + IconPack);
-        }
-        catch (Exception e) { GD.PushWarning("Could not open the achievement icon pack: " + e.Message); }
-        return iconPack;
-    }
+    public Texture2D? Texture(IconLayer[]? icon) => icons.Get(icon);
 
-    public Texture2D? Texture(string? path)
-    {
-        if (string.IsNullOrEmpty(path)) return null;
-        if (textures.TryGetValue(path, out Texture2D? t)) return t;
-        if (IconArchive() is { } pac && pac.TryGetEntry(path, out PacEntry entry))
-        {
-            var img = new Image();
-            if (img.LoadPngFromBuffer(entry.ReadAllBytes()) == Error.Ok && !img.IsEmpty())
-            {
-                img.GenerateMipmaps();
-                t = ImageTexture.CreateFromImage(img);
-            }
-        }
-        if (t == null) GD.PushWarning("Achievement picture not found in the icon pack: " + path);
-        return textures[path] = t;
-    }
+    public bool IconLoaded(IconLayer[] icon) => icons.Loaded(icon);
 
-    readonly Dictionary<string, Texture2D?> greys = new();
-
-    public Texture2D? GreyTexture(string? path)
-    {
-        if (string.IsNullOrEmpty(path)) return null;
-        if (greys.TryGetValue(path, out Texture2D? g)) return g;
-        Image? img = Texture(path)?.GetImage();
-        if (img == null) return greys[path] = null;
-        img = (Image)img.Duplicate();
-        if (img.IsCompressed()) img.Decompress();
-        img.Convert(Image.Format.Rgba8);
-        for (int y = 0; y < img.GetHeight(); y++)
-            for (int x = 0; x < img.GetWidth(); x++)
-            {
-                Color c = img.GetPixel(x, y);
-                float l = c.R * 0.3f + c.G * 0.59f + c.B * 0.11f;
-                l = 0.12f + l * 0.55f;
-                img.SetPixel(x, y, new Color(l, l, l * 1.06f, c.A));
-            }
-        img.GenerateMipmaps();
-        return greys[path] = ImageTexture.CreateFromImage(img);
-    }
+    public Texture2D? GreyTexture(IconLayer[] icon) => icons.Get(icon, true);
 
     public AudioStream? Sound(string name)
     {

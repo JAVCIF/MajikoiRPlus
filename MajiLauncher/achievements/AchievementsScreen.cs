@@ -12,6 +12,7 @@ public partial class AchievementsScreen : Control
     [Export] public bool DebugTools = false;
 
     [Export] public string StartGroup = "";
+    internal HashSet<string> AvailableGroups { get; init; } = new();
 
     public enum Filter { All, Unlocked, Locked }
 
@@ -31,6 +32,19 @@ public partial class AchievementsScreen : Control
     TitleBar titleBar = null!;
     readonly List<Pill> pills = new();
     readonly List<AchievementCard> cards = new();
+    readonly Queue<AchievementCard> pendingPictures = new();
+
+    public override void _Process(double delta)
+    {
+        while (pendingPictures.TryDequeue(out var card))
+        {
+            if (!IsInstanceValid(card) || !card.IsInsideTree()) continue;
+            Svc.Texture(card.Def.Icon);
+            card.QueueRedraw();
+            if (selected == card.Def) detail.QueueRedraw();
+            break;
+        }
+    }
 
     public override void _Ready()
     {
@@ -40,9 +54,8 @@ public partial class AchievementsScreen : Control
         Build();
         Resized += QueueRedraw;
         Svc.Changed += Refresh;
-        group = Svc.Catalog.Groups.FirstOrDefault(g => g.Id == StartGroup)
-                ?? Svc.Catalog.Groups.FirstOrDefault(g => g.Achievements.Count > 0)
-                ?? Svc.Catalog.Groups.FirstOrDefault();
+        var available = Svc.Catalog.Groups.Where(g => AvailableGroups.Contains(g.Id));
+        group = available.FirstOrDefault(g => g.Id == StartGroup) ?? available.FirstOrDefault();
         RebuildSidebar();
         ShowGroup(group);
     }
@@ -167,9 +180,11 @@ public partial class AchievementsScreen : Control
 
     internal void ShowGroup(AchievementGroup? g)
     {
+        if (g != null && !AvailableGroups.Contains(g.Id)) return;
         group = g;
         foreach (AchievementCard c in cards) c.QueueFree();
         cards.Clear();
+        pendingPictures.Clear();
         IEnumerable<AchievementDef> list = g?.Achievements ?? new List<AchievementDef>();
         if (filter == Filter.Unlocked) list = list.Where(a => Svc.IsUnlocked(a.Id));
         if (filter == Filter.Locked) list = list.Where(a => !Svc.IsUnlocked(a.Id));
@@ -331,6 +346,12 @@ public partial class AchievementsScreen : Control
             this.g = g;
             FocusMode = FocusModeEnum.None;
             CustomMinimumSize = new Vector2(0, 42);
+            if (!s.AvailableGroups.Contains(g.Id))
+            {
+                MouseFilter = MouseFilterEnum.Ignore;
+                MouseDefaultCursorShape = CursorShape.Arrow;
+                Modulate = new Color(1, 1, 1, 0.4f);
+            }
         }
         protected override void Activate() => Screen.ShowGroup(g);
         public override void _Draw()
@@ -449,8 +470,16 @@ public partial class AchievementsScreen : Control
             var ir = new Rect2(10, 10, Size.Y - 20, Size.Y - 20);
             if (vis || got)
             {
-                Texture2D? tex = got ? Svc.Texture(Def.Icon) : Svc.GreyTexture(Def.Icon);
-                if (tex != null) AchievementStyle.TextureRound(this, tex, ir, 6, got ? Colors.White : new Color(1, 1, 1, 0.75f));
+                Texture2D? tex = null;
+                if (Svc.IconLoaded(Def.Icon))
+                    tex = got ? Svc.Texture(Def.Icon) : Svc.GreyTexture(Def.Icon);
+                else if (!Screen.pendingPictures.Contains(this))
+                    Screen.pendingPictures.Enqueue(this);
+                if (tex != null)
+                {
+                    AchievementStyle.TextureRound(this, tex, ir, 6, got ? Colors.White : new Color(1, 1, 1, 0.75f));
+                    AchievementStyle.Box(this, ir, Colors.Transparent, got ? grade : Colors.Gray);
+                }
                 else NoPicture(this, ir, 6, got);
             }
             else HiddenTile(this, ir, 6, 28);
@@ -549,7 +578,11 @@ public partial class AchievementsScreen : Control
             if (vis || got)
             {
                 Texture2D? tex = got ? svc.Texture(a.Icon) : svc.GreyTexture(a.Icon);
-                if (tex != null) AchievementStyle.TextureRound(this, tex, ir, 10, Colors.White, 0.02f);
+                if (tex != null)
+                {
+                    AchievementStyle.TextureRound(this, tex, ir, 10, Colors.White, 0.02f);
+                    AchievementStyle.Box(this, ir, Colors.Transparent, got ? grade : Colors.Gray, 10, 4);
+                }
                 else NoPicture(this, ir, 10, got);
             }
             else HiddenTile(this, ir, 10, 64);

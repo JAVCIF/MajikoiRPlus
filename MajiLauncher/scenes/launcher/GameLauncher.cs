@@ -1673,6 +1673,8 @@ public partial class GameLauncher : Control
         if (changed.Count > 0) LoadArtInBackground(changed);
         if (updated.Count > 0)
         {
+            MajiRemake.Achievements.AchievementService.Instance.RefreshIconSources();
+            PlaceAchievementsButton();
             _lastBrowseFolder = updated.Count == 1 ? updated[0].Directory!.GetBaseDir() : path;
             RefreshSettings();
         }

@@ -1,5 +1,9 @@
+using System.Linq;
 using Godot;
 using MajiRemake.Achievements;
+using MajiRemake.Game;
+using MajiRemake.Mahjong;
+using MajiRemake.CardBattle;
 
 namespace MajiRemake.Launch;
 
@@ -8,6 +12,20 @@ public partial class GameLauncher
     private Button? _achievementsButton;
     private bool _achievementsOpen;
     private const float AchievementsWidth = 210;
+
+    private bool HasAchievementGames => _games.Concat(_cds).Any(entry => entry.CanStart);
+
+    private static string AchievementGroupId(Entry entry) => entry.Game switch
+    {
+        GameId.Original => "majikoi",
+        GameId.S => "majikoi-s",
+        >= GameId.A1 and <= GameId.A5 => $"majikoi-a{entry.Game - GameId.A1 + 1}",
+        GameId.Plus => "majikoi-a-plus",
+        >= GameId.DramaCd1 and <= GameId.DramaCd5 => $"drama-cd-{entry.Game - GameId.DramaCd1 + 1}",
+        _ when entry.Directory == MahjongPack.Folder => "mahjong",
+        _ when entry.Directory == CardBattlePack.Folder => "kawakami-taisen",
+        _ => ""
+    };
 
     private void AddAchievementsButton()
     {
@@ -27,6 +45,9 @@ public partial class GameLauncher
         }
 
         _achievementsButton.Position = new Vector2(BandLeft + BandWidth - AchievementsWidth, _gamesTab.Position.Y);
+        _achievementsButton.Disabled = !HasAchievementGames;
+        _achievementsButton.Modulate = new Color(1, 1, 1, _achievementsButton.Disabled ? 0.45f : 1);
+        _achievementsButton.MouseDefaultCursorShape = _achievementsButton.Disabled ? CursorShape.Arrow : CursorShape.PointingHand;
         _achievementsButton.TooltipText = T("Achievements", "実績");
         _achievementsButton.QueueRedraw();
     }
@@ -47,7 +68,7 @@ public partial class GameLauncher
 
     private void ShowAchievements(bool quiet)
     {
-        if (_settings != null)
+        if (_settings != null || !HasAchievementGames)
         {
             return;
         }
@@ -61,7 +82,10 @@ public partial class GameLauncher
         overlay.AddChild(new ColorRect { Size = Design, Color = new Color(0, 0, 0, 0.6f), MouseFilter = MouseFilterEnum.Ignore });
         var frame = new Control { Position = new Vector2(BandLeft, 40), Size = new Vector2(BandWidth, Design.Y - 80) };
         overlay.AddChild(frame);
-        var screen = new AchievementsScreen();
+        var screen = new AchievementsScreen
+        {
+            AvailableGroups = AllEntries.Where(entry => entry.CanStart).Select(AchievementGroupId).ToHashSet()
+        };
         screen.Closed += CloseSettings;
         frame.AddChild(screen);
 

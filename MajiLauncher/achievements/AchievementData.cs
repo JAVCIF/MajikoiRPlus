@@ -32,10 +32,18 @@ public sealed class AchievementRule
     [JsonPropertyName("ids")] public List<string> Ids { get; set; } = new();
 }
 
+public sealed class IconLayer
+{
+    [JsonPropertyName("source")] public string Source { get; set; } = "";
+    [JsonPropertyName("crop")] public int[] Crop { get; set; } = [];
+    [JsonPropertyName("dest")] public int[]? Dest { get; set; }
+    [JsonPropertyName("rotate")] public bool Rotate { get; set; }
+}
+
 public sealed class AchievementDef
 {
     [JsonPropertyName("id")] public string Id { get; set; } = "";
-    [JsonPropertyName("icon")] public string Icon { get; set; } = "";
+    [JsonPropertyName("icon")] public IconLayer[] Icon { get; set; } = [];
     [JsonPropertyName("grade")] public string GradeName { get; set; } = "bronze";
     [JsonPropertyName("hidden")] public bool Hidden { get; set; }
     [JsonPropertyName("name")] public LocalText Name { get; set; } = new();
@@ -69,7 +77,7 @@ public sealed class AchievementGroup
 
     [JsonIgnore] public Godot.Color Deep => Colors is { Length: > 0 } ? new Godot.Color(Colors[0]) : new Godot.Color("#0c1a40");
     [JsonIgnore] public Godot.Color Light => Colors is { Length: > 1 } ? new Godot.Color(Colors[1]) : new Godot.Color("#3563c4");
-    [JsonPropertyName("cover")] public string? Cover { get; set; }
+    [JsonPropertyName("cover")] public IconLayer[]? Cover { get; set; }
     [JsonPropertyName("achievements")] public List<AchievementDef> Achievements { get; set; } = new();
 }
 

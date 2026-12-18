@@ -40,7 +40,7 @@
       "achievements": [
         {
           "id": "mjr_000",
-          "icon": "majikoi/trop000.png",
+          "icon": [{"source":"Original/Visual.pac/wagi1.bmp","crop":[75,-25,650,650]}],
           "grade": "platinum",
           "hidden": true,
           "name": {
@@ -57,7 +57,7 @@
         },
         {
           "id": "mjr_001",
-          "icon": "majikoi/trop001.png",
+          "icon": [{"source":"Original/Visual.pac/makun1.bmp","crop":[469,83,258,258]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -71,7 +71,7 @@
         },
         {
           "id": "mjr_002",
-          "icon": "majikoi/trop002.png",
+          "icon": [{"source":"Original/System.pac/mcsd-momoyo01_0001.png","crop":[64,80,128,128]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -85,7 +85,7 @@
         },
         {
           "id": "mjr_003",
-          "icon": "majikoi/trop003.png",
+          "icon": [{"source":"Original/Face.pac/F_S03_MIYA_0_00A_02_00_N.png","crop":[23,24,214,214]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -99,7 +99,7 @@
         },
         {
           "id": "mjr_004",
-          "icon": "majikoi/trop004.png",
+          "icon": [{"source":"Original/Visual.pac/karasu1.bmp","crop":[248,16,304,304]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -113,7 +113,7 @@
         },
         {
           "id": "mjr_005",
-          "icon": "majikoi/trop005.png",
+          "icon": [{"source":"Original/Visual.pac/route_last.bmp","crop":[289,66,188,188]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -127,7 +127,7 @@
         },
         {
           "id": "mjr_006",
-          "icon": "majikoi/trop006.png",
+          "icon": [{"source":"Original/System.pac/mcsd-kazuko01_0013.png","crop":[72,46,122,122]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -141,7 +141,7 @@
         },
         {
           "id": "mjr_007",
-          "icon": "majikoi/trop007.png",
+          "icon": [{"source":"Original/System.pac/mcsd-miyako_0001.png","crop":[56,20,130,130]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -155,7 +155,7 @@
         },
         {
           "id": "mjr_008",
-          "icon": "majikoi/trop008.png",
+          "icon": [{"source":"Original/Face.pac/F_S03_MIYA_0_00A_05_00_N.png","crop":[23,24,214,214]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -169,7 +169,7 @@
         },
         {
           "id": "mjr_009",
-          "icon": "majikoi/trop009.png",
+          "icon": [{"source":"Original/System.pac/mcsd-yukie01_0001.png","crop":[52,8,137,137]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -183,7 +183,7 @@
         },
         {
           "id": "mjr_010",
-          "icon": "majikoi/trop010.png",
+          "icon": [{"source":"Original/Face.pac/F_S37_KOKOR_0_00A_00_00_N.png","crop":[23,31,214,214]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -197,7 +197,7 @@
         },
         {
           "id": "mjr_011",
-          "icon": "majikoi/trop011.png",
+          "icon": [{"source":"Original/System.pac/mcsd-chris_0013.png","crop":[52,6,137,137]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -211,7 +211,7 @@
         },
         {
           "id": "mjr_012",
-          "icon": "majikoi/trop012.png",
+          "icon": [{"source":"Original/Face.pac/F_S03_MIYA_0_00A_03_00_N.png","crop":[23,24,214,214]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -225,7 +225,7 @@
         },
         {
           "id": "mjr_013",
-          "icon": "majikoi/trop013.png",
+          "icon": [{"source":"Original/Visual.pac/bg560000.bmp","crop":[320,116,181,181]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -239,7 +239,7 @@
         },
         {
           "id": "mjr_014",
-          "icon": "majikoi/trop014.png",
+          "icon": [{"source":"Original/System.pac/mcsd-shoichi_0001.png","crop":[73,23,116,116]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -253,7 +253,7 @@
         },
         {
           "id": "mjr_015",
-          "icon": "majikoi/trop015.png",
+          "icon": [{"source":"Original/System.pac/mcsd-gakuto01_0001.png","crop":[59,20,114,114]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -267,7 +267,7 @@
         },
         {
           "id": "mjr_016",
-          "icon": "majikoi/trop016.png",
+          "icon": [{"source":"Original/System.pac/mcsd-takuya_0001.png","crop":[64,14,116,116]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -281,7 +281,7 @@
         },
         {
           "id": "mjr_017",
-          "icon": "majikoi/trop017.png",
+          "icon": [{"source":"Original/System.pac/mcsd-chika01_0009.png","crop":[69,26,116,116]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -295,7 +295,7 @@
         },
         {
           "id": "mjr_018",
-          "icon": "majikoi/trop018.png",
+          "icon": [{"source":"Original/System.pac/mcsd-mayo_0001.png","crop":[44,44,147,147]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -309,7 +309,7 @@
         },
         {
           "id": "mjr_019",
-          "icon": "majikoi/trop019.png",
+          "icon": [{"source":"Original/System.pac/mcsd-umeko02_0001.png","crop":[55,11,134,134]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -323,7 +323,7 @@
         },
         {
           "id": "mjr_020",
-          "icon": "majikoi/trop020.png",
+          "icon": [{"source":"Original/System.pac/mcsd-house.png","crop":[-10,60,259,259]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -337,7 +337,7 @@
         },
         {
           "id": "mjr_021",
-          "icon": "majikoi/trop021.png",
+          "icon": [{"source":"Original/Visual.pac/bg084000.bmp","crop":[232,82,515,515]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -351,7 +351,7 @@
         },
         {
           "id": "mjr_022",
-          "icon": "majikoi/trop022.png",
+          "icon": [{"source":"Original/Visual.pac/makun3.bmp","crop":[450,130,265,265]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -365,7 +365,7 @@
         },
         {
           "id": "mjr_023",
-          "icon": "majikoi/trop023.png",
+          "icon": [{"source":"Original/Visual.pac/hg060800.bmp","crop":[84,-16,633,633]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -406,7 +406,7 @@
         },
         {
           "id": "mjr_024",
-          "icon": "majikoi/trop024.png",
+          "icon": [{"source":"Original/Face.pac/F_S31_MATSU_0_00A_00_00_N.png","crop":[10,8,240,240]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -436,7 +436,7 @@
       "achievements": [
         {
           "id": "mjs_000",
-          "icon": "majikoi-s/trop000.png",
+          "icon": [{"source":"S/Visual.pac/ev_050_03_02.png","crop":[74,-6,453,453],"dest":[10,10,109,109]},{"source":"S/Visual.pac/ev_051_01_00.png","crop":[105,15,370,370],"dest":[121,10,109,109]},{"source":"S/Visual.pac/ev_037_09_00.png","crop":[106,20,592,592],"dest":[10,121,109,109]},{"source":"S/Visual.pac/ev_023_02_00.png","crop":[235,0,260,260],"dest":[121,121,109,109]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -453,7 +453,7 @@
         },
         {
           "id": "mjs_001",
-          "icon": "majikoi-s/trop001.png",
+          "icon": [{"source":"S/Visual.pac/ev_003_01_00.png","crop":[32,-6,436,436]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -467,7 +467,7 @@
         },
         {
           "id": "mjs_002",
-          "icon": "majikoi-s/trop002.png",
+          "icon": [{"source":"S/Face.pac/f_s029_1aa1aa_001_n.png","crop":[16,24,178,178]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -481,7 +481,7 @@
         },
         {
           "id": "mjs_003",
-          "icon": "majikoi-s/trop003.png",
+          "icon": [{"source":"S/Visual.pac/ev_002_08_00.png","crop":[212,114,395,395]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -495,7 +495,7 @@
         },
         {
           "id": "mjs_004",
-          "icon": "majikoi-s/trop004.png",
+          "icon": [{"source":"S/Visual.pac/ev_050_03_02.png","crop":[74,-6,453,453]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -509,7 +509,7 @@
         },
         {
           "id": "mjs_005",
-          "icon": "majikoi-s/trop005.png",
+          "icon": [{"source":"S/Visual.pac/ev_050_04_00.png","crop":[454,-2,276,276]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -523,7 +523,7 @@
         },
         {
           "id": "mjs_006",
-          "icon": "majikoi-s/trop006.png",
+          "icon": [{"source":"S/Visual.pac/ev_051_01_00.png","crop":[105,15,370,370]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -537,7 +537,7 @@
         },
         {
           "id": "mjs_007",
-          "icon": "majikoi-s/trop007.png",
+          "icon": [{"source":"S/Visual.pac/ev_051_08_00.png","crop":[165,5,270,270]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -551,7 +551,7 @@
         },
         {
           "id": "mjs_008",
-          "icon": "majikoi-s/trop008.png",
+          "icon": [{"source":"S/Visual.pac/京努力.png","crop":[71,0,192,192]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -565,7 +565,7 @@
         },
         {
           "id": "mjs_009",
-          "icon": "majikoi-s/trop009.png",
+          "icon": [{"source":"S/Face.pac/f_s081_1aa1aa_020_n.png","crop":[11,25,178,178]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -579,7 +579,7 @@
         },
         {
           "id": "mjs_010",
-          "icon": "majikoi-s/trop010.png",
+          "icon": [{"source":"S/Visual.pac/ev_037_09_00.png","crop":[106,20,592,592]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -593,7 +593,7 @@
         },
         {
           "id": "mjs_011",
-          "icon": "majikoi-s/trop011.png",
+          "icon": [{"source":"S/Visual.pac/ev_032_10_00.png","crop":[397,0,290,290]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -607,7 +607,7 @@
         },
         {
           "id": "mjs_012",
-          "icon": "majikoi-s/trop012.png",
+          "icon": [{"source":"S/Visual.pac/京袴絵.png","crop":[106,-1,120,120]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -621,7 +621,7 @@
         },
         {
           "id": "mjs_013",
-          "icon": "majikoi-s/trop013.png",
+          "icon": [{"source":"S/Visual.pac/ev_028_01_00.png","crop":[238,18,365,365]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -635,7 +635,7 @@
         },
         {
           "id": "mjs_014",
-          "icon": "majikoi-s/trop014.png",
+          "icon": [{"source":"S/Visual.pac/クリスマス.png","crop":[116,-8,590,590]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -649,7 +649,7 @@
         },
         {
           "id": "mjs_015",
-          "icon": "majikoi-s/trop015.png",
+          "icon": [{"source":"S/Visual.pac/ev_023_02_00.png","crop":[235,0,260,260]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -663,7 +663,7 @@
         },
         {
           "id": "mjs_016",
-          "icon": "majikoi-s/trop016.png",
+          "icon": [{"source":"S/Visual.pac/ev_042_02_00.png","crop":[24,30,264,264]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -677,7 +677,7 @@
         },
         {
           "id": "mjs_017",
-          "icon": "majikoi-s/trop017.png",
+          "icon": [{"source":"S/Visual.pac/ev_045_01_00.png","crop":[1,87,240,240],"rotate":true}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -691,7 +691,7 @@
         },
         {
           "id": "mjs_018",
-          "icon": "majikoi-s/trop018.png",
+          "icon": [{"source":"S/Visual.pac/ヤドンカリン.png","crop":[32,7,236,236]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -705,7 +705,7 @@
         },
         {
           "id": "mjs_019",
-          "icon": "majikoi-s/trop019.png",
+          "icon": [{"source":"A5/Visual5.pac/ev_075_01_00.png","crop":[476,14,231,231]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -719,7 +719,7 @@
         },
         {
           "id": "mjs_020",
-          "icon": "majikoi-s/trop020.png",
+          "icon": [{"source":"S/Visual.pac/ev_044_01_00.png","crop":[180,89,244,244]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -733,7 +733,7 @@
         },
         {
           "id": "mjs_021",
-          "icon": "majikoi-s/trop021.png",
+          "icon": [{"source":"S/Face.pac/f_s044_1aa1aa_000_n.png","crop":[28,56,153,153]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -747,7 +747,7 @@
         },
         {
           "id": "mjs_022",
-          "icon": "majikoi-s/trop022.png",
+          "icon": [{"source":"S/Visual.pac/ev_001_05_00.png","crop":[130,-4,535,535]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -761,7 +761,7 @@
         },
         {
           "id": "mjs_023",
-          "icon": "majikoi-s/trop023.png",
+          "icon": [{"source":"S/Visual.pac/ev_002_10_00.png","crop":[158,-6,465,465]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -775,7 +775,7 @@
         },
         {
           "id": "mjs_024",
-          "icon": "majikoi-s/trop024.png",
+          "icon": [{"source":"S/Visual.pac/京朝起こし.png","crop":[22,0,190,190]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -789,7 +789,7 @@
         },
         {
           "id": "mjs_025",
-          "icon": "majikoi-s/trop025.png",
+          "icon": [{"source":"S/Visual.pac/由紀江構え.png","crop":[124,8,139,139]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -803,7 +803,7 @@
         },
         {
           "id": "mjs_026",
-          "icon": "majikoi-s/trop026.png",
+          "icon": [{"source":"S/Visual.pac/クリス写真.png","crop":[164,11,104,104]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -817,7 +817,7 @@
         },
         {
           "id": "mjs_027",
-          "icon": "majikoi-s/trop027.png",
+          "icon": [{"source":"S/Visual.pac/ev_051_12_00.png","crop":[312,132,248,248]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -831,7 +831,7 @@
         },
         {
           "id": "mjs_028",
-          "icon": "majikoi-s/trop028.png",
+          "icon": [{"source":"Original/Visual.pac/hg060750.bmp","crop":[254,202,193,193]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -845,7 +845,7 @@
         },
         {
           "id": "mjs_029",
-          "icon": "majikoi-s/trop029.png",
+          "icon": [{"source":"S/Visual.pac/ev_050_02_00.png","crop":[450,0,295,295]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -859,7 +859,7 @@
         },
         {
           "id": "mjs_030",
-          "icon": "majikoi-s/trop030.png",
+          "icon": [{"source":"S/Visual.pac/ev_050_03_00.png","crop":[74,-6,453,453]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -889,7 +889,7 @@
       "achievements": [
         {
           "id": "mja1_000",
-          "icon": "majikoi-a1/trop000.png",
+          "icon": [{"source":"A1/Visual.pac/ev_065_16_00.png","crop":[162,32,323,323],"dest":[10,10,109,109]},{"source":"A1/Visual.pac/ev_020_15_00.png","crop":[239,3,242,242],"dest":[121,10,109,109]},{"source":"A1/Visual.pac/ev_071_06_00.png","crop":[183,108,414,207],"dest":[10,121,220,109]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -906,7 +906,7 @@
         },
         {
           "id": "mja1_001",
-          "icon": "majikoi-a1/trop001.png",
+          "icon": [{"source":"A1/Visual.pac/ev_065_16_00.png","crop":[162,32,323,323]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -920,7 +920,7 @@
         },
         {
           "id": "mja1_002",
-          "icon": "majikoi-a1/trop002.png",
+          "icon": [{"source":"A1/Visual.pac/ev_020_15_00.png","crop":[239,3,242,242]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -934,7 +934,7 @@
         },
         {
           "id": "mja1_003",
-          "icon": "majikoi-a1/trop003.png",
+          "icon": [{"source":"A1/Visual.pac/ev_071_06_00.png","crop":[183,13,414,414]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -948,7 +948,7 @@
         },
         {
           "id": "mja1_004",
-          "icon": "majikoi-a1/trop004.png",
+          "icon": [{"source":"Original/Visual.pac/hg030200.bmp","crop":[209,11,236,236]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -962,7 +962,7 @@
         },
         {
           "id": "mja1_005",
-          "icon": "majikoi-a1/trop005.png",
+          "icon": [{"source":"A1/Visual.pac/弁慶キス.png","crop":[26,25,550,550]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -976,7 +976,7 @@
         },
         {
           "id": "mja1_006",
-          "icon": "majikoi-a1/trop006.png",
+          "icon": [{"source":"A1/Visual.pac/冬馬１.png","crop":[142,38,535,535]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -990,7 +990,7 @@
         },
         {
           "id": "mja1_007",
-          "icon": "majikoi-a1/trop007.png",
+          "icon": [{"source":"Original/Visual.pac/hg030300.bmp","crop":[11,53,296,296]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1004,7 +1004,7 @@
         },
         {
           "id": "mja1_008",
-          "icon": "majikoi-a1/trop008.png",
+          "icon": [{"source":"Original/Visual.pac/hg031200.bmp","crop":[128,28,389,389]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1018,7 +1018,7 @@
         },
         {
           "id": "mja1_009",
-          "icon": "majikoi-a1/trop009.png",
+          "icon": [{"source":"S/Visual.pac/ev_003_11_00.png","crop":[206,0,383,383]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -1040,7 +1040,7 @@
         },
         {
           "id": "mja1_010",
-          "icon": "majikoi-a1/trop010.png",
+          "icon": [{"source":"A1/Face.pac/f_s044_1aa2aa_010_n.png","crop":[-7,4,178,178]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1070,7 +1070,7 @@
       "achievements": [
         {
           "id": "mja2_000",
-          "icon": "majikoi-a2/trop000.png",
+          "icon": [{"source":"A2/Visual2.pac/ev_067_04_00.png","crop":[144,10,415,415],"dest":[10,10,109,109]},{"source":"A2/Visual2.pac/ev_051_09_00.png","crop":[424,88,261,261],"dest":[121,10,109,109]},{"source":"A2/Visual2.pac/ev_079_14_00.png","crop":[96,54,226,113],"dest":[10,121,220,109]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1087,7 +1087,7 @@
         },
         {
           "id": "mja2_001",
-          "icon": "majikoi-a2/trop001.png",
+          "icon": [{"source":"A2/Visual2.pac/ev_067_04_00.png","crop":[144,10,415,415]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1101,7 +1101,7 @@
         },
         {
           "id": "mja2_002",
-          "icon": "majikoi-a2/trop002.png",
+          "icon": [{"source":"A2/Visual2.pac/ev_067_08_00.png","crop":[382,4,207,207]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1115,7 +1115,7 @@
         },
         {
           "id": "mja2_003",
-          "icon": "majikoi-a2/trop003.png",
+          "icon": [{"source":"A2/Visual2.pac/ev_051_08_00.png","crop":[224,177,198,198]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1129,7 +1129,7 @@
         },
         {
           "id": "mja2_004",
-          "icon": "majikoi-a2/trop004.png",
+          "icon": [{"source":"A2/Visual2.pac/ev_051_09_00.png","crop":[424,88,261,261]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1143,7 +1143,7 @@
         },
         {
           "id": "mja2_005",
-          "icon": "majikoi-a2/trop005.png",
+          "icon": [{"source":"A2/Visual2.pac/ev_079_14_00.png","crop":[96,2,226,226]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1157,7 +1157,7 @@
         },
         {
           "id": "mja2_006",
-          "icon": "majikoi-a2/trop006.png",
+          "icon": [{"source":"A2/Visual2.pac/ev_079_15_00.png","crop":[78,66,200,280],"dest":[0,0,119,240]},{"source":"A2/Visual2.pac/ev_079_15_00.png","crop":[445,5,200,280],"dest":[121,0,119,240]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1171,7 +1171,7 @@
         },
         {
           "id": "mja2_007",
-          "icon": "majikoi-a2/trop007.png",
+          "icon": [{"source":"A2/Visual2.pac/冬馬アップ.png","crop":[90,10,540,540]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1185,7 +1185,7 @@
         },
         {
           "id": "mja2_008",
-          "icon": "majikoi-a2/trop008.png",
+          "icon": [{"source":"A2/Visual2.pac/ev_079_03_00.png","crop":[120,0,217,217]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1199,7 +1199,7 @@
         },
         {
           "id": "mja2_009",
-          "icon": "majikoi-a2/trop009.png",
+          "icon": [{"source":"A2/Visual2.pac/京弓構え.png","crop":[96,60,527,527]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1213,7 +1213,7 @@
         },
         {
           "id": "mja2_010",
-          "icon": "majikoi-a2/trop010.png",
+          "icon": [{"source":"S/Visual.pac/百代アップ2.png","crop":[162,34,440,440]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1243,7 +1243,7 @@
       "achievements": [
         {
           "id": "mja3_000",
-          "icon": "majikoi-a3/trop000.png",
+          "icon": [{"source":"A3/Visual3.pac/ev_056_10_00.png","crop":[75,1,366,366],"dest":[10,10,109,109]},{"source":"A3/Visual3.pac/ev_055_12_00.png","crop":[420,4,289,289],"dest":[121,10,109,109]},{"source":"A3/Visual3.pac/ev_050_12_00.png","crop":[256,118,468,234],"dest":[10,121,220,109]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1260,7 +1260,7 @@
         },
         {
           "id": "mja3_001",
-          "icon": "majikoi-a3/trop001.png",
+          "icon": [{"source":"A3/Visual3.pac/ev_056_10_00.png","crop":[75,1,366,366]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1274,7 +1274,7 @@
         },
         {
           "id": "mja3_002",
-          "icon": "majikoi-a3/trop002.png",
+          "icon": [{"source":"A3/Visual3.pac/ev_055_12_00.png","crop":[420,4,289,289]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1288,7 +1288,7 @@
         },
         {
           "id": "mja3_003",
-          "icon": "majikoi-a3/trop003.png",
+          "icon": [{"source":"A3/Visual3.pac/ev_050_09_00.png","crop":[74,10,319,319]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1302,7 +1302,7 @@
         },
         {
           "id": "mja3_004",
-          "icon": "majikoi-a3/trop004.png",
+          "icon": [{"source":"A3/Visual3.pac/ev_050_12_00.png","crop":[256,10,468,468]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1316,7 +1316,7 @@
         },
         {
           "id": "mja3_005",
-          "icon": "majikoi-a3/trop005.png",
+          "icon": [{"source":"Original/Visual.pac/hg031400.bmp","crop":[128,16,261,261]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1330,7 +1330,7 @@
         },
         {
           "id": "mja3_006",
-          "icon": "majikoi-a3/trop006.png",
+          "icon": [{"source":"S/Visual.pac/ev_003_01_00.png","crop":[113,11,448,448]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1344,7 +1344,7 @@
         },
         {
           "id": "mja3_007",
-          "icon": "majikoi-a3/trop007.png",
+          "icon": [{"source":"A3/Face3.pac/f_s007_1fa1aa_071_n.png","crop":[-4,24,178,178]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1358,7 +1358,7 @@
         },
         {
           "id": "mja3_008",
-          "icon": "majikoi-a3/trop008.png",
+          "icon": [{"source":"A5/Visual5.pac/ev_075_18_00.png","crop":[188,15,364,364]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1372,7 +1372,7 @@
         },
         {
           "id": "mja3_009",
-          "icon": "majikoi-a3/trop009.png",
+          "icon": [{"source":"A3/Face3.pac/f_s012_1ga1aa_000_n.png","crop":[-2,25,178,178]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1386,7 +1386,7 @@
         },
         {
           "id": "mja3_010",
-          "icon": "majikoi-a3/trop010.png",
+          "icon": [{"source":"A3/Visual3.pac/ムサコッス.png","crop":[310,52,227,227]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -1400,7 +1400,7 @@
         },
         {
           "id": "mja3_011",
-          "icon": "majikoi-a3/trop011.png",
+          "icon": [{"source":"Original/Visual.pac/route_umeko.bmp","crop":[300,54,209,209]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1430,7 +1430,7 @@
       "achievements": [
         {
           "id": "mja4_000",
-          "icon": "majikoi-a4/trop000.png",
+          "icon": [{"source":"A4/Visual4.pac/ev_082_19_00_z.png","crop":[118,75,462,462],"dest":[10,10,109,109]},{"source":"A4/Visual4.pac/ev_082_14_00.png","crop":[192,10,360,360],"dest":[121,10,109,109]},{"source":"A4/Visual4.pac/ev_061_04_00.png","crop":[210,104,419,210],"dest":[10,121,220,109]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1447,7 +1447,7 @@
         },
         {
           "id": "mja4_001",
-          "icon": "majikoi-a4/trop001.png",
+          "icon": [{"source":"A4/Visual4.pac/ev_082_19_00_z.png","crop":[118,75,462,462]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1461,7 +1461,7 @@
         },
         {
           "id": "mja4_002",
-          "icon": "majikoi-a4/trop002.png",
+          "icon": [{"source":"A4/Visual4.pac/ev_082_14_00.png","crop":[192,10,360,360]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1475,7 +1475,7 @@
         },
         {
           "id": "mja4_003",
-          "icon": "majikoi-a4/trop003.png",
+          "icon": [{"source":"A4/Visual4.pac/ev_061_04_00.png","crop":[210,8,419,419]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1489,7 +1489,7 @@
         },
         {
           "id": "mja4_004",
-          "icon": "majikoi-a4/trop004.png",
+          "icon": [{"source":"Original/Visual.pac/hg030400.bmp","crop":[68,-8,235,235]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1503,7 +1503,7 @@
         },
         {
           "id": "mja4_005",
-          "icon": "majikoi-a4/trop005.png",
+          "icon": [{"source":"A4/Visual4.pac/京銅像.png","crop":[188,14,387,387]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1517,7 +1517,7 @@
         },
         {
           "id": "mja4_006",
-          "icon": "majikoi-a4/trop006.png",
+          "icon": [{"source":"A4/Visual4.pac/ムサコッス＆天使イベント通常.png","crop":[338,14,273,273]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -1531,7 +1531,7 @@
         },
         {
           "id": "mja4_007",
-          "icon": "majikoi-a4/trop007.png",
+          "icon": [{"source":"Plus/Visual.pac/与一必殺.png","crop":[518,144,224,224]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1561,7 +1561,7 @@
       "achievements": [
         {
           "id": "mja5_000",
-          "icon": "majikoi-a5/trop000.png",
+          "icon": [{"source":"A5/Visual5.pac/ev_064_32_00.png","crop":[100,1,582,582],"dest":[10,10,109,109]},{"source":"A5/Visual5.pac/旭顔大アップ.png","crop":[192,6,459,459],"dest":[121,10,109,109]},{"source":"A5/Visual5.pac/ev_032_19_00.png","crop":[231,-2,330,330],"dest":[10,121,109,109]},{"source":"A5/Visual5.pac/ev_075_12_00.png","crop":[312,4,333,333],"dest":[121,121,109,109]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1578,7 +1578,7 @@
         },
         {
           "id": "mja5_001",
-          "icon": "majikoi-a5/trop001.png",
+          "icon": [{"source":"A5/Visual5.pac/ev_064_32_00.png","crop":[100,1,582,582]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1592,7 +1592,7 @@
         },
         {
           "id": "mja5_002",
-          "icon": "majikoi-a5/trop002.png",
+          "icon": [{"source":"A5/Visual5.pac/ev_064_32_00.png","crop":[231,1,291,582],"dest":[0,0,119,240]},{"source":"A5/Visual5.pac/弁慶キス目瞑り笑顔.png","crop":[157,10,284,567],"dest":[121,0,119,240]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1606,7 +1606,7 @@
         },
         {
           "id": "mja5_003",
-          "icon": "majikoi-a5/trop003.png",
+          "icon": [{"source":"A5/Visual5.pac/旭顔大アップ.png","crop":[192,6,459,459]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1620,7 +1620,7 @@
         },
         {
           "id": "mja5_004",
-          "icon": "majikoi-a5/trop004.png",
+          "icon": [{"source":"A5/Face5.pac/f_s111_1aa1aa_020_n.png","crop":[22,24,178,178]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1634,7 +1634,7 @@
         },
         {
           "id": "mja5_005",
-          "icon": "majikoi-a5/trop005.png",
+          "icon": [{"source":"A5/Visual5.pac/ev_032_19_00.png","crop":[231,-2,330,330]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1648,7 +1648,7 @@
         },
         {
           "id": "mja5_006",
-          "icon": "majikoi-a5/trop006.png",
+          "icon": [{"source":"A5/Visual5.pac/ev_032_03_00.png","crop":[187,-10,422,422]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1662,7 +1662,7 @@
         },
         {
           "id": "mja5_007",
-          "icon": "majikoi-a5/trop007.png",
+          "icon": [{"source":"A5/Visual5.pac/ev_075_12_00.png","crop":[312,4,333,333]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1676,7 +1676,7 @@
         },
         {
           "id": "mja5_008",
-          "icon": "majikoi-a5/trop008.png",
+          "icon": [{"source":"A5/Visual5.pac/ev_075_18_00.png","crop":[162,4,447,447]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1690,7 +1690,7 @@
         },
         {
           "id": "mja5_009",
-          "icon": "majikoi-a5/trop009.png",
+          "icon": [{"source":"Original/Visual.pac/hg030800.bmp","crop":[298,0,271,271]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1704,7 +1704,7 @@
         },
         {
           "id": "mja5_010",
-          "icon": "majikoi-a5/trop010.png",
+          "icon": [{"source":"A4/Visual4.pac/ムサコッス＆天使イベント.png","crop":[744,36,531,531]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -1734,7 +1734,7 @@
       "achievements": [
         {
           "id": "mjap_000",
-          "icon": "majikoi-a-plus/trop000.png",
+          "icon": [{"source":"Plus/Visual.pac/ev_001_01_00.png","crop":[150,8,473,473],"dest":[10,10,109,109]},{"source":"Plus/Visual.pac/ev_110_01_00.png","crop":[527,3,272,272],"dest":[121,10,109,109]},{"source":"Plus/Visual.pac/ev_117_02_00.png","crop":[60,-9,274,274],"dest":[10,121,109,109]},{"source":"Plus/Visual.pac/ev_108_02_00.png","crop":[564,0,217,217],"dest":[121,121,109,109]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1751,7 +1751,7 @@
         },
         {
           "id": "mjap_001",
-          "icon": "majikoi-a-plus/trop001.png",
+          "icon": [{"source":"Plus/Visual.pac/ev_001_01_00.png","crop":[150,8,473,473]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1765,7 +1765,7 @@
         },
         {
           "id": "mjap_002",
-          "icon": "majikoi-a-plus/trop002.png",
+          "icon": [{"source":"Plus/Visual.pac/ev_110_01_00.png","crop":[527,3,272,272]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1779,7 +1779,7 @@
         },
         {
           "id": "mjap_003",
-          "icon": "majikoi-a-plus/trop003.png",
+          "icon": [{"source":"Plus/Visual.pac/ev_117_02_00.png","crop":[60,-9,274,274]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1793,7 +1793,7 @@
         },
         {
           "id": "mjap_004",
-          "icon": "majikoi-a-plus/trop004.png",
+          "icon": [{"source":"Plus/Visual.pac/ev_108_02_00.png","crop":[564,0,217,217]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1807,7 +1807,7 @@
         },
         {
           "id": "mjap_005",
-          "icon": "majikoi-a-plus/trop005.png",
+          "icon": [{"source":"Plus/Visual.pac/梁山泊銅像.png","crop":[142,4,235,235]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1821,7 +1821,7 @@
         },
         {
           "id": "mjap_006",
-          "icon": "majikoi-a-plus/trop006.png",
+          "icon": [{"source":"A1/Visual.pac/ev_071_03_00.png","crop":[166,1,448,448]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1851,7 +1851,7 @@
       "achievements": [
         {
           "id": "dcd1_000",
-          "icon": "drama-cd-1/trop000.png",
+          "icon": [{"source":"DramaCd1/Visual.pac/TITLE_BG1_0.bmp","crop":[112,21,280,280]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1868,7 +1868,7 @@
         },
         {
           "id": "dcd1_001",
-          "icon": "drama-cd-1/trop001.png",
+          "icon": [{"source":"DramaCd1/Visual.pac/HG010000.bmp","crop":[348,0,315,315]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -1882,7 +1882,7 @@
         },
         {
           "id": "dcd1_002",
-          "icon": "drama-cd-1/trop002.png",
+          "icon": [{"source":"Original/Visual.pac/hg010500.bmp","crop":[302,42,309,309]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1896,7 +1896,7 @@
         },
         {
           "id": "dcd1_003",
-          "icon": "drama-cd-1/trop003.png",
+          "icon": [{"source":"Original/Visual.pac/hg010100.bmp","crop":[139,41,240,240]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1910,7 +1910,7 @@
         },
         {
           "id": "dcd1_004",
-          "icon": "drama-cd-1/trop004.png",
+          "icon": [{"source":"Original/Visual.pac/hg010300.bmp","crop":[235,3,328,328]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1924,7 +1924,7 @@
         },
         {
           "id": "dcd1_005",
-          "icon": "drama-cd-1/trop005.png",
+          "icon": [{"source":"Original/Visual.pac/hg011500.bmp","crop":[320,86,289,289]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1954,7 +1954,7 @@
       "achievements": [
         {
           "id": "dcd2_000",
-          "icon": "drama-cd-2/trop000.png",
+          "icon": [{"source":"DramaCd2/Visual.pac/TITLE_BG2_0.bmp","crop":[223,4,380,380]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -1971,7 +1971,7 @@
         },
         {
           "id": "dcd2_001",
-          "icon": "drama-cd-2/trop001.png",
+          "icon": [{"source":"DramaCd2/Visual.pac/DCD02.bmp","crop":[442,-2,266,266]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -1985,7 +1985,7 @@
         },
         {
           "id": "dcd2_002",
-          "icon": "drama-cd-2/trop002.png",
+          "icon": [{"source":"Original/Visual.pac/hg020200.bmp","crop":[348,85,332,332]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -1999,7 +1999,7 @@
         },
         {
           "id": "dcd2_003",
-          "icon": "drama-cd-2/trop003.png",
+          "icon": [{"source":"Original/Visual.pac/hg020900.bmp","crop":[68,19,374,374]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -2029,7 +2029,7 @@
       "achievements": [
         {
           "id": "dcd3_000",
-          "icon": "drama-cd-3/trop000.png",
+          "icon": [{"source":"DramaCd3/Visual.pac/TITLE_BG3_0.bmp","crop":[72,-1,354,354]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -2046,7 +2046,7 @@
         },
         {
           "id": "dcd3_001",
-          "icon": "drama-cd-3/trop001.png",
+          "icon": [{"source":"DramaCd3/Face.pac/F_S18_PAPA_0_00A_00_00_N.png","crop":[-15,51,164,164]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -2060,7 +2060,7 @@
         },
         {
           "id": "dcd3_002",
-          "icon": "drama-cd-3/trop002.png",
+          "icon": [{"source":"Original/Visual.pac/hg030000.bmp","crop":[34,2,339,339]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -2074,7 +2074,7 @@
         },
         {
           "id": "dcd3_003",
-          "icon": "drama-cd-3/trop003.png",
+          "icon": [{"source":"DramaCd1/Visual.pac/HG030300.bmp","crop":[6,36,338,338]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -2104,7 +2104,7 @@
       "achievements": [
         {
           "id": "dcd4_000",
-          "icon": "drama-cd-4/trop000.png",
+          "icon": [{"source":"DramaCd4/Visual.pac/TITLE_BG4_0.bmp","crop":[44,5,338,338]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -2121,7 +2121,7 @@
         },
         {
           "id": "dcd4_001",
-          "icon": "drama-cd-4/trop001.png",
+          "icon": [{"source":"Original/Visual.pac/hg010000.bmp","crop":[338,8,329,329]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -2135,7 +2135,7 @@
         },
         {
           "id": "dcd4_002",
-          "icon": "drama-cd-4/trop002.png",
+          "icon": [{"source":"DramaCd4/Visual.pac/DCD04.bmp","crop":[474,10,327,327]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -2165,7 +2165,7 @@
       "achievements": [
         {
           "id": "dcd5_000",
-          "icon": "drama-cd-5/trop000.png",
+          "icon": [{"source":"DramaCd5/Visual.pac/TITLE_BG5_0.bmp","crop":[160,4,285,285]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -2182,7 +2182,7 @@
         },
         {
           "id": "dcd5_001",
-          "icon": "drama-cd-5/trop001.png",
+          "icon": [{"source":"Original/Visual.pac/hg020100.bmp","crop":[328,6,272,272]}],
           "grade": "silver",
           "hidden": true,
           "name": {
@@ -2196,7 +2196,7 @@
         },
         {
           "id": "dcd5_002",
-          "icon": "drama-cd-5/trop002.png",
+          "icon": [{"source":"DramaCd5/Visual.pac/DCD05.bmp","crop":[234,12,283,283]}],
           "grade": "gold",
           "hidden": true,
           "name": {
@@ -2210,7 +2210,7 @@
         },
         {
           "id": "dcd5_003",
-          "icon": "drama-cd-5/trop003.png",
+          "icon": [{"source":"S/Visual.pac/松風.png","crop":[59,14,160,160]}],
           "grade": "bronze",
           "hidden": true,
           "name": {
@@ -2240,7 +2240,7 @@
       "achievements": [
         {
           "id": "mjg_000",
-          "icon": "mahjong/trop000.png",
+          "icon": [{"source":"Mahjong/MahjongMIYA2.png","crop":[73,7,154,154],"dest":[10,10,109,109]},{"source":"Mahjong/MahjongKAZU2.png","crop":[78,7,154,154],"dest":[121,10,109,109]},{"source":"Mahjong/MahjongYUKI2.png","crop":[71,174,154,154],"dest":[10,121,109,109]},{"source":"Mahjong/MahjongMOMO2.png","crop":[73,174,154,154],"dest":[121,121,109,109]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -2257,7 +2257,7 @@
         },
         {
           "id": "mjg_001",
-          "icon": "mahjong/trop001.png",
+          "icon": [{"source":"Mahjong/MahjongYAMA.png","crop":[73,7,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[545,535,60,90],"dest":[189,173,32,48]}],
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2271,7 +2271,7 @@
         },
         {
           "id": "mjg_002",
-          "icon": "mahjong/trop002.png",
+          "icon": [{"source":"Mahjong/MahjongMIYA2.png","crop":[73,7,154,154]}],
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2285,7 +2285,7 @@
         },
         {
           "id": "mjg_003",
-          "icon": "mahjong/trop003.png",
+          "icon": [{"source":"Mahjong/MahjongKAZU2.png","crop":[374,174,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[545,535,60,90],"dest":[189,173,32,48]}],
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2299,7 +2299,7 @@
         },
         {
           "id": "mjg_004",
-          "icon": "mahjong/trop004.png",
+          "icon": [{"source":"Mahjong/MahjongYUKI2.png","crop":[71,174,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[545,715,60,90],"dest":[189,173,32,48]}],
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2313,7 +2313,7 @@
         },
         {
           "id": "mjg_005",
-          "icon": "mahjong/trop005.png",
+          "icon": [{"source":"Mahjong/MahjongCHRI2.png","crop":[69,174,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[905,535,60,90],"dest":[156,173,32,48]},{"source":"Mahjong/MahjongHai.png","crop":[905,535,60,90],"dest":[189,173,32,48]}],
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2327,7 +2327,7 @@
         },
         {
           "id": "mjg_006",
-          "icon": "mahjong/trop006.png",
+          "icon": [{"source":"Mahjong/MahjongGACK2.png","crop":[374,174,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[845,805,60,90],"dest":[123,173,32,48]},{"source":"Mahjong/MahjongHai.png","crop":[845,805,60,90],"dest":[156,173,32,48]},{"source":"Mahjong/MahjongHai.png","crop":[845,805,60,90],"dest":[189,173,32,48]}],
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2341,7 +2341,7 @@
         },
         {
           "id": "mjg_007",
-          "icon": "mahjong/trop007.png",
+          "icon": [{"source":"Mahjong/MahjongGEN2.png","crop":[73,7,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[545,625,60,90],"dest":[123,173,32,48]},{"source":"Mahjong/MahjongHai.png","crop":[605,625,60,90],"dest":[156,173,32,48]},{"source":"Mahjong/MahjongHai.png","crop":[665,625,60,90],"dest":[189,173,32,48]}],
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2355,7 +2355,7 @@
         },
         {
           "id": "mjg_008",
-          "icon": "mahjong/trop008.png",
+          "icon": [{"source":"Mahjong/MahjongKAZU2.png","crop":[78,7,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[605,895,60,90],"dest":[123,173,32,48]},{"source":"Mahjong/MahjongHai.png","crop":[785,895,60,90],"dest":[156,173,32,48]},{"source":"Mahjong/MahjongHai.png","crop":[965,895,60,90],"dest":[189,173,32,48]}],
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2369,7 +2369,7 @@
         },
         {
           "id": "mjg_009",
-          "icon": "mahjong/trop009.png",
+          "icon": [{"source":"Mahjong/MahjongSHOU2.png","crop":[75,174,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[785,535,60,90],"dest":[189,173,32,48]}],
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2383,7 +2383,7 @@
         },
         {
           "id": "mjg_010",
-          "icon": "mahjong/trop010.png",
+          "icon": [{"source":"Mahjong/MahjongCHRI2.png","crop":[75,7,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[965,535,60,90],"dest":[189,173,32,48]}],
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2397,7 +2397,7 @@
         },
         {
           "id": "mjg_011",
-          "icon": "mahjong/trop011.png",
+          "icon": [{"source":"Mahjong/MahjongMOMO2.png","crop":[73,174,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[785,805,60,90],"dest":[123,173,32,48]},{"source":"Mahjong/MahjongHai.png","crop":[845,805,60,90],"dest":[156,173,32,48]},{"source":"Mahjong/MahjongHai.png","crop":[905,805,60,90],"dest":[189,173,32,48]}],
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2411,7 +2411,7 @@
         },
         {
           "id": "mjg_012",
-          "icon": "mahjong/trop012.png",
+          "icon": [{"source":"Mahjong/MahjongSHOU2.png","crop":[374,174,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[545,805,60,90],"dest":[189,173,32,48]}],
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2425,7 +2425,7 @@
         },
         {
           "id": "mjg_013",
-          "icon": "mahjong/trop013.png",
+          "icon": [{"source":"Mahjong/MahjongTAKU2.png","crop":[70,174,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[785,625,60,90],"dest":[189,173,32,48]}],
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2439,7 +2439,7 @@
         },
         {
           "id": "mjg_014",
-          "icon": "mahjong/trop014.png",
+          "icon": [{"source":"Mahjong/MahjongMOMO2.png","crop":[73,7,154,154]},{"source":"Mahjong/MahjongHai.png","crop":[1025,535,60,90],"dest":[189,173,32,48]}],
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2469,7 +2469,7 @@
       "achievements": [
         {
           "id": "kt_000",
-          "icon": "kawakami-taisen/trop000.png",
+          "icon": [{"source":"CardBattle/ten_YAMA_Lv4.png","crop":[127,22,232,232],"dest":[10,10,109,109]},{"source":"CardBattle/chi_MIYA_Lv3.png","crop":[129,30,232,232],"dest":[121,10,109,109]},{"source":"CardBattle/jin_CHRI_Lv3.png","crop":[104,26,232,232],"dest":[10,121,109,109]},{"source":"CardBattle/oni_MOMO_Lv4.png","crop":[147,16,232,232],"dest":[121,121,109,109]}],
           "grade": "platinum",
           "hidden": false,
           "name": {
@@ -2486,7 +2486,7 @@
         },
         {
           "id": "kt_001",
-          "icon": "kawakami-taisen/trop001.png",
+          "icon": [{"source":"CardBattle/ten_YAMA_Lv4.png","crop":[127,22,232,232]}],
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2500,7 +2500,7 @@
         },
         {
           "id": "kt_002",
-          "icon": "kawakami-taisen/trop002.png",
+          "icon": [{"source":"CardBattle/chi_KAZU_Lv3.png","crop":[118,35,232,232]}],
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2514,7 +2514,7 @@
         },
         {
           "id": "kt_003",
-          "icon": "kawakami-taisen/trop003.png",
+          "icon": [{"source":"CardBattle/jin_CHRI_Lv3.png","crop":[104,26,232,232]}],
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2528,7 +2528,7 @@
         },
         {
           "id": "kt_004",
-          "icon": "kawakami-taisen/trop004.png",
+          "icon": [{"source":"CardBattle/oni_MOMO_Lv4.png","crop":[147,16,232,232]}],
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2542,7 +2542,7 @@
         },
         {
           "id": "kt_005",
-          "icon": "kawakami-taisen/trop005.png",
+          "icon": [{"source":"CardBattle/jin_MARU_Lv2.png","crop":[99,10,232,232]}],
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2556,7 +2556,7 @@
         },
         {
           "id": "kt_006",
-          "icon": "kawakami-taisen/trop006.png",
+          "icon": [{"source":"CardBattle/oni_TETSU_Lv4.png","crop":[102,22,232,232]}],
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2570,7 +2570,7 @@
         },
         {
           "id": "kt_007",
-          "icon": "kawakami-taisen/trop007.png",
+          "icon": [{"source":"CardBattle/chi_MIYA_Lv3.png","crop":[129,30,232,232]},{"source":"CardBattle/ten_YAMA_Lv4.png","crop":[0,0,436,610],"dest":[129,164,40,56]},{"source":"CardBattle/chi_KAZU_Lv3.png","crop":[0,0,436,610],"dest":[153,164,40,56]},{"source":"CardBattle/jin_CHRI_Lv3.png","crop":[0,0,436,610],"dest":[177,164,40,56]}],
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2584,7 +2584,7 @@
         },
         {
           "id": "kt_008",
-          "icon": "kawakami-taisen/trop008.png",
+          "icon": [{"source":"CardBattle/oni_SYAKA_Lv4.png","crop":[106,15,232,232]}],
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2598,7 +2598,7 @@
         },
         {
           "id": "kt_009",
-          "icon": "kawakami-taisen/trop009.png",
+          "icon": [{"source":"CardBattle/oni_YUKI_Lv4.png","crop":[108,21,232,232]},{"source":"CardBattle/oni_SYAKA_Lv4.png","crop":[0,0,436,610],"dest":[177,164,40,56]}],
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2612,7 +2612,7 @@
         },
         {
           "id": "kt_010",
-          "icon": "kawakami-taisen/trop010.png",
+          "icon": [{"source":"CardBattle/oni_AGEHA_Lv4.png","crop":[107,7,232,232]},{"source":"CardBattle/oni_AGEHA_Lv4.png","crop":[0,0,436,610],"dest":[177,164,40,56]}],
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2626,7 +2626,7 @@
         },
         {
           "id": "kt_011",
-          "icon": "kawakami-taisen/trop011.png",
+          "icon": [{"source":"CardBattle/ten_SHOU_Lv3.png","crop":[97,18,232,232]},{"source":"CardBattle/cardS.png","crop":[0,0,150,211],"dest":[177,164,40,56]}],
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2640,7 +2640,7 @@
         },
         {
           "id": "kt_012",
-          "icon": "kawakami-taisen/trop012.png",
+          "icon": [{"source":"CardBattle/chi_AZUMI_Lv2.png","crop":[114,39,232,232]},{"source":"CardBattle/ten_YAMA_Lv4.png","crop":[0,0,436,610],"dest":[153,164,40,56]},{"source":"CardBattle/chi_KAZU_Lv3.png","crop":[0,0,436,610],"dest":[177,164,40,56]}],
           "grade": "bronze",
           "hidden": false,
           "name": {
@@ -2654,7 +2654,7 @@
         },
         {
           "id": "kt_013",
-          "icon": "kawakami-taisen/trop013.png",
+          "icon": [{"source":"CardBattle/jin_HIDE_Lv2.png","crop":[114,11,232,232]},{"source":"CardBattle/ten_YAMA_Lv4.png","crop":[0,0,436,610],"dest":[129,164,40,56]},{"source":"CardBattle/chi_KAZU_Lv3.png","crop":[0,0,436,610],"dest":[153,164,40,56]},{"source":"CardBattle/jin_CHRI_Lv3.png","crop":[0,0,436,610],"dest":[177,164,40,56]}],
           "grade": "silver",
           "hidden": false,
           "name": {
@@ -2668,7 +2668,7 @@
         },
         {
           "id": "kt_014",
-          "icon": "kawakami-taisen/trop014.png",
+          "icon": [{"source":"CardBattle/ten_KOYU_Lv2.png","crop":[101,51,232,232]},{"source":"CardBattle/ten_YAMA_Lv4.png","crop":[0,0,436,610],"dest":[105,164,40,56]},{"source":"CardBattle/chi_KAZU_Lv3.png","crop":[0,0,436,610],"dest":[129,164,40,56]},{"source":"CardBattle/jin_CHRI_Lv3.png","crop":[0,0,436,610],"dest":[153,164,40,56]},{"source":"CardBattle/oni_MOMO_Lv4.png","crop":[0,0,436,610],"dest":[177,164,40,56]}],
           "grade": "gold",
           "hidden": false,
           "name": {
@@ -2682,7 +2682,7 @@
         },
         {
           "id": "kt_015",
-          "icon": "kawakami-taisen/trop015.png",
+          "icon": [{"source":"CardBattle/oni_KAZU_Lv4.png","crop":[111,51,232,232]},{"source":"CardBattle/ten_YAMA_Lv4.png","crop":[0,0,436,610],"dest":[105,164,40,56]},{"source":"CardBattle/chi_KAZU_Lv3.png","crop":[0,0,436,610],"dest":[129,164,40,56]},{"source":"CardBattle/jin_CHRI_Lv3.png","crop":[0,0,436,610],"dest":[153,164,40,56]},{"source":"CardBattle/oni_MOMO_Lv4.png","crop":[0,0,436,610],"dest":[177,164,40,56]}],
           "grade": "silver",
           "hidden": false,
           "name": {
