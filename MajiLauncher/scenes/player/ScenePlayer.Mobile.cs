@@ -103,6 +103,7 @@ public partial class ScenePlayer
         });
         var hide = MobileButton(CommandIcon.Hide, MobileText("Hide", "消す"), () => SetMessageHidden(!_windowHidden), () => _windowHidden);
         _mobileBack = MobileButton(CommandIcon.Back, MobileText("Back", "戻る"), MobileBack);
+        _mobileBack.Hide();
 
         _mobileOrder = new[] { save, load, quickSave, quickLoad, config, choice, log, auto, skip, skipChoice, voice, hide };
         BuildMobilePin();
@@ -315,6 +316,24 @@ public partial class ScenePlayer
         _mobileClick.Position = inner - _mobileClick.Size - new Vector2(pad * 0.5f, pad * 0.4f);
     }
 
+    private void SetMobileButtonVisibility(bool inGame, bool menu)
+    {
+        if (!menu)
+        {
+            _mobileBack?.Hide();
+        }
+
+        foreach (Button button in _mobileOrder)
+        {
+            button.Visible = inGame && !menu;
+        }
+
+        if (menu)
+        {
+            _mobileBack?.Show();
+        }
+    }
+
     private void UpdateMobile()
     {
         if (!_mobile || _mobileRoot == null || _vm == null)
@@ -327,16 +346,7 @@ public partial class ScenePlayer
 
         bool inGame = !IsSystemScript(_vm.ScriptName) && !_choiceBox.Visible;
         bool menu = _menuOpen;
-        foreach (Button button in _mobileOrder)
-        {
-            button.Visible = inGame && !menu;
-        }
-
-        if (_mobileBack != null)
-        {
-            _mobileBack.Visible = menu;
-        }
-
+        SetMobileButtonVisibility(inGame, menu);
         UpdateMobileSidebar(inGame, menu);
 
         if (_mobileLeft != null && _mobileRight != null && _mobileGrid != null)
