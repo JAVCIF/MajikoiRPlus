@@ -8,6 +8,7 @@ using MajiRemake.Game;
 using MajiRemake.CardBattle;
 using MajiRemake.Mahjong;
 using MajiRemake.Player;
+using MajiRemake.Ryouken;
 using Nexas.Formats;
 using Nexas.Pac;
 
@@ -417,7 +418,7 @@ public partial class GameLauncher : Control
         });
         _entries.Add(new Entry
         {
-            Title = "Majikoi! S", TitleJa = "まじこい！Ｓ", Game = GameId.S, Find = GameData.FindSDirectory, ArtArchive = "Stand", ArtFile = "s050_1ba6aa_000_l.png", Subtitle = "真剣で私に恋しなさい！S", Mark = "S",
+            Title = "Majikoi! S", TitleJa = "まじこい！Ｓ", Game = GameId.S, Find = GameData.FindSDirectory, ArtArchive = "Visual", ArtFile = "ev_023_02_00.png", FaceX = 366, Subtitle = "真剣で私に恋しなさい！S", Mark = "S",
             Deep = new Color("#0c1a40"), Light = new Color("#3563c4"),
             Directory = Verified(GameId.S, GameData.FindSDirectory()),
         });
@@ -458,6 +459,26 @@ public partial class GameLauncher : Control
             ArtArchive = "System", ArtFile = "chara61.png", FaceX = 690,
             Deep = new Color("#33333f"), Light = new Color("#8b8ba3"),
             Directory = Verified(GameId.Plus, GameData.FindPlusDirectory()),
+        });
+        string? after = GameIdentity.ChosenDirectory(GameId.Ryouken);
+        if (after == null)
+        {
+            foreach (var root in _entries.Select(e => e.Directory?.GetBaseDir()).OfType<string>().Distinct())
+            {
+                string candidate = System.IO.Path.Combine(root, "Maji de Watashi ni Koishinasai! A-Ryouken Route After", RyoukenData.Title);
+                if (Verified(GameId.Ryouken, candidate) is string found)
+                {
+                    after = found;
+                    break;
+                }
+            }
+        }
+        _entries.Add(new Entry
+        {
+            Title = GameIdentity.Name(GameId.Ryouken), TitleJa = "猟犬ルートアフター", Subtitle = RyoukenData.Title, Mark = "猟",
+            Game = GameId.Ryouken, Directory = Verified(GameId.Ryouken, after), Scene = RyoukenPlayer.ScenePath,
+            ArtArchive = "arc0", ArtFile = RyoukenData.Portrait, FaceX = 327,
+            Deep = new Color("#421128"), Light = new Color("#bf354b"),
         });
     }
 
@@ -745,6 +766,8 @@ public partial class GameLauncher : Control
             }
 
             float top = inner.Position.Y;
+            if (!_portrait && entry.Game == GameId.S) x += 100 * open;
+            if (!_portrait && entry.Game == GameId.Ryouken) top += 98 * open;
             if (_portrait && drawn.Y > inner.Size.Y)
             {
                 top = Mathf.Clamp(size.Y / 2 - drawn.Y * 0.16f, inner.End.Y - drawn.Y, inner.Position.Y);
@@ -774,7 +797,7 @@ public partial class GameLauncher : Control
             }
             else
             {
-                Shadowed(panel, _latin, Vector2.Zero, entry.Title.ToUpperInvariant(), HorizontalAlignment.Left, -1, fontSize, color);
+                Shadowed(panel, _latin, Vector2.Zero, entry.Title.ToUpperInvariant(), HorizontalAlignment.Left, -1, entry.Game == GameId.Ryouken ? 21 : fontSize, color);
             }
             panel.DrawSetTransform(Vector2.Zero);
         }
@@ -793,7 +816,7 @@ public partial class GameLauncher : Control
             }
             else
             {
-                Shadowed(panel, _latin, new Vector2(left, 72), entry.Title, HorizontalAlignment.Left, width, 38, white);
+                Shadowed(panel, _latin, new Vector2(left, 72), entry.Title, HorizontalAlignment.Left, width, FitSize(_latin, entry.Title, width, 38), white);
                 if (entry.Subtitle.Length > 0)
                 {
                     Shadowed(panel, _japaneseFont, new Vector2(left, 104), entry.Subtitle, HorizontalAlignment.Left, width, FitSize(_japaneseFont, entry.Subtitle, width, 18), new Color(1, 1, 1, 0.85f * alpha));
@@ -894,6 +917,7 @@ public partial class GameLauncher : Control
                 try
                 {
                     image = LoadArt(job.Directory, job.Archive, job.File);
+                    if (job.Entry.Game == GameId.S && image != null) MaskKoyuki(image);
                 }
                 catch (Exception exception)
                 {
@@ -942,6 +966,7 @@ public partial class GameLauncher : Control
 
     private static Image? LoadArt(string directory, string archiveName, string file)
     {
+        if (archiveName == "arc0") return RyoukenPlayer.Picture(new RyoukenData(directory, true), file);
         if (archiveName is "Mahjong" or "CardBattle") return MajikoiR.Open(directory)?.Picture(file);
         string path = System.IO.Path.Combine(directory, archiveName + ".pac");
         if (!System.IO.File.Exists(path))
@@ -993,6 +1018,37 @@ public partial class GameLauncher : Control
 
         image.Convert(Image.Format.Rgba8);
         return image;
+    }
+
+    private static void MaskKoyuki(Image image)
+    {
+        const string silhouette = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="800" height="600">
+            <path fill="white" fill-rule="evenodd" d="
+                M304 -2 C259 30 270 94 279 148 L287 211 Q271 219 274 244 L278 327
+                L275 359 Q275 373 290 382 L293 391
+                C285 495 218 573 88 563 Q126 572 173 558 Q151 576 79 578
+                Q136 586 182 558 Q259 550 295 507 L289 539 L287 563 L291 569
+                L282 579 L299 590 Q330 586 347 593 L379 587 L381 601 L491 601
+                L490 587 Q508 587 525 572 L535 569 L535 561 L550 563 L533 523
+                Q553 522 532 492 L526 482 Q538 492 558 493
+                Q648 551 757 521 Q722 529 686 528 Q723 526 767 511 L725 517
+                Q769 510 788 495 Q769 503 753 505
+                C664 518 568 475 532 425 L527 373 L531 343 Q538 340 527 303
+                C510 251 509 217 493 197 L474 185 C466 103 456 24 413 -2 Z
+                M317 421 L308 414 Q304 471 283 501 L307 480 Q309 452 317 421 Z
+                M519 404 L526 390 L532 424 Z
+                M539 457 Q594 500 651 509 Q596 505 539 457 Z
+                M221 545 Q273 512 290 476 Q274 517 221 545 Z"/>
+            </svg>
+            """;
+        using var mask = new Image();
+        if (mask.LoadSvgFromString(silhouette) != Error.Ok) return;
+        if (mask.GetSize() != image.GetSize()) mask.Resize(image.GetWidth(), image.GetHeight(), Image.Interpolation.Bilinear);
+        byte[] rgba = image.GetData(), alpha = mask.GetData();
+        for (int i = 3; i < rgba.Length; i += 4) rgba[i] = alpha[i];
+        image.SetData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, rgba);
+        image.FixAlphaEdges();
     }
 
     private static float FaceFocus(Image image)
@@ -1614,11 +1670,13 @@ public partial class GameLauncher : Control
 
     private void OpenSaveFolder(Entry entry)
     {
-        string folder = ScenePlayer.SaveFolderFor(entry.Game, entry.Directory);
+        string folder = entry.Game == GameId.Ryouken ? ProjectSettings.GlobalizePath(RyoukenPlayer.SaveDirectory)
+            : ScenePlayer.SaveFolderFor(entry.Game, entry.Directory);
         DirAccess.MakeDirRecursiveAbsolute(folder);
         if (OS.HasFeature("mobile"))
         {
-            ChooseSaveFolder(entry, folder);
+            if (entry.Game == GameId.Ryouken) SettingsMessage(folder);
+            else ChooseSaveFolder(entry, folder);
             return;
         }
 
@@ -1849,6 +1907,7 @@ public partial class GameLauncher : Control
 
         if (entry.Scene != null)
         {
+            if (entry.Game == GameId.Ryouken) RyoukenPlayer.Directory = entry.Directory;
             StartExtra(entry, entry.Scene);
             return;
         }
