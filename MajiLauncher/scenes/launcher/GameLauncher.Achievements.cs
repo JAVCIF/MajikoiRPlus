@@ -13,7 +13,7 @@ public partial class GameLauncher
     private bool _achievementsOpen;
     private const float AchievementsWidth = 210;
 
-    private bool HasAchievementGames => _games.Concat(_cds).Any(entry => entry.CanStart);
+    private bool HasAchievementGames => AllEntries.Any(entry => entry.CanStart);
 
     private static string AchievementGroupId(Entry entry) => entry.Game switch
     {
@@ -22,8 +22,8 @@ public partial class GameLauncher
         >= GameId.A1 and <= GameId.A5 => $"majikoi-a{entry.Game - GameId.A1 + 1}",
         GameId.Plus => "majikoi-a-plus",
         >= GameId.DramaCd1 and <= GameId.DramaCd5 => $"drama-cd-{entry.Game - GameId.DramaCd1 + 1}",
-        _ when entry.Directory == MahjongPack.Folder => "mahjong",
-        _ when entry.Directory == CardBattlePack.Folder => "kawakami-taisen",
+        _ when entry.Scene == MahjongGame.ScenePath => "mahjong",
+        _ when entry.Scene == CardBattleGame.ScenePath => "kawakami-taisen",
         _ => ""
     };
 

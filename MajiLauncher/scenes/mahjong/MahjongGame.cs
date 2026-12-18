@@ -41,6 +41,7 @@ public partial class MahjongGame : Control, IMahjongHost
 
         try
         {
+            art = MajikoiR.Open(GameIdentity.ChosenDirectory(GameId.MajikoiR));
             string? path = MahjongPack.Locate();
             if (path != null) pack = PacArchive.Open(path);
             string? lettering = GameIdentity.PreferredLanguage == LanguagePacks.English ? MahjongPack.LocateEnglish() : null;
@@ -50,7 +51,8 @@ public partial class MahjongGame : Control, IMahjongHost
         {
             GD.PushError("[mahjong] " + e);
         }
-        if (pack != null) StartGame();
+        if (art == null) message = "Select Majikoi! R in launcher settings.";
+        else if (pack != null) StartGame();
         else message = "Mahjong.pac could not be opened.";
     }
 

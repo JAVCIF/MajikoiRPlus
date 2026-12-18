@@ -46,6 +46,7 @@ public partial class CardBattleGame : Control, ICardBattleHost
 
         try
         {
+            art = MajikoiR.Open(GameIdentity.ChosenDirectory(GameId.MajikoiR));
             string? path = CardBattlePack.Locate();
             if (path != null) pack = PacArchive.Open(path);
             string? lettering = GameIdentity.PreferredLanguage == LanguagePacks.English ? CardBattlePack.LocateEnglish() : null;
@@ -55,7 +56,8 @@ public partial class CardBattleGame : Control, ICardBattleHost
         {
             GD.PushError("[cardbattle] " + e);
         }
-        if (pack != null) StartGame();
+        if (art == null) message = "Select Majikoi! R in launcher settings.";
+        else if (pack != null) StartGame();
         else message = "CardBattle.pac could not be opened.";
     }
 

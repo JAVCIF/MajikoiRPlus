@@ -24,6 +24,7 @@ public enum GameId
     DramaCd3,
     DramaCd4,
     DramaCd5,
+    MajikoiR,
 }
 
 public static class GameIdentity
@@ -59,6 +60,7 @@ public static class GameIdentity
         GameId.A4 => "Majikoi! A-4",
         GameId.A5 => "Majikoi! A-5",
         GameId.Plus => "Majikoi! Plus",
+        GameId.MajikoiR => "Majikoi! R",
         >= GameId.DramaCd1 and <= GameId.DramaCd5 => $"Majikoi! Drama CD Vol.{game - GameId.DramaCd1 + 1}",
         _ => "an unknown game",
     };
@@ -77,12 +79,18 @@ public static class GameIdentity
 
     public static IEnumerable<Result> IdentifyAll(string directory, CancellationToken cancel = default)
     {
+        if (File.Exists(directory))
+        {
+            if (MajikoiR.Open(directory) != null) yield return new Result(GameId.MajikoiR, directory, false);
+            yield break;
+        }
         var pending = new Queue<DirectoryInfo>();
         pending.Enqueue(new DirectoryInfo(directory));
         while (pending.TryDequeue(out var folder))
         {
             cancel.ThrowIfCancellationRequested();
             bool candidate = false;
+            var discs = new List<string>();
             try
             {
                 foreach (var item in folder.EnumerateFileSystemInfos())
@@ -92,6 +100,10 @@ public static class GameIdentity
                     {
                         if (child.LinkTarget == null) pending.Enqueue(child);
                     }
+                    else if (item.Extension.Equals(".iso", StringComparison.OrdinalIgnoreCase))
+                        discs.Add(item.FullName);
+                    else if (item.Name.Equals("LIST15.BIN", StringComparison.OrdinalIgnoreCase))
+                        discs.Add(folder.FullName);
                     else if (!candidate)
                     {
                         candidate = item.Extension.Equals(".pac", StringComparison.OrdinalIgnoreCase)
@@ -105,6 +117,11 @@ public static class GameIdentity
                 continue;
             }
 
+            foreach (string source in discs)
+            {
+                cancel.ThrowIfCancellationRequested();
+                if (MajikoiR.Open(source) != null) yield return new Result(GameId.MajikoiR, source, false);
+            }
             if (!candidate) continue;
             Result found = Identify(folder.FullName);
             if (found.Game != GameId.Unknown) yield return found;
@@ -212,7 +229,7 @@ public static class GameIdentity
         }
 
         string path = config.GetValue(ChosenSection, Key(game), "").AsString();
-        return path.Length > 0 && Directory.Exists(path) ? path : null;
+        return Directory.Exists(path) || game == GameId.MajikoiR && File.Exists(path) ? path : null;
     }
 
     public static void SetChosenDirectory(GameId game, string directory)

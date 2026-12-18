@@ -276,20 +276,32 @@ public partial class GameLauncher : Control
         }
     }
 
+    private readonly Entry _ps3 = new()
+    {
+        Title = "Majikoi! R (PS3)", TitleJa = "まじこい！Ｒ (PS3)", Subtitle = "", Mark = "R",
+        Deep = Colors.Black, Light = Colors.White, Game = GameId.MajikoiR
+    };
+
+    private IEnumerable<Entry> GameSources => _games.Concat(_cds).Append(_ps3);
+
     private void AddExtraEntries()
     {
+        var path = GameIdentity.ChosenDirectory(GameId.MajikoiR);
+        if (MajikoiR.Open(path) != null) _ps3.Directory = path;
         _extras.Add(new Entry
         {
             Title = "Mahjong", TitleJa = "麻雀", Subtitle = "まじこい麻雀", Mark = "麻",
-            Scene = MahjongGame.ScenePath, Directory = MahjongPack.Exists ? MahjongPack.Folder : null,
-            ArtArchive = "Mahjong", ArtFile = "MahjongGACK1_gtf.png", ArtRegion = new Rect2I(578, 8, 290, 444),
+            Scene = MahjongGame.ScenePath, Directory = MahjongPack.Exists ? _ps3.Directory : null,
+            Missing = "Requires Majikoi! R", MissingJa = "まじこい！Ｒが必要です",
+            ArtArchive = "Mahjong", ArtFile = "MahjongGACK1.gtf", ArtRegion = new Rect2I(578, 8, 290, 444),
             Deep = new Color("#0c3a22"), Light = new Color("#2f9a5c"),
         });
         _extras.Add(new Entry
         {
             Title = "Kawakami Taisen", TitleJa = "川神大戦", Subtitle = "川神大戦", Mark = "戦",
-            Scene = CardBattleGame.ScenePath, Directory = CardBattlePack.Exists ? CardBattlePack.Folder : null,
-            ArtArchive = "CardBattle", ArtFile = "LauncherKOYU.png",
+            Scene = CardBattleGame.ScenePath, Directory = CardBattlePack.Exists ? _ps3.Directory : null,
+            Missing = "Requires Majikoi! R", MissingJa = "まじこい！Ｒが必要です",
+            ArtArchive = "CardBattle", ArtFile = "S23_KOYU_0_00A_03_00_L.png", ArtRegion = new Rect2I(308, 0, 372, 560),
             Deep = new Color("#4a0d12"), Light = new Color("#d9652b"),
         });
     }
@@ -930,9 +942,8 @@ public partial class GameLauncher : Control
 
     private static Image? LoadArt(string directory, string archiveName, string file)
     {
-        string? path = directory == MahjongPack.Folder ? MahjongPack.Locate()
-            : directory == CardBattlePack.Folder ? CardBattlePack.Locate()
-            : System.IO.Path.Combine(directory, archiveName + ".pac");
+        if (archiveName is "Mahjong" or "CardBattle") return MajikoiR.Open(directory)?.Picture(file);
+        string path = System.IO.Path.Combine(directory, archiveName + ".pac");
         if (!System.IO.File.Exists(path))
         {
             return null;
@@ -1416,7 +1427,7 @@ public partial class GameLauncher : Control
         heading.VerticalAlignment = VerticalAlignment.Center;
         folderHeader.AddChild(heading);
         Button browse = MakeButton(T("Browse…", "参照…"), new Vector2(120, 36));
-        browse.TooltipText = T("Find games in this folder and all its subfolders.", "選択したフォルダーとすべてのサブフォルダーからゲームを検索します。");
+        browse.TooltipText = T("Choose a folder to scan or a Majikoi! R PS3 ISO.", "フォルダーまたはまじこい！ＲのPS3 ISOを選択します。");
         browse.Pressed += () => ChooseFolder(browse);
         folderHeader.AddChild(browse);
         column.AddChild(folderHeader);
@@ -1433,7 +1444,7 @@ public partial class GameLauncher : Control
         grid.AddThemeConstantOverride("v_separation", 8);
         scroller.AddChild(grid);
         _settingsRows.Clear();
-        foreach (Entry entry in _games.Concat(_cds))
+        foreach (Entry entry in GameSources)
         {
             if (entry.Game == GameId.Unknown)
             {
@@ -1452,12 +1463,19 @@ public partial class GameLauncher : Control
             path.AddThemeFontSizeOverride("font_size", 14);
             var status = new Label { CustomMinimumSize = new Vector2(150, 0), VerticalAlignment = VerticalAlignment.Center };
             status.AddThemeFontSizeOverride("font_size", 14);
-            Button saves = MakeButton(T("Saves…", "セーブ…"), new Vector2(90, 34));
-            saves.Pressed += () => OpenSaveFolder(entry);
             grid.AddChild(name);
             grid.AddChild(path);
             grid.AddChild(status);
-            grid.AddChild(saves);
+            if (entry == _ps3)
+            {
+                grid.AddChild(new Control());
+            }
+            else
+            {
+                Button saves = MakeButton(T("Saves…", "セーブ…"), new Vector2(90, 34));
+                saves.Pressed += () => OpenSaveFolder(entry);
+                grid.AddChild(saves);
+            }
             _settingsRows[entry] = (path, status);
         }
 
@@ -1506,6 +1524,12 @@ public partial class GameLauncher : Control
             path.Text = _latinLight.GetStringSize(fullPath, fontSize: 14).X > 400
                 ? $"…/{fullPath.GetBaseDir().GetFile()}/{fullPath.GetFile()}"
                 : fullPath;
+            if (entry == _ps3)
+            {
+                status.Text = T("✓ Minigames", "✓ ミニゲーム");
+                status.Modulate = new Color(0.6f, 1f, 0.75f);
+                continue;
+            }
             GameIdentity.Result found = GameIdentity.Identify(entry.Directory);
             bool chosen = GameIdentity.ChosenDirectory(entry.Game) != null;
             status.Text = (found.ByHash ? T("✓ Verified", "✓ 確認済み") : T("✓ Unknown version", "✓ 不明なバージョン"))
@@ -1546,12 +1570,13 @@ public partial class GameLauncher : Control
 
         var dialog = new FileDialog
         {
-            FileMode = FileDialog.FileModeEnum.OpenDir,
+            FileMode = FileDialog.FileModeEnum.OpenAny,
+            Filters = new[] { "*.iso ; PS3 ISO" },
             Access = FileDialog.AccessEnum.Filesystem,
-            UseNativeDialog = !android && !ios,
-            Title = T("Choose a game folder or parent folder", "ゲームフォルダーまたは親フォルダーを選択"),
+            UseNativeDialog = false,
+            Title = T("Choose a folder or Majikoi! R ISO", "フォルダーまたはまじこい！ＲのISOを選択"),
         };
-        string? initial = _lastBrowseFolder ?? _games.Concat(_cds).FirstOrDefault(e => e.Directory != null)?.Directory?.GetBaseDir();
+        string? initial = _lastBrowseFolder ?? GameSources.FirstOrDefault(e => e.Directory != null)?.Directory?.GetBaseDir();
         if (initial != null && DirAccess.DirExistsAbsolute(initial))
         {
             dialog.CurrentDir = initial;
@@ -1565,11 +1590,13 @@ public partial class GameLauncher : Control
             dialog.CurrentDir = OS.GetUserDataDir();
         }
 
-        dialog.DirSelected += async path =>
+        async void Choose(string path)
         {
             dialog.QueueFree();
             await FolderChosen(path, browse);
-        };
+        }
+        dialog.DirSelected += Choose;
+        dialog.FileSelected += Choose;
         dialog.Canceled += () => dialog.QueueFree();
         AddChild(dialog);
         dialog.PopupCentered(new Vector2I(900, 600));
@@ -1649,7 +1676,7 @@ public partial class GameLauncher : Control
         var updated = new List<Entry>();
         var changed = new List<Entry>();
         bool duplicates = false;
-        foreach (Entry entry in _games.Concat(_cds))
+        foreach (Entry entry in GameSources)
         {
             var candidates = matches[entry.Game].Where(result => result.Problem == null).ToList();
             if (candidates.Count == 0) continue;
@@ -1662,6 +1689,20 @@ public partial class GameLauncher : Control
                 .First().Directory.Replace('\\', '/');
             GameIdentity.SetChosenDirectory(entry.Game, directory);
             updated.Add(entry);
+            if (entry == _ps3)
+            {
+                entry.Directory = directory;
+                foreach (var extra in _extras)
+                {
+                    bool hasAudio = extra.Scene == MahjongGame.ScenePath ? MahjongPack.Exists : CardBattlePack.Exists;
+                    extra.Directory = hasAudio ? directory : null;
+                    extra.Art = null;
+                    extra.ArtFade = 0;
+                    extra.Panel.MouseDefaultCursorShape = extra.CanStart ? CursorShape.PointingHand : CursorShape.Arrow;
+                    changed.Add(extra);
+                }
+                continue;
+            }
             if (entry.Directory == directory) continue;
             entry.Directory = directory;
             entry.Art = null;
@@ -1692,6 +1733,8 @@ public partial class GameLauncher : Control
             message += T(" Multiple copies found. Browse directly to a game to change its folder.", " 複数のコピーがあります。使用するフォルダーを直接選択してください。");
         if (matches.Count == 0)
             message = T("No Majikoi game found. Select a game folder or its parent.", "ゲームが見つかりません。ゲームフォルダーまたは親フォルダーを選択してください。");
+        if (matches.Count == 0 && path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase))
+            message = T("Select a readable, decrypted Majikoi! R PS3 ISO.", "復号済みのまじこい！ＲのPS3 ISOを選択してください。");
         SettingsMessage(message);
     }
 

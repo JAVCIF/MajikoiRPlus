@@ -4,9 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Godot;
-using MajiRemake.CardBattle;
 using MajiRemake.Game;
-using MajiRemake.Mahjong;
 using Nexas.Pac;
 
 namespace MajiRemake.Achievements;
@@ -19,6 +17,7 @@ internal sealed class AchievementIcons
     readonly Dictionary<string, FileInfo?> archives = new();
     readonly Func<GameId, string?> directory;
     readonly string cache;
+    MajikoiR? minigames;
 
     public AchievementIcons(Func<GameId, string?> directory, string cache)
     {
@@ -31,6 +30,7 @@ internal sealed class AchievementIcons
         textures.Clear();
         greys.Clear();
         archives.Clear();
+        minigames = null;
     }
 
     public Texture2D? Get(IconLayer[]? layers, bool grey = false)
@@ -75,12 +75,12 @@ internal sealed class AchievementIcons
     FileInfo? Resolve(string key)
     {
         if (archives.TryGetValue(key, out var file)) return file;
-        string? path = key switch
+        string? path = null;
+        if (key is "Mahjong" or "CardBattle")
         {
-            "Mahjong" => MahjongPack.Locate(),
-            "CardBattle" => CardBattlePack.Locate(),
-            _ => null
-        };
+            minigames ??= MajikoiR.Open(directory(GameId.MajikoiR));
+            path = minigames?.ArtPath;
+        }
         if (key.Split('/') is [var game, var archive] && Enum.TryParse<GameId>(game, out var id)
             && directory(id) is string folder && archive == Path.GetFileName(archive))
         {
@@ -116,6 +116,15 @@ internal sealed class AchievementIcons
         canvas.Fill(new Color("efe6d5"));
         foreach (var group in sources.GroupBy(s => s.Archive))
         {
+            if (minigames != null && group.Key == Path.GetFullPath(minigames.ArtPath))
+            {
+                foreach (var (layer, _, name) in group)
+                {
+                    using var picture = minigames.Picture(name);
+                    if (picture == null || !Draw(canvas, picture, layer)) return null;
+                }
+                continue;
+            }
             using var pac = PacArchive.Open(group.Key);
             foreach (var (layer, _, name) in group)
             {

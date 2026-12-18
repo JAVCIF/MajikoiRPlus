@@ -3,11 +3,13 @@ using System.IO;
 using System.Threading.Tasks;
 using Godot;
 using Nexas.Pac;
+using MajiRemake.Game;
 
 namespace MajiRemake.CardBattle;
 
 public partial class CardBattleGame
 {
+    MajikoiR? art;
     PacArchive? pack;
     PacArchive? english;
 
@@ -21,9 +23,8 @@ public partial class CardBattleGame
     {
         string stem = Path.GetFileNameWithoutExtension(name);
         if (textureIds.TryGetValue(stem, out int id)) return id;
-        byte[]? data = ReadFile(english, stem + "_en.png") ?? ReadFile(pack, stem + ".png");
-        var image = new Image();
-        if (data == null || image.LoadPngFromBuffer(data) != Error.Ok)
+        Image? image = art?.Picture(name, english);
+        if (image == null)
         {
             GD.PushWarning("[cardbattle] picture not found: " + name);
             image = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8);

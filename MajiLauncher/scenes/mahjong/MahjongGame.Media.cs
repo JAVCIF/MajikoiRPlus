@@ -3,11 +3,13 @@ using System.IO;
 using System.Threading.Tasks;
 using Godot;
 using Nexas.Pac;
+using MajiRemake.Game;
 
 namespace MajiRemake.Mahjong;
 
 public partial class MahjongGame
 {
+    MajikoiR? art;
     PacArchive? pack;
     PacArchive? english;
 
@@ -20,12 +22,8 @@ public partial class MahjongGame
     public int LoadTexture(string name)
     {
         if (textureIds.TryGetValue(name, out int id)) return id;
-        string stem = Path.GetFileNameWithoutExtension(name);
-        byte[]? data = ReadFile(english, stem + "_en.png");
-        data ??= name.EndsWith(".gtf") ? ReadFile(pack, stem + "_gtf.png") : null;
-        data ??= ReadFile(pack, stem + ".png");
-        var image = new Image();
-        if (data == null || image.LoadPngFromBuffer(data) != Error.Ok)
+        Image? image = art?.Picture(name, english);
+        if (image == null)
         {
             GD.PushWarning("[mahjong] picture not found: " + name);
             image = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8);
