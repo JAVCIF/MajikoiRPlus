@@ -766,8 +766,6 @@ public partial class GameLauncher : Control
             }
 
             float top = inner.Position.Y;
-            if (!_portrait && entry.Game == GameId.S) x += 100 * open;
-            if (!_portrait && entry.Game == GameId.Ryouken) top += 98 * open;
             if (_portrait && drawn.Y > inner.Size.Y)
             {
                 top = Mathf.Clamp(size.Y / 2 - drawn.Y * 0.16f, inner.End.Y - drawn.Y, inner.Position.Y);
