@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
+using System.Threading;
 using Godot;
 using Nexas.Pac;
 
@@ -64,28 +65,50 @@ public static class GameIdentity
 
     public static Result Identify(string directory)
     {
-        Result here = IdentifyHere(directory);
-        if (here.Game != GameId.Unknown)
-        {
-            return here;
-        }
-
         try
         {
-            foreach (string inner in Directory.GetDirectories(directory))
+            return IdentifyHere(directory);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return new Result(GameId.Unknown, directory, false);
+        }
+    }
+
+    public static IEnumerable<Result> IdentifyAll(string directory, CancellationToken cancel = default)
+    {
+        var pending = new Queue<DirectoryInfo>();
+        pending.Enqueue(new DirectoryInfo(directory));
+        while (pending.TryDequeue(out var folder))
+        {
+            cancel.ThrowIfCancellationRequested();
+            bool candidate = false;
+            try
             {
-                Result found = IdentifyHere(inner);
-                if (found.Game != GameId.Unknown)
+                foreach (var item in folder.EnumerateFileSystemInfos())
                 {
-                    return found;
+                    cancel.ThrowIfCancellationRequested();
+                    if (item is DirectoryInfo child)
+                    {
+                        if (child.LinkTarget == null) pending.Enqueue(child);
+                    }
+                    else if (!candidate)
+                    {
+                        candidate = item.Extension.Equals(".pac", StringComparison.OrdinalIgnoreCase)
+                            || item.Extension.Equals(".exe", StringComparison.OrdinalIgnoreCase)
+                            || item.Name.Equals("main.bin", StringComparison.OrdinalIgnoreCase);
+                    }
                 }
             }
-        }
-        catch (Exception)
-        {
-        }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
 
-        return new Result(GameId.Unknown, directory, false);
+            if (!candidate) continue;
+            Result found = Identify(folder.FullName);
+            if (found.Game != GameId.Unknown) yield return found;
+        }
     }
 
     private static Result IdentifyHere(string directory)

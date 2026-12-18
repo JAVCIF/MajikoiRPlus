@@ -493,7 +493,7 @@ public partial class ScenePlayer
         {
             float h = defaults.Size.Y;
             float cap = Mathf.Ceil(h / 2);
-            float trim = (defaults.Size.X - width) / 2;
+            float trim = _system.Language == MajiRemake.Game.LanguagePacks.Japanese ? 0 : (defaults.Size.X - width) / 2;
             defaults.Texture = null;
             defaults.Size = new Vector2(width, h);
             defaults.Draw += () =>
@@ -501,7 +501,8 @@ public partial class ScenePlayer
                 void Slice(float x, float source, float length) =>
                     defaults.DrawTextureRectRegion(atlas, new Rect2(x, 0, length, h), new Rect2(source, 0, length, h));
                 Slice(0, 0, cap);
-                Slice(cap, cap + trim, width - 2 * cap);
+                defaults.DrawTextureRectRegion(atlas, new Rect2(cap, 0, width - 2 * cap, h),
+                    new Rect2(cap + trim, 0, atlas.GetWidth() - 2 * (cap + trim), h));
                 Slice(width - cap, atlas.GetWidth() - cap, cap);
             };
         }

@@ -143,50 +143,45 @@ public partial class ScenePlayer
         Callable.From(refresh).CallDeferred();
     }
 
-    private float InsertConfigBand(Control parent, TextureRect picture, float pictureTop)
+    private static float InsertConfigBand(Control parent, TextureRect picture, float pictureTop,
+        int at = WindowSizeBandAt, int rowHeight = WindowSizeRowHeight, int rows = 1)
     {
-        if (picture.Texture?.GetImage() is not Image source)
+        if (picture.Texture is not Texture2D atlas || at > atlas.GetHeight() || at < rowHeight || atlas.GetWidth() < 610)
         {
             return 0;
         }
 
-        const int at = WindowSizeBandAt;
-        const int rowHeight = WindowSizeRowHeight;
-        source.Decompress();
-        int width = source.GetWidth();
-        int height = source.GetHeight();
-        if (at > height || at < rowHeight)
+        int width = atlas.GetWidth();
+        int height = atlas.GetHeight();
+        int added = rowHeight * rows;
+        picture.Texture = null;
+        picture.Size = new Vector2(width, height + added);
+        picture.Draw += () =>
         {
-            return 0;
-        }
+            void Slice(int x, int y, int w, int h, int left, int top) =>
+                picture.DrawTextureRectRegion(atlas, new Rect2(left, top, w, h), new Rect2(x, y, w, h));
 
-        Image row = Image.CreateEmpty(width, rowHeight, false, source.GetFormat());
-        row.BlitRect(source, new Rect2I(0, at - rowHeight, width, rowHeight), Vector2I.Zero);
-        for (int y = 0; y < rowHeight - 1; y++)
-        {
-            for (int x = 60; x < 310 && x + 300 < width; x++)
+            Slice(0, 0, width, at, 0, 0);
+            for (int y = at; y < at + added; y += rowHeight)
             {
-                row.SetPixel(x, y, row.GetPixel(x + 300, y));
+                Slice(0, at - rowHeight, 60, rowHeight, 0, y);
+                Slice(360, at - rowHeight, 250, rowHeight - 1, 60, y);
+                Slice(60, at - 1, 250, 1, 60, y + rowHeight - 1);
+                Slice(310, at - rowHeight, width - 310, rowHeight, 310, y);
             }
-        }
-
-        Image taller = Image.CreateEmpty(width, height + rowHeight, false, source.GetFormat());
-        taller.BlitRect(source, new Rect2I(0, 0, width, at), Vector2I.Zero);
-        taller.BlitRect(row, new Rect2I(0, 0, width, rowHeight), new Vector2I(0, at));
-        taller.BlitRect(source, new Rect2I(0, at, width, height - at), new Vector2I(0, at + rowHeight));
-        picture.Texture = ImageTexture.CreateFromImage(taller);
-        picture.Size = taller.GetSize();
+            Slice(0, at, width, height - at, 0, at + added);
+        };
 
         float top = pictureTop + at;
         foreach (Node child in parent.GetChildren())
         {
             if (child is Control control && control != picture && control.Position.Y >= top - 4)
             {
-                control.Position += new Vector2(0, rowHeight);
+                control.Position += new Vector2(0, added);
             }
         }
 
-        return rowHeight;
+        return added;
     }
 
     private float AddOriginalWindowSizeRow(Control sheet, TextureRect page, float pageTop, Action refresh)

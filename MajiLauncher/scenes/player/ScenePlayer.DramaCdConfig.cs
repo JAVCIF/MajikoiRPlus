@@ -13,51 +13,14 @@ public partial class ScenePlayer
 
     private float AddDramaCdConfigRows(Control sheet, TextureRect messagePage, float pageTop, Action refresh)
     {
-        if (messagePage.Texture?.GetImage() is not Image source)
-        {
-            return 0;
-        }
-
         bool japanese = _system.Language == LanguagePacks.Japanese;
-        int bandHeight = DramaCdRowHeight * (japanese ? 2 : 1);
-        source.Decompress();
-        int width = source.GetWidth();
-        int height = source.GetHeight();
-        if (DramaCdBandAt > height || DramaCdBandAt < DramaCdRowHeight)
+        float bandHeight = InsertConfigBand(sheet, messagePage, pageTop, DramaCdBandAt, DramaCdRowHeight, japanese ? 2 : 1);
+        if (bandHeight == 0)
         {
             return 0;
         }
-
-        Image row = Image.CreateEmpty(width, DramaCdRowHeight, false, source.GetFormat());
-        row.BlitRect(source, new Rect2I(0, DramaCdBandAt - DramaCdRowHeight, width, DramaCdRowHeight), Vector2I.Zero);
-        for (int y = 0; y < DramaCdRowHeight - 1; y++)
-        {
-            for (int x = 60; x < 310 && x + 300 < width; x++)
-            {
-                row.SetPixel(x, y, row.GetPixel(x + 300, y));
-            }
-        }
-
-        Image picture = Image.CreateEmpty(width, height + bandHeight, false, source.GetFormat());
-        picture.BlitRect(source, new Rect2I(0, 0, width, DramaCdBandAt), Vector2I.Zero);
-        for (int r = 0; r < bandHeight / DramaCdRowHeight; r++)
-        {
-            picture.BlitRect(row, new Rect2I(0, 0, width, DramaCdRowHeight), new Vector2I(0, DramaCdBandAt + r * DramaCdRowHeight));
-        }
-
-        picture.BlitRect(source, new Rect2I(0, DramaCdBandAt, width, height - DramaCdBandAt), new Vector2I(0, DramaCdBandAt + bandHeight));
-        messagePage.Texture = ImageTexture.CreateFromImage(picture);
-        messagePage.Size = picture.GetSize();
 
         float top = pageTop + DramaCdBandAt;
-        foreach (Node child in sheet.GetChildren())
-        {
-            if (child is Control control && control != messagePage && control.Position.Y >= top - 4)
-            {
-                control.Position += new Vector2(0, bandHeight);
-            }
-        }
-
         float sizeY = top + DramaCdRowHeight / 2f;
         float languageY = japanese ? sizeY + DramaCdRowHeight : sizeY;
         if (japanese)

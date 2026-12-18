@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using MajiRemake.Game;
@@ -107,8 +108,8 @@ public partial class GameLauncher : Control
 
     private IEnumerable<Entry> AllEntries => _games.Concat(_cds).Concat(_extras);
 
-    private string TitleOf(GameId game) =>
-        _games.Find(e => e.Game == game) is Entry entry ? (_jp ? entry.TitleJa : entry.Title) : T("an unknown game", "不明なゲーム");
+    private CancellationTokenSource? _folderScan;
+    private string? _lastBrowseFolder;
     private Label? _settingsMessage;
     private readonly Dictionary<Entry, (Label Path, Label Status)> _settingsRows = new();
 
@@ -1130,12 +1131,12 @@ public partial class GameLauncher : Control
 
     private void UpdateLanguageButtons()
     {
-        PlaceTabs();
         bool japanese = GameIdentity.PreferredLanguage == LanguagePacks.Japanese;
         _japanese.SetPressedNoSignal(japanese);
         _english.SetPressedNoSignal(!japanese);
         bool changed = _jp != japanese;
         _jp = japanese;
+        PlaceTabs();
         _cog.TooltipText = T("Settings", "設定");
         _credits.Text = T("Credits", "クレジット");
         _credits.AddThemeFontOverride("font", _jp ? _japaneseFont : _latinLight);
@@ -1381,7 +1382,7 @@ public partial class GameLauncher : Control
         {
             var upscale = new CheckButton
             {
-                Text = T("HD textures (Real-ESRGAN)", "HDテクスチャ（Real-ESRGAN）"),
+                Text = T("Texture Upscaling", "テクスチャアップスケーリング"),
                 ButtonPressed = Upscaler.Enabled,
                 FocusMode = FocusModeEnum.None,
                 MouseDefaultCursorShape = CursorShape.PointingHand,
@@ -1410,7 +1411,15 @@ public partial class GameLauncher : Control
         var heading = new Label { Text = T("Game folders", "ゲームフォルダー") };
         heading.AddThemeFontOverride("font", bold);
         heading.AddThemeFontSizeOverride("font_size", 18);
-        column.AddChild(heading);
+        var folderHeader = new HBoxContainer();
+        heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        heading.VerticalAlignment = VerticalAlignment.Center;
+        folderHeader.AddChild(heading);
+        Button browse = MakeButton(T("Browse…", "参照…"), new Vector2(120, 36));
+        browse.TooltipText = T("Find games in this folder and all its subfolders.", "選択したフォルダーとすべてのサブフォルダーからゲームを検索します。");
+        browse.Pressed += () => ChooseFolder(browse);
+        folderHeader.AddChild(browse);
+        column.AddChild(folderHeader);
 
         var scroller = new ScrollContainer
         {
@@ -1435,7 +1444,7 @@ public partial class GameLauncher : Control
             name.AddThemeFontOverride("font", bold);
             var path = new Label
             {
-                CustomMinimumSize = new Vector2(400, 0),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 ClipText = true,
                 TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -1443,18 +1452,12 @@ public partial class GameLauncher : Control
             path.AddThemeFontSizeOverride("font_size", 14);
             var status = new Label { CustomMinimumSize = new Vector2(150, 0), VerticalAlignment = VerticalAlignment.Center };
             status.AddThemeFontSizeOverride("font_size", 14);
-            var buttons = new HBoxContainer();
-            buttons.AddThemeConstantOverride("separation", 6);
-            Button browse = MakeButton(T("Browse…", "参照…"), new Vector2(100, 34));
-            browse.Pressed += () => ChooseFolder(entry);
-            buttons.AddChild(browse);
             Button saves = MakeButton(T("Saves…", "セーブ…"), new Vector2(90, 34));
             saves.Pressed += () => OpenSaveFolder(entry);
-            buttons.AddChild(saves);
             grid.AddChild(name);
             grid.AddChild(path);
             grid.AddChild(status);
-            grid.AddChild(buttons);
+            grid.AddChild(saves);
             _settingsRows[entry] = (path, status);
         }
 
@@ -1474,6 +1477,7 @@ public partial class GameLauncher : Control
 
     private void CloseSettings()
     {
+        _folderScan?.Cancel();
         _settings?.QueueFree();
         _settings = null;
         _creditsOpen = false;
@@ -1497,8 +1501,11 @@ public partial class GameLauncher : Control
                 continue;
             }
 
-            path.Text = entry.Directory;
-            path.TooltipText = entry.Directory;
+            string fullPath = entry.Directory.Replace('\\', '/').TrimEnd('/');
+            path.TooltipText = fullPath;
+            path.Text = _latinLight.GetStringSize(fullPath, fontSize: 14).X > 400
+                ? $"…/{fullPath.GetBaseDir().GetFile()}/{fullPath.GetFile()}"
+                : fullPath;
             GameIdentity.Result found = GameIdentity.Identify(entry.Directory);
             bool chosen = GameIdentity.ChosenDirectory(entry.Game) != null;
             status.Text = (found.ByHash ? T("✓ Verified", "✓ 確認済み") : T("✓ Unknown version", "✓ 不明なバージョン"))
@@ -1517,7 +1524,7 @@ public partial class GameLauncher : Control
 
     private const string AllFilesPermission = "android.permission.MANAGE_EXTERNAL_STORAGE";
 
-    private void ChooseFolder(Entry entry)
+    private void ChooseFolder(Button browse)
     {
         bool android = OS.HasFeature("android");
         if (android && System.Array.IndexOf(OS.GetGrantedPermissions(), AllFilesPermission) < 0)
@@ -1542,11 +1549,12 @@ public partial class GameLauncher : Control
             FileMode = FileDialog.FileModeEnum.OpenDir,
             Access = FileDialog.AccessEnum.Filesystem,
             UseNativeDialog = !android && !ios,
-            Title = T("Choose the " + entry.Title + " folder", entry.TitleJa + "のフォルダーを選択"),
+            Title = T("Choose a game folder or parent folder", "ゲームフォルダーまたは親フォルダーを選択"),
         };
-        if (entry.Directory != null)
+        string? initial = _lastBrowseFolder ?? _games.Concat(_cds).FirstOrDefault(e => e.Directory != null)?.Directory?.GetBaseDir();
+        if (initial != null && DirAccess.DirExistsAbsolute(initial))
         {
-            dialog.CurrentDir = entry.Directory;
+            dialog.CurrentDir = initial;
         }
         else if (android)
         {
@@ -1557,10 +1565,10 @@ public partial class GameLauncher : Control
             dialog.CurrentDir = OS.GetUserDataDir();
         }
 
-        dialog.DirSelected += path =>
+        dialog.DirSelected += async path =>
         {
             dialog.QueueFree();
-            FolderChosen(entry, path);
+            await FolderChosen(path, browse);
         };
         dialog.Canceled += () => dialog.QueueFree();
         AddChild(dialog);
@@ -1616,53 +1624,73 @@ public partial class GameLauncher : Control
         dialog.PopupCentered(new Vector2I(900, 600));
     }
 
-    private void FolderChosen(Entry entry, string path)
+    private async Task FolderChosen(string path, Button browse)
     {
-        GameIdentity.Result found = GameIdentity.Identify(path);
-        if (found.Game == entry.Game && found.Problem != null)
+        using var scan = new CancellationTokenSource();
+        _folderScan = scan;
+        browse.Disabled = true;
+        SettingsMessage(T("Searching this folder and all subfolders…", "サブフォルダーを含めてゲームを検索中…"));
+        ILookup<GameId, GameIdentity.Result> matches;
+        try
         {
-            PlaySound(_denySound);
-            SettingsMessage(T(
-                "This " + entry.Title + " folder has another game's Script.pac and Config.pac (the original Majikoi's). Copy Majikoi S's own into it, or reinstall it.",
-                "この" + entry.TitleJa + "のフォルダーには、別のゲーム（初代まじこい）のScript.pacとConfig.pacが入っています。まじこいＳのものを入れ直すか、再インストールしてください。"));
-            return;
+            matches = await Task.Run(() => GameIdentity.IdentifyAll(path, scan.Token).ToLookup(result => result.Game), scan.Token);
         }
-
-        if (found.Game != entry.Game)
-        {
-            PlaySound(_denySound);
-            SettingsMessage(found.Game == GameId.Unknown
-                ? T("No Majikoi game was found in " + path, "まじこいのゲームが見つかりません：" + path)
-                : T("That folder is " + TitleOf(found.Game) + ", not " + entry.Title + ".",
-                    "そのフォルダーは" + TitleOf(found.Game) + "です（" + entry.TitleJa + "ではありません）。"));
-            return;
-        }
-
-        GameIdentity.SetChosenDirectory(entry.Game, found.Directory);
-        SetDirectory(entry, found.Directory);
-        PlaySound(_startSound);
-        SettingsMessage(found.ByHash
-            ? T(entry.Title + ": folder set (verified).", entry.TitleJa + "：フォルダーを設定しました（確認済み）。")
-            : T(entry.Title + ": folder set. Its version is not one the launcher knows; its files match " + entry.Title + ".",
-                entry.TitleJa + "：フォルダーを設定しました。不明なバージョンですが、ファイルは" + entry.TitleJa + "と一致します。"));
-        RefreshSettings();
-    }
-
-    private void SetDirectory(Entry entry, string? directory)
-    {
-        if (entry.Directory == directory)
+        catch (OperationCanceledException)
         {
             return;
         }
-
-        entry.Directory = directory;
-        entry.Art = null;
-        entry.ArtFade = 0;
-        entry.Panel.MouseDefaultCursorShape = entry.CanStart ? CursorShape.PointingHand : CursorShape.Arrow;
-        if (directory != null)
+        finally
         {
-            LoadArtInBackground(new[] { entry });
+            if (_folderScan == scan) _folderScan = null;
+            if (IsInstanceValid(browse)) browse.Disabled = false;
         }
+
+        if (scan.IsCancellationRequested || !IsInsideTree()) return;
+        var updated = new List<Entry>();
+        var changed = new List<Entry>();
+        bool duplicates = false;
+        foreach (Entry entry in _games.Concat(_cds))
+        {
+            var candidates = matches[entry.Game].Where(result => result.Problem == null).ToList();
+            if (candidates.Count == 0) continue;
+            duplicates |= candidates.Count > 1;
+            string directory = candidates
+                .OrderByDescending(result => result.Directory.Replace('\\', '/') == path.Replace('\\', '/'))
+                .ThenByDescending(result => result.Directory.Replace('\\', '/') == entry.Directory?.Replace('\\', '/'))
+                .ThenByDescending(result => result.ByHash)
+                .ThenBy(result => result.Directory, StringComparer.Ordinal)
+                .First().Directory.Replace('\\', '/');
+            GameIdentity.SetChosenDirectory(entry.Game, directory);
+            updated.Add(entry);
+            if (entry.Directory == directory) continue;
+            entry.Directory = directory;
+            entry.Art = null;
+            entry.ArtFade = 0;
+            entry.Panel.MouseDefaultCursorShape = entry.CanStart ? CursorShape.PointingHand : CursorShape.Arrow;
+            changed.Add(entry);
+        }
+
+        if (changed.Count > 0) LoadArtInBackground(changed);
+        if (updated.Count > 0)
+        {
+            _lastBrowseFolder = updated.Count == 1 ? updated[0].Directory!.GetBaseDir() : path;
+            RefreshSettings();
+        }
+
+        PlaySound(updated.Count > 0 ? _startSound : _denySound);
+        string message = updated.Count switch
+        {
+            0 => T("No game folders added.", "ゲームフォルダーは追加されませんでした。"),
+            1 => T($"Folder set for {updated[0].Title}.", $"{updated[0].TitleJa}のフォルダーを設定しました。"),
+            _ => T($"Set {updated.Count} game folders.", $"{updated.Count}件のゲームフォルダーを設定しました。"),
+        };
+        if (matches[GameId.S].Any(result => result.Problem != null))
+            message += T(" Majikoi! S skipped. Check its Script.pac.", " まじこい！ＳのScript.pacを確認してください。");
+        if (duplicates)
+            message += T(" Multiple copies found. Browse directly to a game to change its folder.", " 複数のコピーがあります。使用するフォルダーを直接選択してください。");
+        if (matches.Count == 0)
+            message = T("No Majikoi game found. Select a game folder or its parent.", "ゲームが見つかりません。ゲームフォルダーまたは親フォルダーを選択してください。");
+        SettingsMessage(message);
     }
 
     private static void InstallLinuxDesktopEntry()
