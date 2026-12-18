@@ -2,23 +2,35 @@
 
 A Godot remake of the Majikoi! engine and launcher for Windows, Linux and Android. It reads the original game files directly from your installations.
 
+## Disclaimer
+
+The games are not included. you must provide your own legitimately purchased copy of the games to use them with MajiLauncher. This removes the headache of things like locale switching and translation patches.
+Again THE GAMES DATA IS NOT INCLUDED. YOU MUST HAVE YOUR OWN LEGITIMATELY PURCHASED COPY OF THE GAME FOR THIS TO WORK.
+Finally, OG Majikoi is missing H-scenes. Sorry guys, I'm not rich. I have the steam version; apparently JAST sells a copy with extra voice lines and the H-scenes.
+
 ## Features
 
-- One launcher for Majikoi!, Majikoi! S, A-1 through A-5, A-Plus and Drama CD volumes 1–5
-- Automatic game detection across folders and subfolders
-- Mahjong and Kawakami Taisen card battle
-- English and Japanese menus and language options
-- Mouse, keyboard and controller support
-- Android touch controls with portrait and landscape layouts
-- Desktop resolution picker and optional Real-ESRGAN texture upscaling
-- Adjustable text size, auto mode and dialogue skipping
-- Dialogue history, voice replay and shortcuts to the previous or next choice
-- Quick save, quick load and per-game save folders
-- CG galleries, including a new Gallery button in the original Majikoi!
-- Achievements and progress tracking
+- No localisation switching.
+- Language patches included (with due credits - I've tried to reach out to the both translators - feel free to DM if you want the patches removed, I can add a simple way to integrate them otherwise)
+- Rebuilt config menus
+![NewConfigMenu.png](Images/NewConfigMenu.png)
+- Texture Upscaling
+- Support for higher resolutions
+![Resolution.png](Images/Resolution.png)
+- Linux support
+- Android support --- no IOS due to apple store
+
+- Supports Majikoi, Majikoi S, Majikoi A1-5, Majikoi A-Plus, Drama CD's 1-5.
+- Controller support.
+- Achievements for every game and the minigames.
+![Achievements.png](Images/Achievements.png)
 
 ## Getting started
 
 1. Open MajiLauncher and click the settings gear.
-2. Under **Game folders**, click **Browse** and select a game folder or the folder containing your collection.
+![Installation_1.png](Images/Installation_1.png)
+2. Click **Browse**
+![Installation_2.png](Images/Installation_2.png)
+2. Browse to the folder with your game installations
+![Installation_3.png](Images/Installation_3.png)
 3. The launcher scans all subfolders and saves the games it finds. Close Settings, select a game and click **Play**.
