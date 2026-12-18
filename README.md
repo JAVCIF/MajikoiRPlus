@@ -24,6 +24,8 @@ Finally, OG Majikoi is missing H-scenes. Sorry guys, I'm not rich. I have the st
 - Controller support.
 - Achievements for every game and the minigames.
 ![Achievements.png](Images/Achievements.png)
+- Rebuilt minigames
+![Minigames.png](Images/Minigames.png)
 
 ## Getting started
 
