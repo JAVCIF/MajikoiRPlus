@@ -171,6 +171,7 @@ public partial class ScenePlayer
         }
 
         _system.Config[row] = value;
+        Trace($"## config {row} = {value}");
         MarkSystemDirty();
         ApplyConfig();
         if (!_originalGame)
@@ -1792,9 +1793,13 @@ public partial class ScenePlayer
     {
         TextureRect background = UiPicture(page, 84 + _configTab, Vector2.Zero);
         float height = background.Texture?.GetHeight() ?? 525;
-        if (_configTab == 1)
+        if (_configTab == 1 && !_a1Game)
         {
             AddTextSizeRowS(page, () => OpenConfig(onClosed));
+        }
+        else if (_configTab == 1)
+        {
+            AddFontNameRowA(page);
         }
 
         if (_configTab == 0 && !_a1Game)

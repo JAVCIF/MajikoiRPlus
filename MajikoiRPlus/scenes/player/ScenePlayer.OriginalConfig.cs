@@ -117,6 +117,12 @@ public partial class ScenePlayer
             140 => (0.35f, 0f),
             _ => (0.2f, 0.15f),
         };
+        return GradationMaterial(lineHeight, top, bottom);
+    }
+
+    // Fork: material de degradado reutilizable (también lo usa el texto de la serie A).
+    private static ShaderMaterial? GradationMaterial(int lineHeight, float top, float bottom)
+    {
         if (top == 0 && bottom == 0)
         {
             return null;

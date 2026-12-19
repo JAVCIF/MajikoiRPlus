@@ -68,11 +68,56 @@ public partial class ScenePlayer
         _messageText.AddThemeConstantOverride("line_spacing",
             Math.Max(0, (int)Math.Round(ALinePitch * TextScale) - (int)font.GetHeight(size)));
         _messageText.Scale = new Vector2(condense, 1f);
+        Trace($"## texto serie A: estrechado {condense:0.00}, línea más larga {longest:0} px");
         _messageText.Size = new Vector2(ATextWidth / condense + 2, _messageText.Size.Y);
 
         _nameText.HorizontalAlignment = HorizontalAlignment.Left;
         _nameText.Position = new Vector2(_messageText.Position.X, _nameText.Position.Y);
         _nameText.Size = new Vector2(ATextWidth, _nameText.Size.Y);
+
+        ApplyALook(_messageText, (int)ALinePitch);
+        ApplyALook(_nameText, (int)_nameText.Size.Y);
+    }
+
+    // Aspecto del texto como la copia base de Jav (menú del juego): degradado medio,
+    // contorno ligero, sombra ligera, sin negrita. Valores equivalentes a los del OG.
+    // Pendiente: leerlos de las filas del menú de la serie A cuando se conozcan sus números.
+    private const float AGradientTop = 0.2f, AGradientBottom = 0.15f;
+    private const int AOutline = 3, AShadow = 1;
+    private static readonly Color AEdge = new(0.08f, 0.12f, 0.12f);
+
+    private void ApplyALook(Label label, int lineHeight)
+    {
+        label.AddThemeColorOverride("font_outline_color", AEdge);
+        label.AddThemeConstantOverride("outline_size", AOutline);
+        label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.5f));
+        label.AddThemeConstantOverride("shadow_offset_x", AShadow);
+        label.AddThemeConstantOverride("shadow_offset_y", AShadow);
+        label.Material = GradationMaterial(lineHeight, AGradientTop, AGradientBottom);
+    }
+
+    // Nombre de la fuente entre las flechas de "Font Type" (pestaña MESSAGE), donde el
+    // launcher original ponía los botones de tamaño.
+    private void AddFontNameRowA(Control page)
+    {
+        string name = UseGrisaia && GrisaiaFont != null ? "GrisaiaCustom"
+            : _game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0].Length > 163 &&
+              _game.SystemTable.Rows[0][163] is string own && own.Length > 0 ? own : "MS Gothic";
+        var label = new Label
+        {
+            Text = name,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Position = new Vector2(348, 640 - 12),
+            Size = new Vector2(260, 24),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        label.AddThemeFontOverride("font", MessageFont);
+        label.AddThemeFontSizeOverride("font_size", 16);
+        label.AddThemeColorOverride("font_color", Colors.White);
+        label.AddThemeColorOverride("font_outline_color", AEdge);
+        label.AddThemeConstantOverride("outline_size", 3);
+        page.AddChild(label);
     }
 
     private void EnsureARules()
@@ -150,9 +195,11 @@ public partial class ScenePlayer
         _messageText.VerticalAlignment = VerticalAlignment.Center;
         _messageText.AddThemeFontSizeOverride("font_size", size);
         _messageText.AddThemeConstantOverride("line_spacing", Math.Max(0, (int)Math.Round(size * 1.12f) - (int)font.GetHeight(size)));
+        ApplyALook(_messageText, (int)Math.Round(size * 1.12f));
         _window.Visible = false;
         _nameText.Visible = false;
         _clickIcon.Visible = false;
+        Trace($"## texto libre: tamaño {size}");
     }
 
     private void RestoreMessageLayout()
