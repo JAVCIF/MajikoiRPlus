@@ -2133,6 +2133,22 @@ public partial class ScenePlayer : Control, INexasHost
         return plate;
     }
 
+    private bool KeepPromptWindow()
+    {
+        if (!_originalGame || _vm == null || _window.Visible || _backlog.Count == 0 ||
+            !System.IO.Path.GetFileNameWithoutExtension(_vm.ScriptName).Equals("act_a_op", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        LogEntry last = _backlog[^1];
+        _nameText.Text = last.Name;
+        _messageText.Text = last.Text;
+        SetWindowVisible(true);
+        _clickIcon.Visible = false;
+        return true;
+    }
+
     private static readonly Color PickedChoiceColor = new(1f, 0.92f, 0.3f);
 
     private BuiltinResult ShowChoices()
@@ -2147,6 +2163,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         string choicePoint = _vm == null ? "" : $"{System.IO.Path.GetFileNameWithoutExtension(_vm.ScriptName)}:{_vm.InstructionPointer}:";
+        bool keptWindow = KeepPromptWindow();
         float width = 560;
         if (_originalGame)
         {
@@ -2233,6 +2250,11 @@ public partial class ScenePlayer : Control, INexasHost
                     }
 
                     _choiceBox.Visible = false;
+                    if (keptWindow)
+                    {
+                        CloseMessageWindow();
+                    }
+
                     _vm?.Resume(ScriptValue.Of(picked));
                 }
             };
