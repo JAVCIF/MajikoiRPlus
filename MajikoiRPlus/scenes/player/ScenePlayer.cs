@@ -293,6 +293,7 @@ public partial class ScenePlayer : Control, INexasHost
     {
         _game = GameData.Open(_system.Language, _gameDirectory);
         Trace("## mount: " + GameData.LastMount);
+        TraceSystemTable();
         if (_game == null)
         {
             Log("No game folder: choose the game's folder in the launcher's settings (the cog, top right).");
@@ -1104,7 +1105,9 @@ public partial class ScenePlayer : Control, INexasHost
             previous.Kill();
         }
 
-        if ((time & 0xFFFF) <= 0 || Skipping)
+        // Fork: durante el salto a la siguiente opción los fundidos se aplican al instante;
+        // si no, un fundido de BGM iniciado en pleno salto quedaba a medias.
+        if ((time & 0xFFFF) <= 0 || Skipping || _jumpToChoice)
         {
             return null;
         }
@@ -1955,6 +1958,12 @@ public partial class ScenePlayer : Control, INexasHost
         {
             FitPlusEnglish();
         }
+        else if (!_originalGame && _system.Language == LanguagePacks.English)
+        {
+            // Fork: antes en Windows no se ajustaba nada y Godot volvía a partir las líneas
+            // que el parche inglés ya trae cortadas (doble corte y desborde del cuadro).
+            FitEnglishLines();
+        }
         else if (!_originalGame && !OS.HasFeature("windows"))
         {
             FitMessageLines();
@@ -1982,6 +1991,42 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void FitPlusEnglish()
     {
+        FitEnglishLines();
+        Font font = MessageFont;
+        int nameSize = (int)Math.Round(22 * TextScale);
+        float nameWidth = font.GetStringSize(_nameText.Text, HorizontalAlignment.Left, -1, nameSize).X;
+        float centre = _namePlateCentre ??= _nameText.Position.X + _nameText.Size.X / 2;
+        float left = Math.Max(4, centre - nameWidth / 2);
+        _nameText.Size = new Vector2(Math.Max(300, nameWidth + 8), _nameText.Size.Y);
+        _nameText.Position = new Vector2(left - (_nameText.Size.X - nameWidth) / 2, _nameText.Position.Y);
+    }
+
+    // Fork: sangría colgante como el motor original. Si el mensaje abre con 「 『 （ y trae
+    // saltos de línea explícitos, las líneas siguientes se desplazan media celda.
+    private static string HangingIndent(string text)
+    {
+        if (text.Length == 0 || text.IndexOf('\n') < 0 || text[0] is not ('「' or '『' or '（'))
+        {
+            return text;
+        }
+
+        string[] lines = text.Split('\n');
+        for (int i = 1; i < lines.Length; i++)
+        {
+            if (lines[i].Length > 0 && !char.IsWhiteSpace(lines[i][0]))
+            {
+                lines[i] = " " + lines[i];
+            }
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    // Fork: respeta los cortes del parche y reduce el tamaño hasta que cada línea quepa
+    // a lo ancho y el total no pase de 4 líneas (antes solo se hacía en A-Plus).
+    private void FitEnglishLines()
+    {
+        _messageText.Text = HangingIndent(_messageText.Text);
         Font font = MessageFont;
         int lineHeight = (int)Math.Round(30 * TextScale);
         int size = (int)Math.Round(22 * TextScale);
@@ -2010,13 +2055,6 @@ public partial class ScenePlayer : Control, INexasHost
 
         _messageText.AddThemeFontSizeOverride("font_size", size);
         _messageText.AddThemeConstantOverride("line_spacing", Math.Max(0, (int)Math.Round(lineHeight * size / (22f * TextScale)) - (int)font.GetHeight(size)));
-
-        int nameSize = (int)Math.Round(22 * TextScale);
-        float nameWidth = font.GetStringSize(_nameText.Text, HorizontalAlignment.Left, -1, nameSize).X;
-        float centre = _namePlateCentre ??= _nameText.Position.X + _nameText.Size.X / 2;
-        float left = Math.Max(4, centre - nameWidth / 2);
-        _nameText.Size = new Vector2(Math.Max(300, nameWidth + 8), _nameText.Size.Y);
-        _nameText.Position = new Vector2(left - (_nameText.Size.X - nameWidth) / 2, _nameText.Position.Y);
     }
 
     private float? _namePlateCentre;
@@ -2452,16 +2490,45 @@ public partial class ScenePlayer : Control, INexasHost
         _stage.Position = (size - Screen * scale) / 2;
     }
 
-    private const string DebugDir = "res://debug_run";
+    // Fork: en el editor se usa res://debug_run; en la versión exportada, user://debug_run
+    // (en Windows: %APPDATA%\Godot\app_userdata\Majikoi R+\debug_run).
+    private static string DebugDir => OS.HasFeature("editor") ? "res://debug_run" : "user://debug_run";
 
     private const bool DebugCapture = false;
+
+    // Fork: el registro también se activa con el argumento --trace (p. ej. "MajikoiRPlus.exe --trace"),
+    // sin capturas de pantalla, para poder diagnosticar desde la versión exportada.
+    private static bool TraceRequested =>
+        Array.Exists(OS.GetCmdlineArgs(), a => a == "--trace") ||
+        Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--trace");
+
+    private static bool ShotsEnabled => DebugCapture && OS.HasFeature("editor");
+
     private const int MaxShots = 80;
     private FileAccess? _trace;
     private int _shots;
 
+    // Fork: vuelca la fila 0 de system.dat (índice=valor) para mapear el diseño de cada juego (A1–A5).
+    private void TraceSystemTable()
+    {
+        if (_trace == null || _game?.SystemTable is not DatTable table || table.Rows.Count == 0)
+        {
+            return;
+        }
+
+        object[] row = table.Rows[0];
+        var line = new System.Text.StringBuilder($"## system.dat ({row.Length} campos):");
+        for (int i = 0; i < row.Length; i++)
+        {
+            line.Append(i % 16 == 0 ? "\n  " : "  ").Append(i).Append('=').Append(row[i]);
+        }
+
+        Trace(line.ToString());
+    }
+
     private void OpenDebugRun()
     {
-        if (!DebugCapture || !OS.HasFeature("editor"))
+        if (!(DebugCapture && OS.HasFeature("editor")) && !TraceRequested)
         {
             return;
         }
@@ -2499,7 +2566,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void CaptureScreen()
     {
-        if (_trace == null || _shots >= MaxShots || Input.IsKeyPressed(Key.Ctrl))
+        if (_trace == null || !ShotsEnabled || _shots >= MaxShots || Input.IsKeyPressed(Key.Ctrl))
         {
             return;
         }

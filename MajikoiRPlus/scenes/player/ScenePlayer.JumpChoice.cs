@@ -113,5 +113,43 @@ public partial class ScenePlayer
 
         _jumpCover?.QueueFree();
         _jumpCover = null;
+        if (unread)
+        {
+            ShowJumpNotice();
+        }
+    }
+
+    private Label? _jumpNotice;
+
+    // Fork: aviso como el del motor original (未読文はジャンプできません) cuando el salto
+    // se detiene por texto no leído, en vez de quedarse parado sin explicación.
+    private void ShowJumpNotice()
+    {
+        if (_jumpNotice == null)
+        {
+            _jumpNotice = new Label
+            {
+                Position = new Vector2(4, Screen.Y - 30),
+                ZIndex = 450,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            _jumpNotice.AddThemeColorOverride("font_color", new Color(1f, 0.25f, 0.25f));
+            _jumpNotice.AddThemeColorOverride("font_shadow_color", Colors.Black);
+            _jumpNotice.AddThemeConstantOverride("shadow_offset_x", 1);
+            _jumpNotice.AddThemeConstantOverride("shadow_offset_y", 1);
+            _jumpNotice.AddThemeFontSizeOverride("font_size", 16);
+            _stage.AddChild(_jumpNotice);
+        }
+
+        _jumpNotice.Text = _system.Language == MajikoiRPlus.Game.LanguagePacks.Japanese
+            ? "未読文はジャンプできません"
+            : "Unread text can't be jumped";
+        _jumpNotice.Modulate = Colors.White;
+        _jumpNotice.Visible = true;
+        Tween tween = _jumpNotice.CreateTween();
+        tween.TweenInterval(2.0);
+        tween.TweenProperty(_jumpNotice, "modulate:a", 0.0f, 0.4);
+        Label notice = _jumpNotice;
+        tween.TweenCallback(Callable.From(() => notice.Visible = false));
     }
 }
