@@ -100,6 +100,8 @@ public partial class ScenePlayer
         return BuiltinResult.Wait;
     }
 
+    private MajiRemake.Game.OriginalEdition? _titleGalleryEdition;
+
     private bool TitleGallery => _ogLayers.GetValueOrDefault(OgGallery)?.TitleQuitX != null;
 
     private void AddTitleGallery()
@@ -110,7 +112,9 @@ public partial class ScenePlayer
             return;
         }
 
-        if (_game?.CgMode?.Rows.Count is not > 0 || _layerSprites.ContainsKey(OgGallery) ||
+        _titleGalleryEdition ??= MajiRemake.Game.OriginalScripts.Identify(_gameDirectory);
+        if (_titleGalleryEdition != MajiRemake.Game.OriginalEdition.Unpatched ||
+            _game?.CgMode?.Rows.Count is not > 0 || _layerSprites.ContainsKey(OgGallery) ||
             !_ogButtons.ContainsKey(14) || !_ogButtons.ContainsKey(19) ||
             Og(14) is not { Pattern: 0 } start || Og(16) is not OgLayer tutorial ||
             Og(19) is not { Pattern: 5, Spm.Patterns.Count: > 6 } quit ||

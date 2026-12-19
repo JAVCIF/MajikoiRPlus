@@ -1541,8 +1541,22 @@ public partial class GameLauncher : Control
                 ClipText = true,
                 TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
+                MouseFilter = MouseFilterEnum.Stop,
+                MouseDefaultCursorShape = CursorShape.PointingHand,
             };
             path.AddThemeFontSizeOverride("font_size", 14);
+            Entry target = entry;
+            path.MouseEntered += () => path.AddThemeColorOverride("font_color", new Color(0.55f, 0.8f, 1f));
+            path.MouseExited += () => path.RemoveThemeColorOverride("font_color");
+            path.GuiInput += @event =>
+            {
+                if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && !browse.Disabled)
+                {
+                    path.AcceptEvent();
+                    PlaySound(_hoverSound);
+                    ChooseFolder(browse, target);
+                }
+            };
             var status = new Label { CustomMinimumSize = new Vector2(150, 0), VerticalAlignment = VerticalAlignment.Center };
             status.AddThemeFontSizeOverride("font_size", 14);
             grid.AddChild(name);
@@ -1641,7 +1655,7 @@ public partial class GameLauncher : Control
 
     private const string AllFilesPermission = "android.permission.MANAGE_EXTERNAL_STORAGE";
 
-    private void ChooseFolder(Button browse)
+    private void ChooseFolder(Button browse, Entry? only = null)
     {
         bool android = OS.HasFeature("android");
         if (android && System.Array.IndexOf(OS.GetGrantedPermissions(), AllFilesPermission) < 0)
@@ -1666,9 +1680,9 @@ public partial class GameLauncher : Control
             FileMode = FileDialog.FileModeEnum.OpenDir,
             Access = FileDialog.AccessEnum.Filesystem,
             UseNativeDialog = OperatingSystem.IsWindows(),
-            Title = T("Select your Majikoi folder", "まじこいのフォルダーを選択"),
+            Title = only != null ? T($"Select the folder for {only.Title}", $"{only.TitleJa}のフォルダーを選択") : T("Select your Majikoi folder", "まじこいのフォルダーを選択"),
         };
-        string? initial = _lastBrowseFolder ?? GameSources.FirstOrDefault(e => e.Directory != null)?.Directory?.GetBaseDir();
+        string? initial = only?.Directory?.Replace('\\', '/').TrimEnd('/').GetBaseDir() ?? _lastBrowseFolder ?? GameSources.FirstOrDefault(e => e.Directory != null)?.Directory?.GetBaseDir();
         if (initial != null && DirAccess.DirExistsAbsolute(initial))
         {
             dialog.CurrentDir = initial;
@@ -1686,7 +1700,7 @@ public partial class GameLauncher : Control
         {
             if (dialog.IsQueuedForDeletion() || browse.Disabled) return;
             dialog.QueueFree();
-            await FolderChosen(path, browse);
+            await FolderChosen(path, browse, only);
         };
         dialog.Canceled += () => dialog.QueueFree();
         AddChild(dialog);
@@ -1744,12 +1758,14 @@ public partial class GameLauncher : Control
         dialog.PopupCentered(new Vector2I(900, 600));
     }
 
-    private async Task FolderChosen(string path, Button browse)
+    private async Task FolderChosen(string path, Button browse, Entry? only = null)
     {
         using var scan = new CancellationTokenSource();
         _folderScan = scan;
         browse.Disabled = true;
-        SettingsMessage(T("Searching this folder and all subfolders…", "サブフォルダーを含めてゲームを検索中…"));
+        SettingsMessage(only != null
+            ? T($"Searching this folder and all subfolders for {only.Title}…", $"サブフォルダーを含めて{only.TitleJa}を検索中…")
+            : T("Searching this folder and all subfolders…", "サブフォルダーを含めてゲームを検索中…"));
         ILookup<GameId, GameIdentity.Result> matches;
         try
         {
@@ -1772,6 +1788,7 @@ public partial class GameLauncher : Control
         bool duplicates = false;
         foreach (Entry entry in GameSources)
         {
+            if (only != null && entry != only) continue;
             var candidates = matches[entry.Game].Where(result => result.Problem == null).ToList();
             if (candidates.Count == 0) continue;
             if (entry == _ps3 && candidates.Any(result => result.Directory.EndsWith(".iso", StringComparison.OrdinalIgnoreCase)))
@@ -1838,11 +1855,13 @@ public partial class GameLauncher : Control
             _ when foundIso => T($"Loaded {updated.Count - 1} game folders and the Majikoi! R ISO.", $"ゲームフォルダー{updated.Count - 1}件とまじこい！ＲのISOを読み込みました。"),
             _ => T($"Set {updated.Count} game folders.", $"{updated.Count}件のゲームフォルダーを設定しました。"),
         };
-        if (matches[GameId.S].Any(result => result.Problem != null))
+        if ((only == null || only.Game == GameId.S) && matches[GameId.S].Any(result => result.Problem != null))
             message += T(" Majikoi! S skipped. Check its Script.pac.", " まじこい！ＳのScript.pacを確認してください。");
         if (duplicates)
             message += T(" Multiple copies found. Browse directly to a game to change its folder.", " 複数のコピーがあります。使用するフォルダーを直接選択してください。");
-        if (matches.Count == 0)
+        if (only != null && updated.Count == 0)
+            message = T($"{only.Title} wasn't found in that folder.", $"そのフォルダーに{only.TitleJa}が見つかりませんでした。");
+        else if (matches.Count == 0)
             message = T("No Majikoi game found. Select a game folder or its parent.", "ゲームが見つかりません。ゲームフォルダーまたは親フォルダーを選択してください。");
         if (matches.Count == 0 && path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase))
             message = T("Select a readable, decrypted Majikoi! R PS3 ISO.", "復号済みのまじこい！ＲのPS3 ISOを選択してください。");
