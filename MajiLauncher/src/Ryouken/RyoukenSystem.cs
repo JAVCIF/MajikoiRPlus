@@ -32,6 +32,8 @@ internal sealed class RyoukenSystem
     public Dictionary<string, int> CharaVolume { get; set; } = new();
     public Dictionary<string, bool> CharaMute { get; set; } = new();
     public bool Fullscreen { get; set; }
+    public int WindowWidth { get; set; }
+    public int WindowHeight { get; set; }
     public int Aspect { get; set; }
     public int Wall { get; set; }
     public int Cursor { get; set; }
@@ -61,6 +63,7 @@ internal sealed class RyoukenSystem
         SimpleWindow = fresh.SimpleWindow; FaceView = fresh.FaceView;
         Volume = fresh.Volume; Mute = fresh.Mute; BgmDown = fresh.BgmDown; SeDown = fresh.SeDown; VoiceCancel = fresh.VoiceCancel;
         CharaVolume.Clear(); CharaMute.Clear();
+        WindowWidth = WindowHeight = 0;
         Fullscreen = fresh.Fullscreen; Aspect = fresh.Aspect; Wall = fresh.Wall; Cursor = fresh.Cursor;
         Effects = fresh.Effects; Confirm = fresh.Confirm;
     }

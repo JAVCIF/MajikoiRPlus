@@ -39,6 +39,17 @@ public partial class RyoukenPlayer : Control
     public static Image? Picture(RyoukenData game, string path, int depth = 0)
     {
         if (depth > 4 || game.Read(path) is not byte[] bytes) return null;
+        if (bytes.AsSpan().StartsWith(new byte[] { 0x89, 0x50, 0x4E, 0x47 }))
+        {
+            var png = new Image();
+            if (png.LoadPngFromBuffer(bytes) != Error.Ok) return null;
+            png.Convert(Image.Format.Rgba8);
+            if (!path.StartsWith("sys/config/fore") && game.Original(path) is byte[] jp && !jp.AsSpan().StartsWith(new byte[] { 0x89, 0x50 }))
+            {
+                if (Tlg.Size(jp, out int jw, out int jh) && jh > 0 && (jw != png.GetWidth() || jh != png.GetHeight())) png.Resize(jw, jh, Image.Interpolation.Lanczos);
+            }
+            return png;
+        }
         byte[] pixels = Tlg.Decode(bytes, out int w, out int h);
         Image image = Image.CreateFromData(w, h, false, Image.Format.Rgba8, pixels);
         if (!bytes.AsSpan().StartsWith("TLG0"u8)) return image;
@@ -71,17 +82,58 @@ public partial class RyoukenPlayer : Control
         if (!path.Contains('.')) path += ".tlg";
         bool system = path.StartsWith("sys/");
         var cache = system ? _sysTextures : _textures;
-        if (cache.TryGetValue(path, out var cached)) return cached;
-        using var image = Picture(_data, path);
+        if (cache.TryGetValue(path, out var cached))
+        {
+            if (!system && _textureOrder.Remove(path)) _textureOrder.Add(path);
+            return cached;
+        }
+        Image? image = null;
+        if (_prefetch.TryRemove(path, out var pending))
+        {
+            try { image = pending.Result; } catch (Exception) { image = null; }
+        }
+        image ??= Picture(_data, path);
+        using var owned = image;
         if (image == null) return null;
-        if (!system && _textures.Count >= 32) _textures.Remove(_textures.Keys.First());
+        if (!system)
+        {
+            while (_textureOrder.Count >= 48)
+            {
+                _textures.Remove(_textureOrder[0]);
+                _textureOrder.RemoveAt(0);
+            }
+            _textureOrder.Add(path);
+        }
         return cache[path] = ImageTexture.CreateFromImage(image);
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Threading.Tasks.Task<Image?>> _prefetch = new();
+
+    private readonly List<string> _textureOrder = new();
+
+    private void Prefetch(IEnumerable<string> paths)
+    {
+        var data = _data;
+        var wanted = paths.Distinct().Where(p => !_textures.ContainsKey(p)).Take(6).ToHashSet();
+        foreach (string stale in _prefetch.Keys.Where(k => !wanted.Contains(k)).ToArray())
+            if (_prefetch.TryRemove(stale, out var task))
+                task.ContinueWith(t => t.Result?.Dispose(), System.Threading.Tasks.TaskContinuationOptions.OnlyOnRanToCompletion);
+        foreach (string path in wanted)
+            if (!_prefetch.ContainsKey(path))
+                _prefetch[path] = System.Threading.Tasks.Task.Run(() => Picture(data, path));
     }
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
         _stage.MouseFilter = MouseFilterEnum.Ignore;
+        if (!Desktop) GetWindow().ContentScaleMode = Window.ContentScaleModeEnum.Disabled;
+        if (Desktop && GetWindow() != GetTree().Root)
+            GetWindow().ContentScaleAspect = Window.ContentScaleAspectEnum.Expand;
+        AddChild(_margin);
+        _margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _margin.AddChild(_marginArt);
+        _marginArt.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_stage);
         ResizeStage();
         Resized += ResizeStage;
@@ -91,6 +143,13 @@ public partial class RyoukenPlayer : Control
             root.Size = _stage.Size;
             root.MouseFilter = MouseFilterEnum.Ignore;
             _stage.AddChild(root);
+        }
+        if (!Desktop)
+        {
+            AddChild(_touch = new Control { MouseFilter = MouseFilterEnum.Ignore });
+            _touch.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            _top.Reparent(this, false);
+            ResizeStage();
         }
         AddChild(_music);
         _music.Finished += () =>
@@ -106,25 +165,31 @@ public partial class RyoukenPlayer : Control
 
         try
         {
-            string? patch = GameIdentity.PreferredLanguage == LanguagePacks.English ? EnglishPatch() : null;
-            _data = new RyoukenData(Directory ?? GameIdentity.ChosenDirectory(GameId.Ryouken) ?? "", false, patch);
-            _english = _data.Patch != null;
+            LoadLanguage(GameIdentity.PreferredLanguage == LanguagePacks.English);
             LoadSystem();
-            _font = LoadFont("sys/font/MTLc3m.ttf");
-            _gothic = FontFallback.Cjk(new SystemFont { FontNames = new[] { "MS Gothic", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP" } });
-            if (_english && ResourceLoader.Exists(PatchFolder + "/VL Gothic.ttf") && GD.Load<Font>(PatchFolder + "/VL Gothic.ttf") is Font vl)
-            {
-                _font = new FontVariation { BaseFont = vl, Fallbacks = new Godot.Collections.Array<Font> { _font } };
-                _gothic = new FontVariation { BaseFont = vl, Fallbacks = new Godot.Collections.Array<Font> { _gothic } };
-            }
-            _stage.Theme = new Theme { DefaultFont = _font };
-            _route = new Route(_data) { Unlock = Unlocked };
+            Callable.From(() => ApplyDisplay()).CallDeferred();
             ApplyConfig();
             BuildGameUi();
             _ui.Visible = false;
             ShowLogo();
         }
         catch (Exception e) { Failure(e); }
+    }
+
+    private void LoadLanguage(bool english)
+    {
+        string? patch = english ? EnglishPatch() : null;
+        _data = new RyoukenData(Directory ?? GameIdentity.ChosenDirectory(GameId.Ryouken) ?? "", false, patch);
+        _english = _data.Patch != null;
+        _font = LoadFont("sys/font/MTLc3m.ttf");
+        _gothic = FontFallback.Cjk(new SystemFont { FontNames = new[] { "MS Gothic", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP" } });
+        if (_english && ResourceLoader.Exists(PatchFolder + "/VL Gothic.ttf") && GD.Load<Font>(PatchFolder + "/VL Gothic.ttf") is Font vl)
+        {
+            _font = new FontVariation { BaseFont = vl, Fallbacks = new Godot.Collections.Array<Font> { _font } };
+            _gothic = new FontVariation { BaseFont = vl, Fallbacks = new Godot.Collections.Array<Font> { _gothic } };
+        }
+        _stage.Theme = new Theme { DefaultFont = _font };
+        _route = new Route(_data) { Unlock = Unlocked };
     }
 
     public const string PatchFolder = "res://lang/ryouken/en";
@@ -153,8 +218,15 @@ public partial class RyoukenPlayer : Control
 
     private void ResizeStage()
     {
-        _stage.Scale = Vector2.One * Mathf.Min(Size.X / Width, Size.Y / Height);
-        _stage.Position = (Size - _stage.Size * _stage.Scale) / 2;
+        Rect2 area = PlayArea();
+        _stage.Scale = Vector2.One * Mathf.Min(area.Size.X / Width, area.Size.Y / Height);
+        _stage.Position = area.GetCenter() - _stage.Size * _stage.Scale / 2;
+        if (_touch != null)
+        {
+            _top.Position = _stage.Position;
+            _top.Scale = _stage.Scale;
+            LayoutTouchBar();
+        }
     }
 
     private void Exit()
@@ -167,6 +239,12 @@ public partial class RyoukenPlayer : Control
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMGoBackRequest && !Desktop && IsNodeReady()) MobileBack();
+        if (what == NotificationApplicationPaused && !Desktop && _data != null)
+        {
+            if (_mode == Mode.Game && _route != null && _replay == null) WriteSlot(ContinueSlot, null);
+            SaveSystem();
+        }
         if (what == NotificationWMCloseRequest || what == NotificationPredelete)
         {
             if (_mode == Mode.Game && _route != null && _replay == null) WriteSlot(ContinueSlot, null);
@@ -250,6 +328,7 @@ public partial class RyoukenPlayer : Control
     {
         _sys.Seen.Add(key);
         if (key.StartsWith("ev/")) _sys.Seen.Add(key[3..]);
+        AchievementKey(key.StartsWith("ev/") ? key[3..] : key);
     }
 
     private float Volume(int category, string group = "")
@@ -322,11 +401,8 @@ public partial class RyoukenPlayer : Control
 
     private void ApplyConfig()
     {
+        ApplyMargin();
         ApplyVolumes();
-        var mode = DisplayServer.WindowGetMode();
-        bool full = mode is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
-        if (GetWindow() == GetTree().Root && full != _sys.Fullscreen && OS.GetName() is "Windows" or "Linux" or "macOS")
-            DisplayServer.WindowSetMode(_sys.Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
         var cursor = _sys.Cursor < 2 ? Tex($"sys/cursor{_sys.Cursor}") : null;
         Input.SetCustomMouseCursor(cursor, Input.CursorShape.Arrow, Vector2.Zero);
         ApplyWindowStyle();
@@ -370,9 +446,7 @@ public partial class RyoukenPlayer : Control
         }
         if (IsKey(e, Key.F11))
         {
-            _sys.Fullscreen = !_sys.Fullscreen;
-            ApplyConfig();
-            SaveSystem();
+            SetFullscreen(!_sys.Fullscreen);
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -468,8 +542,17 @@ public partial class RyoukenPlayer : Control
 
     public override void _Process(double delta)
     {
+        if (_touchBar != null)
+        {
+            bool visible = _mode == Mode.Game && _cancel.Count == 0 && !_hidden && _pause == null;
+            if (_touchBar.Visible != visible)
+            {
+                _touchBar.Visible = visible;
+                LayoutTouchBar();
+            }
+        }
         if (_pause != null) return;
-        if (_mode == Mode.Game) GameProcess(delta);
+        if (_mode == Mode.Game && !_touchOpen) GameProcess(delta);
         else if (_mode == Mode.Credits) CreditsProcess(delta);
         if (_playerRoot != null) PlayerProcess();
         ApplyVolumes();

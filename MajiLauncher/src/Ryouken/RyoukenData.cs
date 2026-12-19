@@ -17,6 +17,7 @@ public sealed class RyoukenData
     private readonly string _directory;
 
     public string? Patch { get; }
+    private readonly string? _patchArchive;
 
     public RyoukenData(string directory, bool portraitOnly = false, string? patch = null)
     {
@@ -24,7 +25,8 @@ public sealed class RyoukenData
         if (!portraitOnly && patch != null && File.Exists(Path.Combine(patch, "arc3.dat")))
         {
             Patch = patch;
-            foreach (var e in Index(Path.Combine(patch, "arc3.dat"))) _files.TryAdd(e.Hash, e);
+            _patchArchive = Path.Combine(patch, "arc3.dat");
+            foreach (var e in Index(_patchArchive)) _files.TryAdd(e.Hash, e);
         }
         for (int i = 0; i < (portraitOnly ? 1 : 3); i++)
             foreach (var e in Index(Path.Combine(directory, $"arc{i}.dat"))) _files.TryAdd(e.Hash, e);
@@ -70,8 +72,17 @@ public sealed class RyoukenData
 
     public byte[]? Read(string path)
     {
+        if (Patch != null && !path.StartsWith("z/") && Raw("z/" + path, true) is byte[] english) return english;
+        return Raw(path);
+    }
+
+    public byte[]? Original(string path) => Raw(path);
+
+    private byte[]? Raw(string path, bool patchOnly = false)
+    {
         byte[] name = ShiftJis.Instance.GetBytes(path);
         if (name.Length == 0 || !_files.TryGetValue(Checksum(name), out var e)) return null;
+        if (patchOnly && e.File != _patchArchive) return null;
         byte[] data = Bytes(e, e.Offset ^ name[name.Length / 2], e.Size ^ name[name.Length / 4]);
         if ((e.Flags & 1) != 0)
         {

@@ -8,64 +8,77 @@ public partial class RyoukenPlayer
 {
     private void ShowConfig(Action back)
     {
-        bool title = _mode != Mode.Game;
+        _scroll = null;
+        if (_touch != null)
+        {
+            ShowTouchConfig(back);
+            return;
+        }
         var root = Screen(_screen);
         Sprite(root, "sys/config/base", 0, 0);
         var page = new Control { Size = _stage.Size, MouseFilter = MouseFilterEnum.Ignore };
         root.AddChild(page);
         var tabs = new TextureButton[4];
+        void Fill()
+        {
+            Clear(page);
+            int p = Math.Clamp(_sys.ConfigPage, 0, 3);
+            for (int i = 0; i < tabs.Length; i++) Select(tabs[i], i == p);
+            FillConfigPage(page, p, back);
+            FocusFirst(page);
+        }
+        ConfigNavigation(root, tabs, back, Fill);
+        Fill();
+    }
+
+    private TextureButton[] ConfigNavigation(Control root, TextureButton[] tabs, Action back, Action fill)
+    {
+        bool title = _mode != Mode.Game;
         void Close()
         {
             PopCancel();
             SaveSystem();
             back();
         }
-        void Fill()
-        {
-            Clear(page);
-            int p = Math.Clamp(_sys.ConfigPage, 0, 3);
-            for (int i = 0; i < tabs.Length; i++) Select(tabs[i], i == p);
-            Sprite(page, $"sys/config/fore{p}", 0, 0);
-            switch (p)
-            {
-                case 0: SystemPage(page); break;
-                case 1: MessagePage(page); break;
-                case 2: SoundPage(page); break;
-                default: VoicePage(page); break;
-            }
-            FocusFirst(page);
-        }
         for (int i = 0; i < 4; i++)
         {
             int index = i;
-            tabs[i] = Button(root, $"sys/config/page{i}", 320 + 155 * i, 16, () => { _sys.ConfigPage = index; Fill(); }, 4);
+            tabs[i] = Button(root, $"sys/config/page{i}", 320 + 155 * i, 16, () => { _sys.ConfigPage = index; fill(); }, 4);
         }
-        Button(root, "sys/config/format", 28, 510, () => Confirm(9, 9, () =>
+        var reset = Button(root, "sys/config/format", 28, 510, () => Confirm(9, 9, () =>
         {
             _sys.ResetConfig();
+            ApplyDisplay(true);
             ApplyConfig();
-            Fill();
+            fill();
         }));
         var save = Button(root, "sys/config/save", 220, 510, () => { PopCancel(); ShowSaves(true, back); });
         var load = Button(root, "sys/config/load", 360, 510, () => { PopCancel(); ShowSaves(false, back); });
         var toTitle = Button(root, _replay != null ? "sys/config/return" : "sys/config/title", 500, 510, ReturnToTitle);
-        Button(root, "sys/config/exit", 640, 510, title ? ExitFromTitle : ExitGame);
-        Button(root, "sys/config/back", 780, 510, Close, 3, "3");
+        var exit = Button(root, "sys/config/exit", 640, 510, title ? ExitFromTitle : ExitGame);
+        var close = Button(root, "sys/config/back", 780, 510, Close, 3, "3");
         if (title || _replay != null) Dim(save);
         if (_replay != null) Dim(load);
         if (title) Dim(toTitle);
         PushCancel(Close);
-        Fill();
+        return new[] { reset, save, load, toTitle, exit, close };
     }
 
-    private void SystemPage(Control page)
+    private void FillConfigPage(Control page, int p, Action back)
     {
-        Radio(page, new[] { "sys/config/screen0", "sys/config/screen1" }, 230, 139, 112,
-            () => _sys.Fullscreen ? 1 : 0, v => { _sys.Fullscreen = v == 1; ApplyConfig(); });
-        Radio(page, new[] { "sys/config/aspect0", "sys/config/aspect1" }, 230, 183, 112, () => _sys.Aspect, v => _sys.Aspect = v);
-        Radio(page, new[] { "sys/config/wall0", "sys/config/wall1", "sys/config/wall2" }, 230, 227, 82, () => _sys.Wall, v => _sys.Wall = v);
-        Radio(page, new[] { "sys/config/cursor0", "sys/config/cursor1", "sys/config/cursor2" }, 230, 270, 82,
-            () => _sys.Cursor, v => { _sys.Cursor = v; ApplyConfig(); });
+        DrawConfigAtlas(page, p);
+        switch (p)
+        {
+            case 0: SystemPage(page, back); break;
+            case 1: MessagePage(page); break;
+            case 2: SoundPage(page); break;
+            default: VoicePage(page); break;
+        }
+    }
+
+    private void SystemPage(Control page, Action back)
+    {
+        DisplayRows(page, back);
         string[] onoff = { "sys/config/onoff0", "sys/config/onoff1" };
         for (int k = 0; k < 3; k++)
         {

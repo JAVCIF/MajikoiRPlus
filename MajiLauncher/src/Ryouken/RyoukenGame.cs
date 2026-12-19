@@ -43,7 +43,15 @@ public partial class RyoukenPlayer
         }
         _readIcon = Sprite(_ui, "sys/window/already", 908, 494);
         _readIcon.Visible = false;
+        if (!Desktop)
+        {
+            foreach (var icon in _modeIcons.Append(_readIcon))
+            {
+                if (icon.Size.X > 52) icon.Scale = Vector2.One * (52 / icon.Size.X);
+            }
+        }
         _clickIcon = Sprite(_ui, "sys/window/icon", 883, 491);
+        _clickIcon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
         _clickIcon.Texture = IconFrame(0);
         _clickIcon.Size = new Vector2(22, 22);
         _clickIcon.Visible = false;
@@ -62,6 +70,11 @@ public partial class RyoukenPlayer
             _barButtons[i] = Button(_bar, "sys/window/" + art, BarX[i], i == 12 ? 522 : 518, actions[i]);
             _barButtons[i].FocusMode = FocusModeEnum.None;
         }
+        if (_touch != null)
+        {
+            _bar.Visible = false;
+            BuildTouchBar(actions);
+        }
         _choiceLayer = new Control { Size = _stage.Size, MouseFilter = MouseFilterEnum.Ignore };
         _ui.AddChild(_choiceLayer);
         _window.MouseFilter = MouseFilterEnum.Stop;
@@ -76,7 +89,8 @@ public partial class RyoukenPlayer
     {
         var sheet = Tex("sys/window/icon");
         if (sheet == null) return null;
-        return new AtlasTexture { Atlas = sheet, Region = new Rect2(frame % 3 * 22, frame / 3 * 22, 22, 22) };
+        Vector2 cell = sheet.GetSize() / new Vector2(3, 5);
+        return new AtlasTexture { Atlas = sheet, Region = new Rect2(new Vector2(frame % 3, frame / 3) * cell, cell) };
     }
 
     private void ApplyWindowStyle()
@@ -133,7 +147,7 @@ public partial class RyoukenPlayer
     {
         if (choice >= 0 && _route.State.Choices.Count > 0) _history.Add(With(_route.State.Snapshot()));
         Stop stop;
-        try { stop = _route.Next(choice); }
+        try { stop = _route.Next(choice); Callable.From(() => Prefetch(_route.Lookahead(60))).CallDeferred(); }
         catch (Exception e)
         {
             Failure(e);
@@ -152,6 +166,7 @@ public partial class RyoukenPlayer
                 Render(false);
                 break;
             case Stop.Credits:
+                Achieve("mjrr_001");
                 ShowCredits();
                 break;
             default:
@@ -184,23 +199,57 @@ public partial class RyoukenPlayer
         ShowTitle(false, false);
     }
 
+    private void AnimateCells(TextureRect rect, AtlasTexture cell, Layer layer)
+    {
+        int frames = Math.Min(layer.Frames, layer.Cols * layer.Rows);
+        Vector2 size = cell.Region.Size;
+        int frame = 0;
+        var timer = new Timer { WaitTime = layer.FrameMs / 1000.0, Autostart = true };
+        timer.Timeout += () =>
+        {
+            frame++;
+            if (frame >= frames)
+            {
+                if (!layer.Loop) { timer.Stop(); return; }
+                frame = 0;
+            }
+            cell.Region = new Rect2(new Vector2(frame % layer.Cols, frame / layer.Cols) * size, size);
+        };
+        rect.AddChild(timer);
+    }
+
     private void Render(bool fresh)
     {
         var state = _route.State;
         Clear(_art);
-        foreach (var (id, layer) in state.Layers.OrderBy(item => item.Key == 0 ? 0 : item.Key < 1000 ? 1 : 2000 - item.Key))
+        foreach (var (id, layer) in state.Layers
+            .OrderByDescending(item => item.Key == 0 ? 16 : item.Value.Order)
+            .ThenByDescending(item => item.Key == 0 ? 998 : item.Key < 1000 ? 920 + item.Key - 100 : 900 + item.Key - 1000))
         {
             var texture = Tex(layer.Path);
             if (texture == null) continue;
-            Vector2 pos = new Vector2(layer.X, layer.Y) - texture.GetSize() * new Vector2(layer.AX, layer.AY) / 2;
+            var scale = new Vector2(layer.W, layer.H) / 100f;
+            if (scale.X <= 0 || scale.Y <= 0) scale = Vector2.One;
+            Texture2D shown = texture;
+            AtlasTexture? cell = null;
+            if (layer.Cols * layer.Rows > 1)
+            {
+                Vector2 cellSize = texture.GetSize() / new Vector2(layer.Cols, layer.Rows);
+                shown = cell = new AtlasTexture { Atlas = texture, Region = new Rect2(Vector2.Zero, cellSize) };
+            }
+            Vector2 size = shown.GetSize() * scale;
+            Vector2 pos = new Vector2(layer.X, layer.Y) - size * new Vector2(layer.AX, layer.AY) / 2;
             if (id is >= 100 and < 1000) pos.Y = layer.Y;
             else if (id == 0)
             {
-                Vector2 spare = texture.GetSize() - _stage.Size;
+                Vector2 spare = size - _stage.Size;
                 if (spare.X >= 0) pos.X = -spare.X * Math.Clamp(layer.X / 960f, 0, 1);
                 if (spare.Y >= 0) pos.Y = -spare.Y * Math.Clamp(layer.Y / 540f, 0, 1);
             }
-            _art.AddChild(new TextureRect { Texture = texture, Position = pos, MouseFilter = MouseFilterEnum.Ignore });
+            var rect = new TextureRect { Texture = shown, Position = pos, Scale = scale, MouseFilter = MouseFilterEnum.Ignore };
+            if (layer.Blend == 2) rect.Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
+            _art.AddChild(rect);
+            if (cell != null && layer.Frames > 1) AnimateCells(rect, cell, layer);
         }
         Music(state.Music);
         if (fresh) foreach (var (index, sound) in _route.Sounds) Play(_effects[index], sound.Path, sound.Loop);
@@ -217,6 +266,7 @@ public partial class RyoukenPlayer
         _text.VisibleCharacters = _typing ? 0 : -1;
         _charTimer = 0;
         if (fresh && !_skip) Speak(line);
+        if (fresh) AchievementLine(line);
         if (line != null && line.Index >= 0) _sys.Read.Add(line.Index);
         _waitTimer = 0;
         _hidden = false;
@@ -266,7 +316,7 @@ public partial class RyoukenPlayer
                 button = Button(_choiceLayer, "sys/window/selectbar", 480 - barW / 2, y, () => Choose(index));
                 bool seen = _sys.Seen.Contains("choice:" + option.Label);
                 int size = Px(28, 22);
-                var label = Text(button, option.Text, 0, (barH - size) / 2 - 3, size, seen ? new Color("#c0c0c0") : Colors.White,
+                var label = Text(button, option.Text, 0, (barH - size) / 2 - 3, size, seen ? new Color(1f, 0.92f, 0.3f) : Colors.White,
                     Colors.Black, HorizontalAlignment.Center, barW);
                 label.Position = new Vector2(0, label.Position.Y);
             }
@@ -279,6 +329,7 @@ public partial class RyoukenPlayer
     {
         var option = _route.State.Choices[index];
         _sys.Seen.Add("choice:" + option.Label);
+        AchievementKey("choice:" + option.Label);
         Clear(_choiceLayer);
         Step(index);
     }
@@ -319,6 +370,12 @@ public partial class RyoukenPlayer
     private bool GameInput(InputEvent e)
     {
         if (_route == null) return false;
+        if (_touchOpen)
+        {
+            if (!IsBack(e) && !IsAccept(e)) return false;
+            CloseTouchBar();
+            return true;
+        }
         bool choosing = _route.State.Choices.Count > 0;
         bool accept = IsAccept(e) || IsMouse(e, MouseButton.WheelDown);
         bool hide = IsBack(e) || IsMouse(e, MouseButton.Middle) || IsKey(e, Key.Space);
@@ -467,6 +524,7 @@ public partial class RyoukenPlayer
     private void UpdateModeIcons()
     {
         if (_modeIcons[0] == null) return;
+        RefreshTouchModes();
         _modeIcons[0].Visible = _auto && _sys.ModeView;
         _modeIcons[1].Visible = _skip && !_jump && _sys.ModeView;
         _modeIcons[2].Visible = _jump && _sys.ModeView;
@@ -487,6 +545,7 @@ public partial class RyoukenPlayer
             StopModes();
             _route.State = With(state.Snapshot());
             Render(false);
+            Speak(_route.State.History.LastOrDefault());
         });
     }
 
@@ -505,7 +564,8 @@ public partial class RyoukenPlayer
     private void CaptureShot()
     {
         var image = GetViewport().GetTexture().GetImage();
-        var rect = new Rect2I((Vector2I)(_stage.GlobalPosition), (Vector2I)(_stage.Size * _stage.Scale));
+        var transform = GetViewport().GetFinalTransform() * _stage.GetGlobalTransformWithCanvas();
+        var rect = (Rect2I)(transform * new Rect2(Vector2.Zero, _stage.Size));
         rect = rect.Intersection(new Rect2I(Vector2I.Zero, image.GetSize()));
         if (rect.Size.X <= 0 || rect.Size.Y <= 0) { _shot = null; return; }
         _shot = image.GetRegion(rect);
@@ -541,7 +601,7 @@ public partial class RyoukenPlayer
     {
         _replay = null;
         _route.Replay = null;
-        if (state.Key >= 0) state.Position = _route.Resolve(state.Key);
+        _route.Localize(state);
         _route.State = state;
         _route.Sounds.Clear();
         _history.Clear();

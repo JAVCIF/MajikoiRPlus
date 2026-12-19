@@ -6,7 +6,8 @@ using System.Text.RegularExpressions;
 
 namespace MajiRemake.Ryouken;
 
-internal sealed record Layer(string Path, int X, int Y, int AX = 1, int AY = 1);
+internal sealed record Layer(string Path, int X, int Y, int AX = 1, int AY = 1, int W = 100, int H = 100,
+    int Cols = 1, int Rows = 1, int Blend = 1, int Frames = 0, int FrameMs = 16, bool Loop = true, int Order = 5);
 internal sealed record Option(string Text, string Label, string Image = "", int X = 0, int Y = 0);
 internal sealed record Line(string Speaker, string Text, string[] Voices, int Index = -1);
 
@@ -96,6 +97,8 @@ internal sealed class Route
         LastLine = -1;
     }
 
+    private const string BgWidth = "@bg.w", BgHeight = "@bg.h";
+
     private int Value(string s) => int.TryParse(s, out int n) ? n : State.Flags.GetValueOrDefault(s);
 
     private bool Test(string expr)
@@ -139,6 +142,70 @@ internal sealed class Route
         return list;
     }
 
+    private static Line Dialogue(string line, int key)
+    {
+        int end = line.StartsWith('【') ? line.IndexOf('】') : -1;
+        string[] names = end < 0 ? new[] { "" } : line[1..end].Split(',');
+        string speaker = names[0];
+        int at = speaker.IndexOf('@');
+        if (at >= 0) speaker = speaker[(at + 1)..];
+        string[] voices = names.Skip(1).Where(v => v.Length >= 4).Select(v => $"vo/{v[1..4]}/{v}.ogg").ToArray();
+        return new Line(speaker, line[(end + 1)..].Replace("[n]", "\n"), voices, key);
+    }
+
+    public void Localize(RouteState state)
+    {
+        if (state.Key >= 0) state.Position = Resolve(state.Key);
+        for (int i = 0; i < state.History.Count; i++)
+        {
+            int key = state.History[i].Index;
+            if (key < 0) continue;
+            int index = Resolve(key);
+            if (index >= _lines.Count) continue;
+            string line = _lines[index];
+            if (line.StartsWith("if(")) line = line[(line.IndexOf(')') + 1)..].Trim();
+            if (line.Length > 0 && !char.IsAsciiLetter(line[0])) state.History[i] = Dialogue(line, key);
+        }
+        if (state.Choices.Count == 0 || state.Position <= 0 || state.Position > _lines.Count) return;
+        var options = Options(_lines[state.Position - 1]);
+        if (options.Select(o => o.Label).SequenceEqual(state.Choices.Select(o => o.Label))) state.Choices = options;
+    }
+
+    public List<string> Lookahead(int count)
+    {
+        var paths = new List<string>();
+        for (int i = State.Position; i < _lines.Count && i < State.Position + count; i++)
+        {
+            string line = _lines[i];
+            if (line.StartsWith("if(")) line = line[(line.IndexOf(')') + 1)..].Trim();
+            int space = line.IndexOf(' ');
+            if (space < 0 || line.Length == 0 || !char.IsAsciiLetter(line[0])) continue;
+            string op = line[..space];
+            string[] fields = line[(space + 1)..].Split(',', StringSplitOptions.TrimEntries);
+            string Part(int f) => fields.ElementAtOrDefault(f)?.Split('@')[0] ?? "";
+            switch (op)
+            {
+                case "BG": case "EV": case "EV.C": case "EV3": case "EV3.C":
+                {
+                    string name = Part(op.StartsWith("EV3") ? 1 : 0);
+                    if (name.Length == 0) break;
+                    paths.Add($"{(op == "BG" && !name.StartsWith("EV_") ? "bg" : "ev")}/{name}.tlg");
+                    break;
+                }
+                case "ST": case "ST0":
+                {
+                    string name = Part(op == "ST" ? 0 : 1);
+                    if (name.Length >= 5) paths.Add($"st/{name[1..4]}{name[^1]}/{name}.tlg");
+                    break;
+                }
+                case "CG": case "CGS":
+                    if (Part(1).Length > 0) paths.Add(Part(1) + ".tlg");
+                    break;
+            }
+        }
+        return paths;
+    }
+
     public Stop Next(int choice = -1)
     {
         if (State.Choices.Count > 0)
@@ -162,13 +229,7 @@ internal sealed class Route
             if (line.Length == 0) continue;
             if (!char.IsAsciiLetter(line[0]))
             {
-                int end = line.StartsWith('【') ? line.IndexOf('】') : -1;
-                string[] names = end < 0 ? new[] { "" } : line[1..end].Split(',');
-                string speaker = names[0];
-                int at = speaker.IndexOf('@');
-                if (at >= 0) speaker = speaker[(at + 1)..];
-                string[] voices = names.Skip(1).Where(v => v.Length >= 4).Select(v => $"vo/{v[1..4]}/{v}.ogg").ToArray();
-                State.History.Add(new Line(speaker, line[(end + 1)..].Replace("[n]", "\n"), voices, Key(index)));
+                State.History.Add(Dialogue(line, Key(index)));
                 if (State.History.Count > 150) State.History.RemoveAt(0);
                 LastLine = index;
                 return Stop.Text;
@@ -219,7 +280,8 @@ internal sealed class Route
                     if (!op.EndsWith(".C") && Number(i + 1, 0, 1) == 0) layers.Clear();
                     string folder = op == "BG" ? "bg" : "ev";
                     if (folder == "bg" && Part(i).StartsWith("EV_")) folder = "ev";
-                    layers[0] = new Layer($"{folder}/{Part(i)}.tlg", Number(i + 3, 480), Number(i + 3, 270, 1));
+                    layers[0] = new Layer($"{folder}/{Part(i)}.tlg", Number(i + 3, 480), Number(i + 3, 270, 1),
+                        W: State.Flags.GetValueOrDefault(BgWidth, 100), H: State.Flags.GetValueOrDefault(BgHeight, 100));
                     if (folder == "ev") Unlock?.Invoke(Part(i));
                     break;
                 }
@@ -232,14 +294,36 @@ internal sealed class Route
                     int slot = 100 + (i == 0 ? int.Parse(id) : Number(0));
                     int x = Number(i + 2, layers.GetValueOrDefault(slot)?.X ?? 480);
                     layers.Remove(slot);
-                    layers[slot] = new Layer($"st/{id}{name[^1]}/{name}.tlg", x, Number(i + 2, 0, 1));
+                    layers[slot] = new Layer($"st/{id}{name[^1]}/{name}.tlg", x, Number(i + 2, 0, 1), Order: Number(i + 2, 5, 3));
                     break;
                 }
                 case "CG": case "CGS":
                 {
                     string path = Part(1);
-                    layers[1000 + Number(0)] = new Layer(path + ".tlg", Number(3, 480), Number(3, 270, 1), Number(6, 1), Number(6, 1, 1));
+                    layers[1000 + Number(0)] = new Layer(path + ".tlg", Number(3, 480), Number(3, 270, 1), Number(6, 1), Number(6, 1, 1),
+                        Cols: Math.Max(1, Number(1, 1, 3)), Rows: Math.Max(1, Number(1, 1, 4)), Blend: Number(1, 1, 2), Order: Number(3, 5, 3));
                     if (path.StartsWith("ev/")) Unlock?.Invoke(path[3..]);
+                    break;
+                }
+                case "BG.WH": case "EV.WH":
+                {
+                    int w = Number(1, 100), h = Number(2, 100);
+                    State.Flags[BgWidth] = w;
+                    State.Flags[BgHeight] = h;
+                    if (layers.TryGetValue(0, out var bg)) layers[0] = bg with { W = w, H = h };
+                    break;
+                }
+                case "CG.CL":
+                {
+                    int slot = 1000 + Number(0);
+                    if (layers.TryGetValue(slot, out var l))
+                        layers[slot] = l with { Frames = Number(1), FrameMs = Math.Max(1, Number(2, 16)), Loop = Number(3) == 0 };
+                    break;
+                }
+                case "CG.WH": case "ST.WH":
+                {
+                    int slot = (op == "ST.WH" ? 100 : 1000) + Number(0);
+                    if (layers.TryGetValue(slot, out var l)) layers[slot] = l with { W = Number(2, 100), H = Number(3, 100) };
                     break;
                 }
                 case "ST.XY": case "CG.XY": case "BG.XY":
