@@ -2133,6 +2133,8 @@ public partial class ScenePlayer : Control, INexasHost
         return plate;
     }
 
+    private static readonly Color PickedChoiceColor = new(1f, 0.92f, 0.3f);
+
     private BuiltinResult ShowChoices()
     {
         AchievementChoice();
@@ -2144,6 +2146,7 @@ public partial class ScenePlayer : Control, INexasHost
             child.QueueFree();
         }
 
+        string choicePoint = _vm == null ? "" : $"{System.IO.Path.GetFileNameWithoutExtension(_vm.ScriptName)}:{_vm.InstructionPointer}:";
         float width = 560;
         if (_originalGame)
         {
@@ -2211,6 +2214,11 @@ public partial class ScenePlayer : Control, INexasHost
                 label.AddThemeFontSizeOverride("font_size", fitted);
             }
 
+            if (choicePoint.Length > 0 && _system.PickedChoices.Contains(choicePoint + picked))
+            {
+                label.AddThemeColorOverride("font_color", PickedChoiceColor);
+            }
+
             choice.AddChild(label);
             choice.MouseEntered += () => lit.Visible = true;
             choice.MouseExited += () => lit.Visible = false;
@@ -2219,6 +2227,11 @@ public partial class ScenePlayer : Control, INexasHost
                 if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
                 {
                     choice.AcceptEvent();
+                    if (choicePoint.Length > 0 && _system.PickedChoices.Add(choicePoint + picked))
+                    {
+                        MarkSystemDirty();
+                    }
+
                     _choiceBox.Visible = false;
                     _vm?.Resume(ScriptValue.Of(picked));
                 }

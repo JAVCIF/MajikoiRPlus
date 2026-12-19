@@ -22,6 +22,7 @@ public partial class ScenePlayer
         public HashSet<string> SeenImages { get; set; } = new();
         public HashSet<string> PlayedScripts { get; set; } = new();
         public HashSet<int> HeardBgm { get; set; } = new();
+        public HashSet<string> PickedChoices { get; set; } = new();
         public Dictionary<int, int> Config { get; set; } = new();
 
         public Dictionary<int, Dictionary<int, int>> Arrays { get; set; } = new();
