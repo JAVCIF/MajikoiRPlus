@@ -52,7 +52,7 @@ public partial class ScenePlayer
         }
     }
 
-    private static string AspectName(Vector2I size)
+    internal static string AspectName(Vector2I size)
     {
         float ratio = (float)size.X / size.Y;
         foreach (var (w, h) in new[] { (4, 3), (16, 9), (16, 10), (21, 9), (32, 9) })
@@ -104,15 +104,16 @@ public partial class ScenePlayer
         }
     }
 
-    private static Vector2I[] WindowSizeChoices(Window host)
+    internal static Vector2I[] WindowSizeChoices(Window host, bool widescreen = false)
     {
         int monitor = host.CurrentScreen;
         Vector2I screen = DisplayServer.ScreenGetSize(monitor);
         if (screen.X <= 0 || screen.Y <= 0) screen = DefaultWindowSize;
         var choices = new HashSet<Vector2I>(WindowSizes) { screen };
+        if (widescreen) choices.UnionWith(new Vector2I[] { new(640, 360), new(960, 540) });
         if (OperatingSystem.IsWindows())
             choices.UnionWith(WindowsModes.ForScreen(DisplayServer.ScreenGetPosition(monitor) + screen / 2));
-        choices.RemoveWhere(size => size.X > screen.X || size.Y > screen.Y || size.X < 640 || size.Y < 480);
+        choices.RemoveWhere(size => size.X > screen.X || size.Y > screen.Y || size.X < 640 || size.Y < (widescreen ? 360 : 480));
         if (choices.Count == 0) choices.Add(screen);
         var sorted = new List<Vector2I>(choices);
         sorted.Sort((a, b) => a.X != b.X ? a.X.CompareTo(b.X) : a.Y.CompareTo(b.Y));

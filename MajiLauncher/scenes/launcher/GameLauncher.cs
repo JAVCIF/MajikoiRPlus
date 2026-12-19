@@ -1481,7 +1481,7 @@ public partial class GameLauncher : Control
         heading.VerticalAlignment = VerticalAlignment.Center;
         folderHeader.AddChild(heading);
         Button browse = MakeButton(T("Browse…", "参照…"), new Vector2(120, 36));
-        browse.TooltipText = T("Choose a folder to scan or a Majikoi! R PS3 ISO.", "フォルダーまたはまじこい！ＲのPS3 ISOを選択します。");
+        browse.TooltipText = T("Choose a folder to scan for every Majikoi game and the Majikoi! R PS3 ISO.", "すべてのまじこいゲームとまじこい！ＲのPS3 ISOを探すフォルダーを選択します。");
         browse.Pressed += () => ChooseFolder(browse);
         folderHeader.AddChild(browse);
         column.AddChild(folderHeader);
@@ -1635,10 +1635,10 @@ public partial class GameLauncher : Control
         var dialog = new FileDialog
         {
             FileMode = FileDialog.FileModeEnum.OpenAny,
-            Filters = new[] { "*.iso ; PS3 ISO" },
+            Filters = new[] { "* ; " + T("All Majikoi game files", "すべてのまじこいゲームファイル"), "*.iso ; PS3 ISO" },
             Access = FileDialog.AccessEnum.Filesystem,
             UseNativeDialog = false,
-            Title = T("Choose a folder or Majikoi! R ISO", "フォルダーまたはまじこい！ＲのISOを選択"),
+            Title = T("Choose a folder to scan, a game file, or a Majikoi! R ISO", "検索するフォルダー、ゲームファイル、またはまじこい！ＲのISOを選択"),
         };
         string? initial = _lastBrowseFolder ?? GameSources.FirstOrDefault(e => e.Directory != null)?.Directory?.GetBaseDir();
         if (initial != null && DirAccess.DirExistsAbsolute(initial))
