@@ -2254,6 +2254,10 @@ public partial class ScenePlayer : Control, INexasHost
         if (stream == null)
         {
             Log($"missing BGM {number}");
+            // Fork: si la pista nueva no carga, no dejar sonando la anterior (p. ej. la del título).
+            EffectTween(_bgm, "volume_db", 0);
+            _bgm.Stop();
+            _bgm.Stream = null;
             return;
         }
 

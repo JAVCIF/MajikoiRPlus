@@ -7,7 +7,9 @@ namespace MajiRemake.Launch;
 
 public partial class GameLauncher
 {
-    private const string ReleaseApi = "https://api.github.com/repos/adarec1994/Maji-Remake/releases/latest";
+    // Fork: actualizador desactivado hasta tener releases propias (y verificación de integridad).
+    // Para activarlo, poner aquí la API de releases del repo propio.
+    private const string ReleaseApi = "";
     private const string UpdateZip = "user://update_download.zip";
 
     private Button? _update;
@@ -31,7 +33,7 @@ public partial class GameLauncher
         _update.Visible = false;
         _update.Pressed += StartUpdate;
         _stage.AddChild(_update);
-        if (!OS.HasFeature("editor"))
+        if (!OS.HasFeature("editor") && ReleaseApi.Length > 0)
         {
             CheckForUpdate();
         }
