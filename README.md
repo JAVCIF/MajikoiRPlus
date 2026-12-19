@@ -37,3 +37,7 @@ Finally, OG Majikoi is missing H-scenes. Sorry guys, I'm not rich. I have the st
 2. Browse to the folder with your game installations
 ![Installation_3.png](Images/Installation_3.png)
 3. The launcher scans all subfolders and saves the games it finds. Close Settings, select a game and click **Play**.
+
+## Credits
+Daybreak Translations
+Majitranslations
