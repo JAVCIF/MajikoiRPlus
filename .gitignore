@@ -20,3 +20,8 @@
 /MajiLauncher/MajiLauncher-Android.sh
 /MajiLauncher/MajiLauncher-Linux.sh
 MajiLauncher/MajiLauncher_Linu_x86_64.zip
+
+# Paquetes de terceros (parches/recursos de los juegos): no se redistribuyen
+/MajiLauncher/lang/**/*.pac
+/MajiLauncher/mahjong/*.pac
+/MajiLauncher/cardbattle/*.pac
