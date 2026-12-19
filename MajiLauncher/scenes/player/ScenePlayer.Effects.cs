@@ -139,7 +139,13 @@ public partial class ScenePlayer
     private BuiltinResult WaitScreenEffects()
     {
         var running = new List<Tween>();
-        foreach (Node node in new Node[] { _fade, _flash, _spin, _layers })
+        var nodes = new List<Node> { _fade, _flash, _spin, _layers };
+        if (_warpScreen != null)
+        {
+            nodes.Add(_warpScreen);
+        }
+
+        foreach (Node node in nodes)
         {
             ulong id = node.GetInstanceId();
             foreach (var (key, tween) in _effectTweens)

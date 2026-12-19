@@ -23,6 +23,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void RestartPlayer()
     {
+        LaunchDirectory ??= _gameDirectory;
         if (!InGameWindow)
         {
             GetTree().ReloadCurrentScene();
@@ -205,13 +206,9 @@ public partial class ScenePlayer : Control, INexasHost
         {
             BeginGame(launch);
         }
-        else if (FileAccess.FileExists(ResumeFile) && last != null && games.Exists(game => game.Directory == last))
+        else if (last != null && games.Exists(game => game.Directory == last))
         {
             BeginGame(last);
-        }
-        else if (games.Count > 1 && !FileAccess.FileExists(RunFile) && !FileAccess.FileExists(ResumeFile))
-        {
-            ShowGamePicker(games);
         }
         else
         {
@@ -479,6 +476,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         UpdateNmvLayers(delta);
         UpdateShakes(delta);
+        UpdateWarps(delta);
         UpdateOriginalLayers(delta);
         bool skipping = Skipping;
         if (_waitingEffects)
@@ -1352,6 +1350,7 @@ public partial class ScenePlayer : Control, INexasHost
         _layers.Scale = Vector2.One;
         _layers.Position = Vector2.Zero;
         ResetScreenTurn();
+        ResetWarps();
         _layers.Modulate = Colors.White;
         _flash.Color = new Color(1, 1, 1, 0);
         foreach (var shake in _shakes)
