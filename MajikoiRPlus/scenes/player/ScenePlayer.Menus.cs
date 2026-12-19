@@ -498,6 +498,10 @@ public partial class ScenePlayer
         public string OgFile { get; set; } = "";
         public int[]? OgRegisters { get; set; }
         public SelectState? OgSelect { get; set; }
+
+        // Fork: SE en bucle activos (canal -> archivo) y si el mensaje era texto libre.
+        public Dictionary<string, string>? LoopSe { get; set; }
+        public bool FreeText { get; set; }
     }
 
     private readonly Dictionary<int, (string File, bool Nmv, int Mode)> _layerFiles = new();
@@ -529,6 +533,8 @@ public partial class ScenePlayer
             CameraY = _layers.Position.Y,
             Fade = _fade.Modulate.A,
             Bgm = _bgmNumber,
+            LoopSe = CaptureLoopSe(),
+            FreeText = _freeText,
             Name = _shownName,
             NameKey = _shownNameKey,
             Text = _shownText,
@@ -668,6 +674,8 @@ public partial class ScenePlayer
             _bgmNumber = -1;
         }
 
+        RestoreLoopSe(data.LoopSe);
+
         if (data.OgSelect is SelectState select)
         {
             _ogSelect = new SelectState
@@ -683,7 +691,7 @@ public partial class ScenePlayer
         _speaker = data.Name;
         _speakerKey = data.NameKey;
         _restoring = true;
-        ShowMessage(-1, data.Text);
+        ShowMessage(-1, data.Text, data.FreeText ? FreeTextMode : 0);
         _restoring = false;
         MarkBacklogPoint(data);
         _lastMessagePoint = data;

@@ -28,7 +28,63 @@ public partial class ScenePlayer
     private static readonly Regex FreeTextSize = new(@"^@s(\d{2})", RegexOptions.Compiled);
 
     private bool _freeText;
+    private bool _messageBegun;
     private Control? _aRules;
+
+    // SE en bucle activos por canal, para restaurarlos al cargar o saltar a un punto anterior.
+    private readonly System.Collections.Generic.Dictionary<int, string> _loopSe = new();
+
+    private void TrackLoopSe(int channel, string name, bool loop)
+    {
+        if (loop && name.Length > 0)
+        {
+            _loopSe[channel] = name;
+        }
+        else
+        {
+            _loopSe.Remove(channel);
+        }
+    }
+
+    private System.Collections.Generic.Dictionary<string, string>? CaptureLoopSe()
+    {
+        if (_loopSe.Count == 0)
+        {
+            return null;
+        }
+
+        var copy = new System.Collections.Generic.Dictionary<string, string>();
+        foreach (var (channel, name) in _loopSe)
+        {
+            copy[channel.ToString(System.Globalization.CultureInfo.InvariantCulture)] = name;
+        }
+
+        return copy;
+    }
+
+    private void RestoreLoopSe(System.Collections.Generic.Dictionary<string, string>? saved)
+    {
+        foreach (AudioStreamPlayer player in _se.Values)
+        {
+            EffectTween(player, "volume_db", 0);
+            player.Stop();
+        }
+
+        _loopSe.Clear();
+        if (saved == null)
+        {
+            return;
+        }
+
+        foreach (var (key, name) in saved)
+        {
+            if (int.TryParse(key, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int channel))
+            {
+                PlaySe(channel, name, true);
+                _loopSe[channel] = name;
+            }
+        }
+    }
 
     // Diseño "A-4" en inglés/español: A-4, A-5 (no A-Plus, que tiene su propio ajuste).
     private bool AStyleText => !_originalGame && _a4Game && !_plusGame && UseGrisaia;

@@ -774,6 +774,7 @@ public partial class ScenePlayer : Control, INexasHost
                 SetSpeakerName(Str(a, 0));
                 return BuiltinResult.Continue;
             case Builtins.BeginMessage:
+                _messageBegun = true;
                 return BuiltinResult.Continue;
             case Builtins.ShowMessage:
                 if (Str(a, 2).Length > 0)
@@ -781,10 +782,13 @@ public partial class ScenePlayer : Control, INexasHost
                     SetSpeakerName(Str(a, 2));
                 }
 
-                ShowMessage(Int(a, 1), Str(a, 3), Int(a, 0));
+                // Fork: el primer argumento NO es un modo de ventana (arrastra valores del script).
+                // Un mensaje sin BeginMessage previo se muestra sin ventana: texto libre centrado.
+                ShowMessage(Int(a, 1), Str(a, 3), AStyleText && !_messageBegun ? FreeTextMode : 0);
                 _waitingClick = true;
                 return BuiltinResult.Wait;
             case Builtins.CloseMessage:
+                _messageBegun = false;
                 CloseMessageWindow();
                 return BuiltinResult.Continue;
 
@@ -830,8 +834,10 @@ public partial class ScenePlayer : Control, INexasHost
                 return BuiltinResult.Continue;
             case Builtins.SePlay:
                 PlaySe(Int(a, 0), Str(a, 1), Int(a, 2) != 0);
+                TrackLoopSe(Int(a, 0), Str(a, 1), Int(a, 2) != 0);
                 return BuiltinResult.Continue;
             case Builtins.SeStop:
+                TrackLoopSe(Int(a, 0), "", false);
                 if (_se.TryGetValue(Int(a, 0), out AudioStreamPlayer? se))
                 {
                     FadeOut(se, Int(a, 1));
