@@ -118,6 +118,16 @@ internal static class Tlg
         _ => (r+2*b,g+2*b,b)
     };
 
+    public static bool Size(byte[] data, out int width, out int height)
+    {
+        int at = data.AsSpan().StartsWith("TLG0"u8) ? 15 : 0;
+        width = height = 0;
+        if (data.Length < at + 23 || !data.AsSpan(at, 11).SequenceEqual("TLG6.0\0raw\u001a"u8)) return false;
+        width = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(at + 15));
+        height = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(at + 19));
+        return width > 0 && height > 0;
+    }
+
     public static byte[] Decode(byte[] data, out int width, out int height)
     {
         using var reader = new BinaryReader(new MemoryStream(data));
