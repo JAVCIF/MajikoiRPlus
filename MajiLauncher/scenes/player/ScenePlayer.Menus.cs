@@ -318,29 +318,47 @@ public partial class ScenePlayer
     {
         _typing = true;
         _typed = 0;
-        _messageText.VisibleCharacters = 0;
+        SetTypedCharacters(0);
         _autoWait = 0;
     }
 
     private void FinishTyping()
     {
         _typing = false;
-        _messageText.VisibleCharacters = -1;
+        _typeStops.Clear();
+        _stopReached = false;
+        SetTypedCharacters(-1);
     }
 
     private void UpdateTextAndModes(double delta)
     {
         if (_typing)
         {
-            _typed += delta * TypeSpeed;
-            int total = _messageText.GetTotalCharacterCount();
-            if (_typed >= total)
+            UpdateTypeStop(delta);
+            if (!_stopReached)
+            {
+                _typed += delta * TypeSpeed;
+            }
+
+            int limit = TypeLimit;
+            if (_typeStops.Count == 0 && _typed >= limit)
             {
                 FinishTyping();
             }
+            else if (_typeStops.Count > 0 && _typed >= limit)
+            {
+                _typed = limit;
+                SetTypedCharacters(limit);
+                if (!_stopReached)
+                {
+                    _stopReached = true;
+                    _stopWait = 0;
+                    _clickIcon.Visible = _typeStops[0].Wait < 0;
+                }
+            }
             else
             {
-                _messageText.VisibleCharacters = (int)_typed;
+                SetTypedCharacters((int)_typed);
             }
         }
 
@@ -352,6 +370,7 @@ public partial class ScenePlayer
         bool read = _system.Read.Contains(_currentReadKey);
         if ((_skipMode || _skipToChoice) && (read || (!_skipToChoice && (!SkipReadOnly || _skipAll))))
         {
+            _messageContinues = _continueLine;
             FinishTyping();
             _autoWait += delta;
             if (_autoWait >= Math.Max(0.016, (100 - ConfigValue(RowSkipSpeed, 80)) / 400.0))
@@ -365,6 +384,22 @@ public partial class ScenePlayer
         if ((_skipMode || _skipToChoice) && !read && (_skipToChoice || (SkipReadOnly && !_skipAll)))
         {
             SetSkipMode(false);
+        }
+
+        if (UpdateContinueLine(delta))
+        {
+            return;
+        }
+
+        if (_autoContinue && !_typing && !_voice.Playing)
+        {
+            _autoWait += delta;
+            if (_autoWait >= 0.35)
+            {
+                Advance();
+            }
+
+            return;
         }
 
         if (_autoMode && !_typing && !_voice.Playing)

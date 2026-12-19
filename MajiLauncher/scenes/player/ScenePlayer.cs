@@ -41,6 +41,7 @@ public partial class ScenePlayer : Control, INexasHost
     private const string BootScript = "System.bin";
     private static readonly Vector2 Screen = new(800, 600);
     private static readonly Regex VoiceTag = new(@"@v([A-Za-z0-9_]+)", RegexOptions.Compiled);
+    private static readonly Regex ContinuationEnd = new(@"(@[wt][0-9]{1,4})*@k\s*$", RegexOptions.Compiled);
 
     private GameData? _game;
     private NexasVm? _vm;
@@ -606,7 +607,7 @@ public partial class ScenePlayer : Control, INexasHost
 
             if (mouseButton.ButtonIndex is MouseButton.Left or MouseButton.WheelDown && _waitingClick && _typing)
             {
-                FinishTyping();
+                TypingClick();
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -687,6 +688,14 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
+        if (_typing && _typeStops.Count > 0 && !_skipMode && !_skipToChoice)
+        {
+            TypingClick();
+            return;
+        }
+
+        _messageContinues = _continueLine;
+        _continueLine = false;
         CaptureScreen();
         if (_currentReadKey.Length > 0 && _system.Read.Add(_currentReadKey))
         {
@@ -1954,20 +1963,46 @@ public partial class ScenePlayer : Control, INexasHost
     private void ShowMessage(int faceStand, string raw)
     {
         AchievementMessage(raw);
+        bool append = _messageContinues && _window.Visible && _shownRaw.Length > 0;
+        _messageContinues = false;
+        int shownBefore = append ? TypedTotal : 0;
         Match voice = VoiceTag.Match(raw);
-        _lastVoice = voice.Success ? voice.Groups[1].Value : "";
+        if (!append || voice.Success)
+        {
+            _lastVoice = voice.Success ? voice.Groups[1].Value : "";
+        }
+
         if (voice.Success)
         {
             PlayVoice(_lastVoice);
         }
 
+        if (append)
+        {
+            raw = ContinuationEnd.Replace(_shownRaw, "") + raw;
+            if (_speaker.Length == 0)
+            {
+                _speaker = _shownName;
+                _speakerKey = _shownNameKey;
+            }
+        }
+
+        _shownRaw = raw;
         string text = NexasScript.CleanText(raw);
         _messageText.Text = text;
         _shownText = text;
         _shownName = _speaker;
         _shownNameKey = _speakerKey;
         _currentReadKey = _vm != null ? $"{_vm.ScriptName}:{_vm.InstructionPointer}" : "";
-        RecordMessage(_speaker, text, _lastVoice);
+        if (append && _backlog.Count > 0)
+        {
+            _backlog[^1] = new LogEntry(_speaker, text, _backlog[^1].Voice) { Point = _backlog[^1].Point };
+        }
+        else
+        {
+            RecordMessage(_speaker, text, _lastVoice);
+        }
+
         _windowHidden = false;
         StartTyping();
         _nameText.Text = _speaker;
@@ -1987,6 +2022,13 @@ public partial class ScenePlayer : Control, INexasHost
             StyleOriginalMessage(color);
         }
 
+        ApplyOriginalMarkup(raw);
+        if (shownBefore > 0)
+        {
+            _typed = Math.Min(shownBefore, TypedTotal);
+            SetTypedCharacters((int)_typed);
+        }
+
         SetWindowVisible(true);
         _clickIcon.Visible = true;
         _clickFrame = 0;
@@ -1995,7 +2037,7 @@ public partial class ScenePlayer : Control, INexasHost
         _speakerKey = "";
         SaveData? previousPoint = _lastMessagePoint;
         RememberMessagePoint();
-        if (!_restoring && !ReferenceEquals(previousPoint, _lastMessagePoint))
+        if (!append && !_restoring && !ReferenceEquals(previousPoint, _lastMessagePoint))
         {
             MarkBacklogPoint(_lastMessagePoint);
         }
@@ -2063,6 +2105,8 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void CloseMessageWindow()
     {
+        _messageContinues = false;
+        _shownRaw = "";
         SetWindowVisible(false);
         _messageText.Text = "";
         _nameText.Text = "";
