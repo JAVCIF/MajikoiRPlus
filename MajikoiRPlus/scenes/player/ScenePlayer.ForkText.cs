@@ -1,0 +1,177 @@
+using System;
+using System.Text.RegularExpressions;
+using Godot;
+using MajikoiRPlus.Game;
+
+namespace MajikoiRPlus.Player;
+
+// Fork (Majikoi R+): texto de la serie A reproducido como el motor original.
+// Medidas tomadas de capturas de Majikoi! A-4 en inglés (ventana 800×600):
+//   · letra de 22 px, área de texto de 576 px (system.dat), una línea cada 34 px;
+//   · si una línea no cabe, el mensaje entero se estrecha en horizontal (no se achica la letra);
+//   · sangría colgante de una celda completa tras 「 『 （;
+//   · nombre alineado a la izquierda con el texto;
+//   · renglones (claro + oscuro) bajo cada línea, de x 170 a 756.
+// Modo de texto libre (ShowMessage con modo 112, p. ej. la carta de A-4): texto centrado
+// en pantalla, sin ventana ni nombre, con el tamaño indicado por @sNN.
+public partial class ScenePlayer
+{
+    private const int FreeTextMode = 112;
+    private const float ATextWidth = 576f;
+    private const float ALinePitch = 34f;
+    private const float AMinCondense = 0.7f;
+    private static readonly float[] ARuleOffsets = { 70f, 104f, 138f };
+    private const float ARuleLeft = 170f;
+    private const float ARuleRight = 756f;
+    private static readonly Color ARuleLight = new(1f, 0.988f, 0.808f);
+    private static readonly Color ARuleDark = new(0.475f, 0.459f, 0.416f);
+    private static readonly Regex FreeTextSize = new(@"^@s(\d{2})", RegexOptions.Compiled);
+
+    private bool _freeText;
+    private Control? _aRules;
+
+    // Diseño "A-4" en inglés/español: A-4, A-5 (no A-Plus, que tiene su propio ajuste).
+    private bool AStyleText => !_originalGame && _a4Game && !_plusGame && UseGrisaia;
+
+    private static string HangingIndentFull(string text)
+    {
+        if (text.Length == 0 || text.IndexOf('\n') < 0 || text[0] is not ('「' or '『' or '（'))
+        {
+            return text;
+        }
+
+        string[] lines = text.Split('\n');
+        for (int i = 1; i < lines.Length; i++)
+        {
+            if (lines[i].Length > 0 && !char.IsWhiteSpace(lines[i][0]))
+            {
+                lines[i] = "\u3000" + lines[i];
+            }
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    private void FitAStyleLines()
+    {
+        _messageText.Text = HangingIndentFull(_messageText.Text);
+        Font font = MessageFont;
+        int size = (int)Math.Round(22 * TextScale);
+        float longest = 0;
+        foreach (string line in _messageText.Text.Split('\n'))
+        {
+            longest = Math.Max(longest, font.GetStringSize(line, HorizontalAlignment.Left, -1, size).X);
+        }
+
+        float condense = longest > ATextWidth ? Math.Max(AMinCondense, ATextWidth / longest) : 1f;
+        _messageText.AddThemeFontSizeOverride("font_size", size);
+        _messageText.AddThemeConstantOverride("line_spacing",
+            Math.Max(0, (int)Math.Round(ALinePitch * TextScale) - (int)font.GetHeight(size)));
+        _messageText.Scale = new Vector2(condense, 1f);
+        _messageText.Size = new Vector2(ATextWidth / condense + 2, _messageText.Size.Y);
+
+        _nameText.HorizontalAlignment = HorizontalAlignment.Left;
+        _nameText.Position = new Vector2(_messageText.Position.X, _nameText.Position.Y);
+        _nameText.Size = new Vector2(ATextWidth, _nameText.Size.Y);
+    }
+
+    private void EnsureARules()
+    {
+        if (_aRules != null)
+        {
+            return;
+        }
+
+        _aRules = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        foreach (float y in ARuleOffsets)
+        {
+            _aRules.AddChild(new ColorRect
+            {
+                Color = ARuleLight, Position = new Vector2(ARuleLeft, y), Size = new Vector2(ARuleRight - ARuleLeft, 1),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            });
+            _aRules.AddChild(new ColorRect
+            {
+                Color = ARuleDark, Position = new Vector2(ARuleLeft, y + 1), Size = new Vector2(ARuleRight - ARuleLeft, 1),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            });
+        }
+
+        _stage.AddChild(_aRules);
+        _stage.MoveChild(_aRules, _messageText.GetIndex());
+    }
+
+    // Al principio de ShowMessage, antes de ajustar el texto: si veníamos de texto libre,
+    // volver al cuadro normal.
+    private void PrepareMessageMode(int mode)
+    {
+        if (_freeText && mode != FreeTextMode)
+        {
+            RestoreMessageLayout();
+            _freeText = false;
+        }
+    }
+
+    // Al final de ShowMessage, después de SetWindowVisible(true).
+    private void ApplyMessageMode(int mode, string raw)
+    {
+        if (mode == FreeTextMode && !_originalGame)
+        {
+            ApplyFreeText(raw);
+            _freeText = true;
+        }
+
+        UpdateARules(true);
+    }
+
+    private void UpdateARules(bool windowVisible)
+    {
+        if (AStyleText)
+        {
+            EnsureARules();
+        }
+
+        if (_aRules != null)
+        {
+            _aRules.Position = _window.Position;
+            _aRules.Visible = windowVisible && AStyleText && !_freeText && _window.Visible;
+        }
+    }
+
+    private void ApplyFreeText(string raw)
+    {
+        Match match = FreeTextSize.Match(raw);
+        int size = match.Success ? int.Parse(match.Groups[1].Value) : 34;
+        Font font = MessageFont;
+        _messageText.Scale = Vector2.One;
+        _messageText.Position = Vector2.Zero;
+        _messageText.Size = Screen;
+        _messageText.HorizontalAlignment = HorizontalAlignment.Center;
+        _messageText.VerticalAlignment = VerticalAlignment.Center;
+        _messageText.AddThemeFontSizeOverride("font_size", size);
+        _messageText.AddThemeConstantOverride("line_spacing", Math.Max(0, (int)Math.Round(size * 1.12f) - (int)font.GetHeight(size)));
+        _window.Visible = false;
+        _nameText.Visible = false;
+        _clickIcon.Visible = false;
+    }
+
+    private void RestoreMessageLayout()
+    {
+        _messageText.HorizontalAlignment = HorizontalAlignment.Left;
+        _messageText.VerticalAlignment = VerticalAlignment.Top;
+        _messageText.Scale = Vector2.One;
+        ApplyTextSize();
+        if (_originalGame)
+        {
+            ApplyOriginalLayout();
+        }
+        else if (_a1Game)
+        {
+            ApplyA1Layout();
+        }
+        else
+        {
+            _messageText.Position = WindowAnchor + new Vector2(170, 40);
+        }
+    }
+}

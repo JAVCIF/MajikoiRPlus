@@ -781,7 +781,7 @@ public partial class ScenePlayer : Control, INexasHost
                     SetSpeakerName(Str(a, 2));
                 }
 
-                ShowMessage(Int(a, 1), Str(a, 3));
+                ShowMessage(Int(a, 1), Str(a, 3), Int(a, 0));
                 _waitingClick = true;
                 return BuiltinResult.Wait;
             case Builtins.CloseMessage:
@@ -1092,6 +1092,10 @@ public partial class ScenePlayer : Control, INexasHost
                 return BuiltinResult.Continue;
             case 77:
                 return BuiltinResult.Return(SystemFlag(Int(a, 0)));
+            case Builtins.PreloadImage:
+                // Fork: el script lo usa para comprobar si un archivo existe (p. ej. las voces de
+                // Minato Soft y del título en A-4); sin respuesta las daba por inexistentes.
+                return BuiltinResult.Return(GameFileExists(Str(a, 0)) ? 1 : 0);
         }
 
         if (_unhandled.Add(id))
@@ -1100,6 +1104,19 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         return BuiltinResult.Continue;
+    }
+
+    private bool GameFileExists(string name)
+    {
+        if (_game == null || name.Length == 0)
+        {
+            return false;
+        }
+
+        string leaf = name.Replace('\\', '/');
+        leaf = leaf[(leaf.LastIndexOf('/') + 1)..];
+        return _game.Files.TryResolve(leaf, out _) ||
+               (_gameDirectory != null && Nexas.Pac.GamePath.Exists(_gameDirectory, name));
     }
 
     private static string Str(IReadOnlyList<ScriptValue> a, int i) =>
@@ -2006,8 +2023,9 @@ public partial class ScenePlayer : Control, INexasHost
 
     private static readonly Vector2 WindowAnchor = new(0, 425);
 
-    private void ShowMessage(int faceStand, string raw)
+    private void ShowMessage(int faceStand, string raw, int mode = 0)
     {
+        PrepareMessageMode(mode);
         AchievementMessage(raw);
         Match voice = VoiceTag.Match(raw);
         _lastVoice = voice.Success ? voice.Groups[1].Value : "";
@@ -2031,6 +2049,10 @@ public partial class ScenePlayer : Control, INexasHost
         {
             FitPlusEnglish();
         }
+        else if (AStyleText)
+        {
+            FitAStyleLines();
+        }
         else if (!_originalGame && _system.Language == LanguagePacks.English)
         {
             // Fork: antes en Windows no se ajustaba nada y Godot volvía a partir las líneas
@@ -2052,6 +2074,7 @@ public partial class ScenePlayer : Control, INexasHost
         _clickIcon.Visible = true;
         _clickFrame = 0;
         _clickTime = 0;
+        ApplyMessageMode(mode, raw);
         _speaker = "";
         _speakerKey = "";
         SaveData? previousPoint = _lastMessagePoint;
@@ -2162,7 +2185,13 @@ public partial class ScenePlayer : Control, INexasHost
     {
         _window.Visible = visible;
         _messageText.Visible = visible;
-        _nameText.Visible = visible && _nameText.Text.Length > 0;
+        _nameText.Visible = visible && _nameText.Text.Length > 0 && !_freeText;
+        if (_freeText)
+        {
+            _window.Visible = false;
+        }
+
+        UpdateARules(visible);
         if (!visible)
         {
             _clickIcon.Visible = false;
