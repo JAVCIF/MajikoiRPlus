@@ -502,6 +502,9 @@ public partial class ScenePlayer
         // Fork: SE en bucle activos (canal -> archivo) y si el mensaje era texto libre.
         public Dictionary<string, string>? LoopSe { get; set; }
         public bool FreeText { get; set; }
+
+        // Fork: voz del mensaje, para volver a oírla al cargar o saltar a esta línea.
+        public string Voice { get; set; } = "";
     }
 
     private readonly Dictionary<int, (string File, bool Nmv, int Mode)> _layerFiles = new();
@@ -535,6 +538,7 @@ public partial class ScenePlayer
             Bgm = _bgmNumber,
             LoopSe = CaptureLoopSe(),
             FreeText = _freeText,
+            Voice = _lastVoice,
             Name = _shownName,
             NameKey = _shownNameKey,
             Text = _shownText,
@@ -692,6 +696,11 @@ public partial class ScenePlayer
         _speakerKey = data.NameKey;
         _restoring = true;
         ShowMessage(-1, data.Text, data.FreeText ? FreeTextMode : 0);
+        if (data.Voice.Length > 0)
+        {
+            _lastVoice = data.Voice;
+            PlayVoice(data.Voice);
+        }
         _restoring = false;
         MarkBacklogPoint(data);
         _lastMessagePoint = data;

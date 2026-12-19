@@ -125,13 +125,29 @@ public partial class ScenePlayer
                 voiceHover.Visible = textHover.Visible = false;
             };
 
+            // Fork: toda la columna de la voz reproduce la voz; el resto de la fila salta a la línea.
+            LogEntry clicked = entry;
+            int voiceColumn = layout.X;
             if (entry.Point != null)
             {
-                LogEntry clicked = entry;
                 row.TooltipText = _system.Language == MajikoiRPlus.Game.LanguagePacks.Japanese ? "この行に戻る" : "Go back to this line";
+            }
+
+            if (entry.Point != null || entry.Voice.Length > 0)
+            {
                 row.GuiInput += @event =>
                 {
-                    if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                    if (@event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
+                    {
+                        return;
+                    }
+
+                    if (click.Position.X < voiceColumn && clicked.Voice.Length > 0)
+                    {
+                        row.AcceptEvent();
+                        PlayVoice(clicked.Voice);
+                    }
+                    else if (clicked.Point != null)
                     {
                         row.AcceptEvent();
                         Callable.From(() => JumpToBacklogLine(clicked)).CallDeferred();
