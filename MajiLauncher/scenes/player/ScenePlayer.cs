@@ -1351,6 +1351,7 @@ public partial class ScenePlayer : Control, INexasHost
         EndOriginalWait();
         _layers.Scale = Vector2.One;
         _layers.Position = Vector2.Zero;
+        ResetScreenTurn();
         _layers.Modulate = Colors.White;
         _flash.Color = new Color(1, 1, 1, 0);
         foreach (var shake in _shakes)
@@ -1724,6 +1725,42 @@ public partial class ScenePlayer : Control, INexasHost
         public int Character = -1;
         public readonly Queue<(Vector2 Target, double Seconds, int Mode)> Motions = new();
         public Tween? Motion;
+        public Tween? Fade;
+    }
+
+    private BuiltinResult WaitOriginalStand(int slot)
+    {
+        if (Skipping || Stand(slot) is not { } sprite)
+        {
+            return BuiltinResult.Continue;
+        }
+
+        StandInfo info = Info(sprite);
+        var running = new List<Tween>();
+        foreach (Tween? tween in new[] { info.Motion, info.Fade })
+        {
+            if (tween != null && tween.IsValid() && tween.IsRunning())
+            {
+                running.Add(tween);
+            }
+        }
+
+        foreach (var (key, tween) in _effectTweens)
+        {
+            if (key.Item1 == sprite.GetInstanceId() && tween.IsValid() && tween.IsRunning())
+            {
+                running.Add(tween);
+            }
+        }
+
+        if (running.Count == 0)
+        {
+            return BuiltinResult.Continue;
+        }
+
+        _waitTweens.AddRange(running);
+        _waitingEffects = true;
+        return BuiltinResult.Wait;
     }
 
     private readonly Dictionary<Sprite2D, StandInfo> _standInfo = new();
@@ -1766,6 +1803,25 @@ public partial class ScenePlayer : Control, INexasHost
         _standIds[slot] = standId;
         if (current != null)
         {
+            if (time > 0 && !Skipping && current.Texture != picture.Value.Texture && current.Texture != null)
+            {
+                foreach (Node child in current.GetChildren())
+                {
+                    if (child is Sprite2D old && old.HasMeta("fade"))
+                    {
+                        old.QueueFree();
+                    }
+                }
+
+                var ghost = new Sprite2D { Centered = false, Texture = current.Texture, Offset = current.Offset };
+                ghost.SetMeta("fade", true);
+                current.AddChild(ghost);
+                Tween fade = ghost.CreateTween();
+                fade.TweenProperty(ghost, "modulate:a", 0f, time / 100.0);
+                fade.TweenCallback(Callable.From(ghost.QueueFree));
+                Info(current).Fade = fade;
+            }
+
             current.Texture = picture.Value.Texture;
             current.Offset = -picture.Value.Origin;
             Info(current).Character = character;
@@ -1786,7 +1842,9 @@ public partial class ScenePlayer : Control, INexasHost
         Info(sprite).Character = character;
         if (time > 0)
         {
-            sprite.CreateTween().TweenProperty(sprite, "modulate:a", 1.0f, time / 100.0);
+            Tween fadeIn = sprite.CreateTween();
+            fadeIn.TweenProperty(sprite, "modulate:a", 1.0f, time / 100.0);
+            Info(sprite).Fade = fadeIn;
         }
     }
 

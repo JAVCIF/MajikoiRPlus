@@ -9,6 +9,8 @@ public partial class ScenePlayer
 {
     private Node2D _shaker = null!;
     private ColorRect _flash = null!;
+    private Node2D _spin = null!;
+    private float _spinFlip;
 
     private sealed class Shake
     {
@@ -27,7 +29,11 @@ public partial class ScenePlayer
         _shaker = new Node2D();
         _stage.AddChild(_shaker);
         _stage.MoveChild(_shaker, _layers.GetIndex());
-        _layers.Reparent(_shaker, false);
+        _spin = new Node2D { Position = Screen / 2 };
+        _shaker.AddChild(_spin);
+        var unspin = new Node2D { Position = -Screen / 2 };
+        _spin.AddChild(unspin);
+        _layers.Reparent(unspin, false);
 
         _flash = new ColorRect { Size = Screen, ZIndex = 450, MouseFilter = MouseFilterEnum.Ignore, Color = new Color(1, 1, 1, 0) };
         _stage.AddChild(_flash);
@@ -70,6 +76,99 @@ public partial class ScenePlayer
 
         tween.TweenProperty(_flash, "color", target, time / 100.0);
         return BuiltinResult.Continue;
+    }
+
+    private BuiltinResult ScreenTurn(int time, int flip, int turn, int wait)
+    {
+        float fromTurn = _spin.RotationDegrees;
+        float fromFlip = _spinFlip;
+        void Apply(float t)
+        {
+            _spin.RotationDegrees = Mathf.Lerp(fromTurn, turn, t);
+            _spinFlip = Mathf.Lerp(fromFlip, flip, t);
+            _spin.Scale = new Vector2(Mathf.Cos(Mathf.DegToRad(_spinFlip)), 1);
+        }
+
+        Tween? tween = EffectTween(_spin, "turn", time);
+        if (tween == null)
+        {
+            Apply(1);
+            return BuiltinResult.Continue;
+        }
+
+        tween.TweenMethod(Callable.From<float>(Apply), 0f, 1f, (time & 0xFFFF) / 100.0);
+        return WaitScreenTween(tween, wait);
+    }
+
+    private BuiltinResult ScreenPan(int time, int x, int y, int wait)
+    {
+        Vector2 target = new(-x, -y);
+        Tween? tween = EffectTween(_spin, "pan", time);
+        if (tween == null)
+        {
+            _spin.Position = Screen / 2 + target;
+            return BuiltinResult.Continue;
+        }
+
+        tween.TweenProperty(_spin, "position", Screen / 2 + target, (time & 0xFFFF) / 100.0);
+        return WaitScreenTween(tween, wait);
+    }
+
+    private BuiltinResult WaitScreenTween(Tween tween, int wait)
+    {
+        if (wait == 0)
+        {
+            return BuiltinResult.Continue;
+        }
+
+        _waitTweens.Add(tween);
+        _waitingEffects = true;
+        return BuiltinResult.Wait;
+    }
+
+    private void ResetScreenTurn()
+    {
+        EffectTween(_spin, "turn", 0);
+        EffectTween(_spin, "pan", 0);
+        _spinFlip = 0;
+        _spin.Position = Screen / 2;
+        _spin.RotationDegrees = 0;
+        _spin.Scale = Vector2.One;
+    }
+
+    private BuiltinResult WaitScreenEffects()
+    {
+        var running = new List<Tween>();
+        foreach (Node node in new Node[] { _fade, _flash, _spin, _layers })
+        {
+            ulong id = node.GetInstanceId();
+            foreach (var (key, tween) in _effectTweens)
+            {
+                if (key.Item1 == id && tween.IsValid() && tween.IsRunning())
+                {
+                    running.Add(tween);
+                }
+            }
+        }
+
+        if (Skipping)
+        {
+            foreach (Tween tween in running)
+            {
+                tween.CustomStep(1000);
+            }
+
+            return BuiltinResult.Continue;
+        }
+
+        if (running.Count == 0)
+        {
+            return BuiltinResult.Continue;
+        }
+
+        _waitTweens.AddRange(running);
+        _waitingEffects = true;
+        return BuiltinResult.Wait;
     }
 
     private BuiltinResult StartShake(CanvasItem? target, int time, float amplitude, bool wait)

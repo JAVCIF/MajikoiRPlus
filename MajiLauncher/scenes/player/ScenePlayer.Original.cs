@@ -286,8 +286,15 @@ public partial class ScenePlayer
                 StandHide(Int(a, 0), Int(a, 2));
                 return BuiltinResult.Continue;
             case 316:
-                StandHide(Int(a, 0), 0);
-                return BuiltinResult.Continue;
+            case 320:
+            case 322:
+            case 324:
+                return WaitOriginalStand(Int(a, 0));
+            case 111:
+            case 115:
+            case 116:
+            case 126:
+                return WaitOriginalLayers(Int(a, 0), true);
             case 295:
                 return CallS(vm, Builtins.StandMotion, a);
             case 289:
@@ -306,6 +313,16 @@ public partial class ScenePlayer
                 return CallS(vm, Builtins.StandRotate, a);
             case 245:
                 return CallS(vm, Builtins.ScreenShake, a);
+            case 241:
+                return ScreenFadeMode(1, Int(a, 0), Int(a, 1), Int(a, 2));
+            case 242:
+                return ScreenFadeMode(2, Int(a, 0), Int(a, 1), Int(a, 2));
+            case 257:
+                return ScreenTurn(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3));
+            case 261:
+                return ScreenPan(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 4));
+            case 240:
+                return WaitScreenEffects();
             case 246:
                 return OriginalWave(true, Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4) != 0);
             case 247:
@@ -450,7 +467,7 @@ public partial class ScenePlayer
                 return BuiltinResult.Return(_layerSprites.ContainsKey(Int(a, 0)) ? 1 : 0);
 
             case >= 267 and <= 284:
-                return WaitForLayerEffectsOn(_layers);
+                return WaitScreenEffects();
 
             case 255:
                 return CallS(vm, Builtins.CameraZoom, a);
@@ -645,12 +662,10 @@ public partial class ScenePlayer
             case 18:
             case 37:
             case 145:
-            case 240:
             case 402:
             case 105:
             case 106:
             case 107:
-            case 111:
             case 33:
             case 91:
             case 0:
