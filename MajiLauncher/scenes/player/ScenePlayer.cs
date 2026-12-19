@@ -419,6 +419,8 @@ public partial class ScenePlayer : Control, INexasHost
             ResetScreen();
         }
 
+        _canSkipOpening = _a5Game && label == 0 && file.Equals(BootScript, StringComparison.OrdinalIgnoreCase);
+        _skippingOpening = false;
         _vm.Load(script, file, label);
     }
 
@@ -871,6 +873,7 @@ public partial class ScenePlayer : Control, INexasHost
 
                 return BuiltinResult.Continue;
             case Builtins.WaitButton:
+                _canSkipOpening = _skippingOpening = false;
                 _waitingButton = true;
                 return BuiltinResult.Wait;
             case Builtins.TransitionB:
@@ -881,7 +884,10 @@ public partial class ScenePlayer : Control, INexasHost
                 PlayBgm(Int(a, 0));
                 return BuiltinResult.Continue;
             case Builtins.SystemVoice:
-                PlayVoice(Str(a, 0));
+                if (!_skippingOpening || vm.InstructionPointer >= vm.FindLabel(TitleLabel))
+                {
+                    PlayVoice(Str(a, 0), systemVoice: _a1Game);
+                }
                 return BuiltinResult.Continue;
             case Builtins.SystemVoiceStop:
                 _voice.Stop();
@@ -1078,7 +1084,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private readonly Dictionary<(ulong, string), Tween> _effectTweens = new();
 
-    private bool Skipping => _jumpToChoice || (!SkipBlocked && (HoldSkip || _skipMode || _skipToChoice));
+    private bool Skipping => _skippingOpening || _jumpToChoice || (!SkipBlocked && (HoldSkip || _skipMode || _skipToChoice));
 
     private int _fadeMode;
 
@@ -1123,7 +1129,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private BuiltinResult WaitTime(int time)
     {
-        if (time <= 0)
+        if (time <= 0 || _skippingOpening)
         {
             return BuiltinResult.Continue;
         }
@@ -2214,9 +2220,9 @@ public partial class ScenePlayer : Control, INexasHost
         return BuiltinResult.Wait;
     }
 
-    private void PlayVoice(string id)
+    private void PlayVoice(string id, bool systemVoice = false)
     {
-        if (!VoiceAllowed(id))
+        if (!systemVoice && !VoiceAllowed(id))
         {
             return;
         }
@@ -2237,6 +2243,7 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
+        _voice.Bus = systemVoice ? "SystemVoice" : "Voice";
         _voice.Stream = stream;
         _voice.Play();
     }
@@ -2436,6 +2443,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void FitStage()
     {
+        if (!IsInsideTree()) return;
         Vector2 size = GetViewportRect().Size;
         if (_mobile)
         {

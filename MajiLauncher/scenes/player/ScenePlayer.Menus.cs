@@ -17,6 +17,8 @@ public partial class ScenePlayer
         public Dictionary<uint, int> Globals { get; set; } = new();
         public Dictionary<uint, string> GlobalStrings { get; set; } = new();
         public HashSet<string> Read { get; set; } = new();
+        public HashSet<string> OtherRead { get; set; } = new();
+        public OriginalEdition ReadEdition { get; set; } = OriginalEdition.Unpatched;
         public HashSet<string> SeenImages { get; set; } = new();
         public HashSet<string> PlayedScripts { get; set; } = new();
         public HashSet<int> HeardBgm { get; set; } = new();
@@ -61,6 +63,26 @@ public partial class ScenePlayer
 
         if (_vm != null)
         {
+            if (_game != null && _game.Edition != OriginalEdition.Unknown)
+            {
+                _system.Read = new HashSet<string>(_system.Read, StringComparer.OrdinalIgnoreCase);
+                if (_system.ReadEdition != _game.Edition)
+                {
+                    var next = new HashSet<string>(_system.OtherRead, StringComparer.OrdinalIgnoreCase);
+                    foreach (string key in _system.Read)
+                    {
+                        int colon = key.LastIndexOf(':');
+                        if (colon < 1 || !int.TryParse(key.AsSpan(colon + 1), out int ip)) continue;
+                        string name = key[..colon];
+                        int mapped = OriginalScripts.Translate(name, ip, _game.Edition);
+                        if (mapped >= 0) next.Add($"{name}:{mapped}");
+                    }
+                    _system.OtherRead = _system.Read;
+                    _system.Read = next;
+                    _system.ReadEdition = _game.Edition;
+                }
+            }
+
             foreach (var (key, value) in _system.Globals)
             {
                 _vm.Globals[key] = value;
@@ -490,6 +512,8 @@ public partial class ScenePlayer
         public string Text { get; set; } = "";
         public string Date { get; set; } = "";
         public string ReadKey { get; set; } = "";
+        public OriginalEdition Edition { get; set; }
+        public string OriginalLine { get; set; } = "";
         public string OgFile { get; set; } = "";
         public int[]? OgRegisters { get; set; }
         public SelectState? OgSelect { get; set; }
@@ -529,6 +553,8 @@ public partial class ScenePlayer
             Text = _shownText,
             Date = DateTime.Now.ToString("yyyy/MM/dd HH:mm"),
             ReadKey = _currentReadKey,
+            Edition = _game?.Edition ?? OriginalEdition.Unknown,
+            OriginalLine = _originalGame && !OgSelecting ? _ogLineText : "",
         };
         foreach (var (id, sprite) in _layerSprites)
         {
@@ -586,6 +612,12 @@ public partial class ScenePlayer
         if (data.OgFile.Length > 0)
         {
             RestoreOriginalSlot(data.OgFile);
+            return;
+        }
+
+        if (!PrepareOriginalSave(data))
+        {
+            IncompatibleOriginalSave();
             return;
         }
 
@@ -671,7 +703,7 @@ public partial class ScenePlayer
         _speaker = data.Name;
         _speakerKey = data.NameKey;
         _restoring = true;
-        ShowMessage(-1, data.Text);
+        ShowMessage(-1, data.OriginalLine.Length > 0 ? data.OriginalLine : data.Text);
         _restoring = false;
         MarkBacklogPoint(data);
         _lastMessagePoint = data;
@@ -2086,9 +2118,20 @@ public partial class ScenePlayer
         int title = mode switch { 1 => 91, 2 => 92, 4 => 93, _ => 94 };
         UiPicture(menu, UiAnim(title), _originalGame ? Vector2.Zero : new Vector2(10, 5));
 
-        if (TitleGallery && mode == 1)
+        if (TitleGallery && mode is 1 or 4)
         {
-            BuildCgMode(menu);
+            if (mode == 4) BuildReplayMode(menu);
+            else BuildCgMode(menu);
+            if (_game?.Edition == OriginalEdition.Patched)
+            {
+                int next = mode == 1 ? 4 : 1;
+                int row = UiRow(next == 4 ? 82 : 80);
+                RowButton(menu, row, new Vector2(320 - (int)ButtonRow(row)[0], 568), () =>
+                {
+                    _extraPage = 0;
+                    ShowExtraMode(next);
+                });
+            }
             RowButton(menu, 29, new Vector2(SystemInt(190, 505), 570), CloseMenu);
             return;
         }
@@ -2105,6 +2148,7 @@ public partial class ScenePlayer
         for (int i = 0; i < 4; i++)
         {
             int target = modes[i];
+            if (target == 4 && _game?.Edition == OriginalEdition.Unpatched) continue;
             RowButton(bar, UiRow(80 + i), Vector2.Zero, () =>
             {
                 _extraPage = 0;
@@ -2421,7 +2465,9 @@ public partial class ScenePlayer
     {
         DatTable? scenes = _game?.Scenes;
         int count = scenes?.Rows.Count ?? 0;
-        ExtraGrid grid = ThumbnailGrid(288);
+        ExtraGrid grid = _originalGame
+            ? new ExtraGrid(4, 3, new Vector2(38, 65), new Vector2(183, 164))
+            : ThumbnailGrid(288);
         int perPage = grid.PerPage;
         int pages = (count + perPage - 1) / perPage;
         for (int i = 0; i < perPage; i++)
@@ -2433,7 +2479,7 @@ public partial class ScenePlayer
             }
 
             var visuals = scenes!.Rows[index].OfType<int>().Where(v => v >= 0).ToList();
-            bool open = visuals.Any(VisualSeen) || ScriptArray(80, index) != 0;
+            bool open = visuals.Any(VisualSeen) || ScriptArray(_originalGame ? OgReplays : 80, index) != 0;
             Vector2 at = grid.At(i, columnFirst: false);
             if (!open || visuals.Count == 0)
             {
@@ -2514,6 +2560,14 @@ public partial class ScenePlayer
         CloseAllMenus();
         _extraMode = mode;
         _bgm.Stop();
+        if (_originalGame && mode == 4)
+        {
+            ResetScreen();
+            ResetOriginalScreen();
+            LoadScript(file, entry);
+            return;
+        }
+
         LoadScript(file, 0);
         _vm?.SetInt(297, entry);
     }
@@ -2528,6 +2582,12 @@ public partial class ScenePlayer
         if (IsSystemScript(nextScript))
         {
             return false;
+        }
+
+        if (_originalGame && _extraMode == 4)
+        {
+            Callable.From(() => LoadScript("System.bin", 14)).CallDeferred();
+            return true;
         }
 
         string modeScript = _extraMode == 4 ? "ReplayMode.bin" : "EventMode.bin";

@@ -100,6 +100,8 @@ public partial class ScenePlayer
         int s = A1ToS(id);
         switch (s)
         {
+            case Builtins.FileExists:
+                return BuiltinResult.Return(_game?.Files.TryResolve(Str(a, 0), out _) == true ? 1 : 0);
             case 359:
             case 360:
                 Vector2 size = Layer(Int(a, 0))?.Texture?.GetSize() ?? Vector2.Zero;

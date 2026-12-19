@@ -22,7 +22,7 @@ public static class Builtins
     public const int CameraZoom = 191;
     public const int ChoiceClear = 12;
     public const int DebugNotice = 29;
-    public const int PreloadImage = 35;
+    public const int FileExists = 35;
     public const int JumpScript = 61;
     public const int CallSystem = 63;
     public const int ChoiceAdd = 86;
@@ -95,7 +95,7 @@ public static class Builtins
         [191] = "CameraZoom",
         [12] = "ChoiceClear",
         [29] = "DebugNotice",
-        [35] = "PreloadImage",
+        [35] = "FileExists",
         [61] = "JumpScript",
         [63] = "CallSystem",
         [86] = "ChoiceAdd",
