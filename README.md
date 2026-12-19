@@ -25,7 +25,7 @@ Finally, OG Majikoi is missing H-scenes. Sorry guys, I'm not rich. I have the st
 - Controller support.
 - Achievements for every game and the minigames.
 ![Achievements.png](Images/Achievements.png)
-- Rebuilt minigames
+- Mahjong and Kawakami Taisen require Majikoi! R for PS3. Use **Browse** to select a decrypted ISO or a folder containing the PS3 game files. The launcher reads the artwork directly without extracting it.
 ![Minigames.png](Images/Minigames.png)
 
 ## Getting started
