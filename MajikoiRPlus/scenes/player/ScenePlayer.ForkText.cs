@@ -20,6 +20,9 @@ public partial class ScenePlayer
     private const float ATextWidth = 576f;
     private const float ALinePitch = 34f;
     private const float AMinCondense = 0.7f;
+    // Altura del texto desde el borde superior de la ventana: el 34 de system.dat más 9 px
+    // medidos en capturas, para que cada línea quede apoyada sobre su renglón.
+    private const float ATextTop = 43f;
     private static readonly float[] ARuleOffsets = { 70f, 104f, 138f };
     private const float ARuleLeft = 170f;
     private const float ARuleRight = 756f;
@@ -124,6 +127,7 @@ public partial class ScenePlayer
         _messageText.AddThemeConstantOverride("line_spacing",
             Math.Max(0, (int)Math.Round(ALinePitch * TextScale) - (int)font.GetHeight(size)));
         _messageText.Scale = new Vector2(condense, 1f);
+        _messageText.Position = new Vector2(_messageText.Position.X, _window.Position.Y + ATextTop);
         Trace($"## texto serie A: estrechado {condense:0.00}, línea más larga {longest:0} px");
         _messageText.Size = new Vector2(ATextWidth / condense + 2, _messageText.Size.Y);
 

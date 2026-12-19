@@ -381,6 +381,8 @@ public partial class ScenePlayer : Control, INexasHost
         else if (_a1Game)
         {
             ApplyA1Layout();
+            // Fork: como en el juego original, el panel de botones arranca fijado (botón naranja).
+            _barLocked = true;
         }
 
         _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game };

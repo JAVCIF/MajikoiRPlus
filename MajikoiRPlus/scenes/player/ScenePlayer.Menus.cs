@@ -872,6 +872,17 @@ public partial class ScenePlayer
         return button;
     }
 
+    // Fork: en la serie A la imagen "encendida" (naranja) es la columna 3 y significa panel fijado;
+    // el launcher original lo mostraba al revés.
+    private void UpdateLockButton()
+    {
+        var texture = UiTexture((int)ButtonRow(3)[_barLocked ^ _a1Game ? 4 : 3]);
+        if (_lockButton != null && texture != null)
+        {
+            _lockButton.Texture = texture.Value.Texture;
+        }
+    }
+
     private object[] ButtonRow(int row)
     {
         if (_a1Game)
@@ -1180,11 +1191,7 @@ public partial class ScenePlayer
         _lockButton = RowButton(_controlBar, 3, Vector2.Zero, () =>
         {
             _barLocked = !_barLocked;
-            var texture = UiTexture((int)ButtonRow(3)[_barLocked ? 4 : 3]);
-            if (_lockButton != null && texture != null)
-            {
-                _lockButton.Texture = texture.Value.Texture;
-            }
+            UpdateLockButton();
         });
         RowButton(_controlBar, 4, Vector2.Zero, () => SetMessageHidden(true));
         RowButton(_controlBar, 5, Vector2.Zero, () =>
