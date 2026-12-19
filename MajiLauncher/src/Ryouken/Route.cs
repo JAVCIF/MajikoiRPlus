@@ -6,7 +6,6 @@ using System.Text.RegularExpressions;
 
 namespace MajiRemake.Ryouken;
 
-/// <summary>AX/AY are sp_cxy's anchor: 0 left/top, 1 centre, 2 right/bottom.</summary>
 internal sealed record Layer(string Path, int X, int Y, int AX = 1, int AY = 1);
 internal sealed record Option(string Text, string Label, string Image = "", int X = 0, int Y = 0);
 internal sealed record Line(string Speaker, string Text, string[] Voices, int Index = -1);
@@ -16,6 +15,8 @@ internal enum Stop { Text, Choice, Credits, Title, Exit, ReplayEnd }
 internal sealed class RouteState
 {
     public int Position { get; set; }
+
+    public int Key { get; set; } = -1;
     public string Music { get; set; } = "";
     public string Chapter { get; set; } = "";
     public Dictionary<string, int> Flags { get; set; } = new();
@@ -25,7 +26,7 @@ internal sealed class RouteState
 
     public RouteState Snapshot() => new()
     {
-        Position = Position, Music = Music, Chapter = Chapter,
+        Position = Position, Key = Key, Music = Music, Chapter = Chapter,
         Flags = new Dictionary<string, int>(Flags), Layers = new Dictionary<int, Layer>(Layers),
         Choices = new List<Option>(Choices), History = History,
     };
@@ -38,10 +39,8 @@ internal sealed class Route
     public RouteState State { get; set; } = new();
     public Dictionary<int, (string Path, bool Loop)> Sounds { get; } = new();
 
-    /// <summary>Called for things the original records in s_ variables: EV names, BGM names, "rp:n", "ex:n", "ez:n".</summary>
     public Action<string>? Unlock { get; set; }
 
-    /// <summary>Replay kind ('R' rp, 'X' ex, 'Z' ez) and entry that ends the current playback, as *RM.E / *XM.E / *ZM.E do.</summary>
     public (char Kind, int Index)? Replay { get; set; }
 
     public int LastLine { get; private set; } = -1;
@@ -62,6 +61,33 @@ internal sealed class Route
     }
 
     public bool HasLabel(string label) => _labels.ContainsKey(label);
+
+    private const int KeySpan = 100000;
+    private string[]? _names;
+    private (int Position, int Ordinal)[]? _anchors;
+
+    public int Key(int position)
+    {
+        if (_anchors == null)
+        {
+            _names = _labels.Keys.OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            _anchors = _names.Select((name, ordinal) => (_labels[name], ordinal)).OrderBy(a => a.Item1).ThenBy(a => a.ordinal).ToArray();
+        }
+        int found = -1;
+        for (int i = 0; i < _anchors.Length && _anchors[i].Position <= position; i++)
+            if (found < 0 || _anchors[i].Position > _anchors[found].Position) found = i;
+        return found < 0 ? position : _anchors[found].Ordinal * KeySpan + position - _anchors[found].Position;
+    }
+
+    public int Resolve(int key)
+    {
+        Key(0);
+        int ordinal = key / KeySpan, offset = key % KeySpan;
+        if (ordinal >= _names!.Length) return Math.Clamp(key, 0, _lines.Count);
+        int start = _labels[_names[ordinal]];
+        int next = _anchors!.Select(a => a.Position).Where(p => p > start).DefaultIfEmpty(_lines.Count).Min();
+        return Math.Min(start + offset, next - 1 >= start ? next - 1 : start);
+    }
 
     public void Start(string start = "*A1_0000_0")
     {
@@ -142,7 +168,7 @@ internal sealed class Route
                 int at = speaker.IndexOf('@');
                 if (at >= 0) speaker = speaker[(at + 1)..];
                 string[] voices = names.Skip(1).Where(v => v.Length >= 4).Select(v => $"vo/{v[1..4]}/{v}.ogg").ToArray();
-                State.History.Add(new Line(speaker, line[(end + 1)..].Replace("[n]", "\n"), voices, index));
+                State.History.Add(new Line(speaker, line[(end + 1)..].Replace("[n]", "\n"), voices, Key(index)));
                 if (State.History.Count > 150) State.History.RemoveAt(0);
                 LastLine = index;
                 return Stop.Text;

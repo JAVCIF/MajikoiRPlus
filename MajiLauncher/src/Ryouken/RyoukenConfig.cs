@@ -6,7 +6,6 @@ namespace MajiRemake.Ryouken;
 
 public partial class RyoukenPlayer
 {
-    /// <summary>embed/config.nut: SYSTEM, MESSAGE, SOUND and VOICE pages over sys/config/base and fore0-3.</summary>
     private void ShowConfig(Action back)
     {
         bool title = _mode != Mode.Game;
@@ -93,10 +92,9 @@ public partial class RyoukenPlayer
         Check(page, 83, 455, () => _sys.SkipStopAtChoice, v => _sys.SkipStopAtChoice = v);
         Check(page, 267, 455, () => _sys.AutoSkipRead, v => _sys.AutoSkipRead = v);
 
-        // the font box: the original lists installed fonts; the remake keeps the game's own MTLc3m.
         Sprite(page, folder + "font_plate0", 518, 140).SelfModulate = new Color(1, 1, 1, _sys.WindowAlpha / 100f);
         Sprite(page, folder + "font_frame0", 518, 140);
-        Text(page, "MTLc3m", 526, 141, 22, Colors.White, new Color("#d0ffa0"), font: _font);
+        Text(page, _english ? "VL Gothic" : "MTLc3m", 526, 141, 22, Colors.White, new Color("#d0ffa0"), font: _font);
 
         Check(page, 505, 184, () => _sys.FontBold, v => { _sys.FontBold = v; ApplyWindowStyle(); });
         Check(page, 593, 184, () => _sys.FontShadow, v => { _sys.FontShadow = v; ApplyWindowStyle(); });

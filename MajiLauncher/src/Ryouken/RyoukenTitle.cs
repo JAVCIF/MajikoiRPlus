@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
@@ -8,7 +9,6 @@ public partial class RyoukenPlayer
 {
     private string _titleCaller = "";
 
-    /// <summary>*logo: the Minato Soft logo with a heroine's call, then the notice screen.</summary>
     private void ShowLogo()
     {
         _mode = Mode.Logo;
@@ -45,9 +45,19 @@ public partial class RyoukenPlayer
         PushCancel(Finish);
     }
 
+    private readonly List<Tween> _introTweens = new();
+
+    private bool FinishIntro()
+    {
+        _introTweens.RemoveAll(t => !t.IsValid() || !t.IsRunning());
+        if (_introTweens.Count == 0) return false;
+        foreach (var t in _introTweens) t.CustomStep(100);
+        _introTweens.Clear();
+        return true;
+    }
+
     private bool HasContinue => FileAccess.FileExists(SlotPath(ContinueSlot));
 
-    /// <summary>*title: base, Margit, the logo dropping in, and the six buttons popping in one after another.</summary>
     private void ShowTitle(bool extra = false, bool voice = true)
     {
         _mode = Mode.Title;
@@ -68,6 +78,7 @@ public partial class RyoukenPlayer
         if (animate)
         {
             var tween = root.CreateTween().SetParallel();
+            _introTweens.Add(tween);
             chara.Modulate = logo.Modulate = new Color(1, 1, 1, 0);
             tween.TweenProperty(chara, "position:x", 0f, 1.0).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
             tween.TweenProperty(chara, "modulate:a", 1f, 1.0);
@@ -110,6 +121,7 @@ public partial class RyoukenPlayer
             button.PivotOffset = button.Size / 2;
             button.Scale = Vector2.One * 2;
             var pop = button.CreateTween();
+            _introTweens.Add(pop);
             pop.TweenInterval(0.2 * i);
             pop.TweenProperty(button, "scale", Vector2.One, 0.5).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
             pop.Parallel().TweenProperty(button, "modulate:a", 1f, 0.25);
@@ -134,7 +146,6 @@ public partial class RyoukenPlayer
         if (ReadSlot(ContinueSlot) is { } slot) LoadState(slot.State);
     }
 
-    /// <summary>The "Next" extra: Minato Soft's announcement of its next title, *next_series.</summary>
     private void NextSeries()
     {
         if (!_route.HasLabel("*next_series")) return;
@@ -145,10 +156,6 @@ public partial class RyoukenPlayer
         EnterGame(true);
     }
 
-    /// <summary>
-    /// Exit: as *execute_exit3 does, a heroine's bonus scene (*Y1_0000_n, one not seen yet when possible)
-    /// plays before the game closes.
-    /// </summary>
     private void ExitFromTitle()
     {
         Confirm(11, 11, () =>
@@ -165,7 +172,6 @@ public partial class RyoukenPlayer
         });
     }
 
-    /// <summary>diaLog: confirm{image} slides down with Yes/No and the "don't ask again" box for ConfirmDialog{index}.</summary>
     private void Confirm(int index, int image, Action yes, Action? no = null)
     {
         if (!_sys.Confirm[index])

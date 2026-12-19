@@ -7,7 +7,6 @@ namespace MajiRemake.Ryouken;
 
 public partial class RyoukenPlayer
 {
-    /// <summary>saveSave 999: where the title's Continue resumes.</summary>
     private const int ContinueSlot = 999;
     private static readonly Color SaveInk = new("#1058fb");
 
@@ -25,6 +24,7 @@ public partial class RyoukenPlayer
     private bool WriteSlot(int n, Image? shot)
     {
         var state = _route.State;
+        state.Key = _route.Key(state.Position);
         var slot = new SaveSlot
         {
             State = state, Date = DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss"),
@@ -69,7 +69,6 @@ public partial class RyoukenPlayer
         return best;
     }
 
-    /// <summary>embed/save.nut: 12 pages of ten (1-10, Q quick saves 100-109, A auto saves 110-119).</summary>
     private void ShowSaves(bool save, Action back)
     {
         bool title = _mode != Mode.Game;
@@ -121,9 +120,9 @@ public partial class RyoukenPlayer
                 Text(page, number + " " + (slot?.Date ?? "----/--/-- --:--:--"), x + 118, y + 3, 16, SaveInk, Colors.White, outlineSize: 4);
                 if (slot != null)
                 {
-                    var comment = Text(page, slot.Text, x + 118, y + 25, 16, SaveInk, Colors.White, outlineSize: 4);
+                    var comment = Text(page, slot.Text, x + 118, y + 25, Px(16, 12), SaveInk, Colors.White, outlineSize: 4);
                     comment.Size = new Vector2(300, 46);
-                    comment.AutowrapMode = TextServer.AutowrapMode.Arbitrary;
+                    comment.AutowrapMode = _english ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Arbitrary;
                     comment.ClipText = true;
                 }
                 if (n == newest) Sprite(page, "sys/save/new", x + 5, y + 4);
@@ -166,7 +165,6 @@ public partial class RyoukenPlayer
         Fill();
     }
 
-    /// <summary>saveTime3: HH:MM of total play time in sys/save/play0-9 and playX digits.</summary>
     private void PlayTime(Control root, float x, float y)
     {
         int minutes = Math.Min(5999, (int)(_sys.PlaySeconds / 60));

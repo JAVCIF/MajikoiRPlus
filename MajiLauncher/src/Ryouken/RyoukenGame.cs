@@ -24,18 +24,17 @@ public partial class RyoukenPlayer
     private float _barOffset;
     private Image? _shot;
 
-    // *pos_setting: spBtn00X=450 then +24,+24,+35 x5,+53 x4,+55 at y 518 (the close button at 522); the bar at 468,513.
     private static readonly int[] BarX = { 450, 474, 498, 533, 568, 603, 638, 673, 726, 779, 832, 885, 940 };
     private static readonly string[] BarArt = { "lock", "voice", "back", "log", "auto", "skip", "next", "qsave", "qload", "save", "load", "config", "close" };
 
     private void BuildGameUi()
     {
         _window = Sprite(_ui, "sys/window/window2", 0, 405);
-        _name = Text(_ui, "", 200, 402, 24, Colors.White, Colors.Black);
-        _text = Text(_ui, "", 180, 430, 24, Colors.White, Colors.Black);
-        _text.Size = new Vector2(720, 100);
-        _text.AutowrapMode = TextServer.AutowrapMode.Arbitrary;
-        _text.AddThemeConstantOverride("line_spacing", 4);
+        _name = Text(_ui, "", 200, Px(402, 404), Px(24, 19), Colors.White, Colors.Black);
+        _text = Text(_ui, "", 180, Px(430, 429), Px(24, 19), Colors.White, Colors.Black);
+        _text.Size = new Vector2(Px(720, 693), 100);
+        _text.AutowrapMode = _english ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Arbitrary;
+        _text.AddThemeConstantOverride("line_spacing", Px(4, 2));
         _text.VisibleCharactersBehavior = TextServer.VisibleCharactersBehavior.CharsAfterShaping;
         for (int i = 0; i < 3; i++)
         {
@@ -65,7 +64,6 @@ public partial class RyoukenPlayer
         }
         _choiceLayer = new Control { Size = _stage.Size, MouseFilter = MouseFilterEnum.Ignore };
         _ui.AddChild(_choiceLayer);
-        // Clicking anywhere on the window advances, as setBtn 14 on the window sprite does.
         _window.MouseFilter = MouseFilterEnum.Stop;
         _window.GuiInput += e =>
         {
@@ -198,8 +196,6 @@ public partial class RyoukenPlayer
             if (id is >= 100 and < 1000) pos.Y = layer.Y;
             else if (id == 0)
             {
-                // Backgrounds are 1024x600 for a 960x540 screen: BG's x@y pans across the spare
-                // margin (480@270 centred) and never uncovers the screen.
                 Vector2 spare = texture.GetSize() - _stage.Size;
                 if (spare.X >= 0) pos.X = -spare.X * Math.Clamp(layer.X / 960f, 0, 1);
                 if (spare.Y >= 0) pos.Y = -spare.Y * Math.Clamp(layer.Y / 540f, 0, 1);
@@ -240,7 +236,6 @@ public partial class RyoukenPlayer
         ApplyVolumes();
     }
 
-    /// <summary>*SELECT_INIT2: selectbar rows spread over sys/window/select, seen choices in grey; SELECT_IMG uses pictures.</summary>
     private void ShowChoices()
     {
         Clear(_choiceLayer);
@@ -270,7 +265,8 @@ public partial class RyoukenPlayer
                 float y = top + (360 - barH * n) / (n + 1) * (i + 1) + barH * i - 80 + 40;
                 button = Button(_choiceLayer, "sys/window/selectbar", 480 - barW / 2, y, () => Choose(index));
                 bool seen = _sys.Seen.Contains("choice:" + option.Label);
-                var label = Text(button, option.Text, 0, (barH - 28) / 2 - 3, 28, seen ? new Color("#c0c0c0") : Colors.White,
+                int size = Px(28, 22);
+                var label = Text(button, option.Text, 0, (barH - size) / 2 - 3, size, seen ? new Color("#c0c0c0") : Colors.White,
                     Colors.Black, HorizontalAlignment.Center, barW);
                 label.Position = new Vector2(0, label.Position.Y);
             }
@@ -371,7 +367,6 @@ public partial class RyoukenPlayer
         bool heldAll = focus && Input.IsKeyPressed(Key.Ctrl);
         bool choosing = _route.State.Choices.Count > 0;
 
-        // the button bar slides away unless it is locked or the cursor is near it (*text_lb_menu0/2)
         if (!_sys.MenuLocked)
         {
             Vector2 mouse = _stage.GetLocalMousePosition();
@@ -391,7 +386,7 @@ public partial class RyoukenPlayer
                 _charTimer -= perChar;
                 int shown = _text.VisibleCharacters + 1;
                 _text.VisibleCharacters = shown;
-                if (_sys.PointWait && shown > 0 && shown <= _text.Text.Length && "、。！？…".Contains(_text.Text[Math.Min(shown, _text.Text.Length) - 1]))
+                if (_sys.PointWait && shown > 0 && shown <= _text.Text.Length && (_english ? ".,!?…" : "、。！？…").Contains(_text.Text[Math.Min(shown, _text.Text.Length) - 1]))
                     _charTimer -= perChar * 8;
                 if (shown >= total) _typing = false;
             }
@@ -481,7 +476,6 @@ public partial class RyoukenPlayer
         _barButtons[5].TextureNormal = Cell("sys/window/skip", 3, _skip ? 2 : 0);
     }
 
-    /// <summary>*text_lb_back: popSave -1, back to the last choice.</summary>
     private void BackToChoice()
     {
         if (_history.Count == 0) return;
@@ -496,7 +490,6 @@ public partial class RyoukenPlayer
         });
     }
 
-    /// <summary>*text_lb_next: skip read text up to the next choice.</summary>
     private void JumpToChoice()
     {
         if (!_lineRead || _route.State.Choices.Count > 0) return;
@@ -537,7 +530,6 @@ public partial class RyoukenPlayer
         Confirm(3, 3, () => LoadState(slot.State));
     }
 
-    /// <summary>*AS: an automatic save into slots 110-119 at every choice.</summary>
     private void AutoSave()
     {
         CaptureShot();
@@ -549,6 +541,7 @@ public partial class RyoukenPlayer
     {
         _replay = null;
         _route.Replay = null;
+        if (state.Key >= 0) state.Position = _route.Resolve(state.Key);
         _route.State = state;
         _route.Sounds.Clear();
         _history.Clear();
@@ -585,7 +578,6 @@ public partial class RyoukenPlayer
         ShowChoices();
     }
 
-    /// <summary>*execute_title: back to the title, leaving the continue save.</summary>
     private void ReturnToTitle()
     {
         Confirm(10, 10, () =>
@@ -614,14 +606,11 @@ public partial class RyoukenPlayer
         });
     }
 
-    // ---- credits (*ER) ----------------------------------------------------------------------------------------
-
     private double _creditsTime;
     private TextureRect? _staff;
     private TextureRect? _creditsArt;
     private int _creditsCue;
 
-    // MV.WA timings from *ER: the roll is 129729 ms for 6200 px of sys/ending/staff.tlg.
     private static readonly (double At, string Art)[] CreditCues =
     {
         (129729.0 * 1270 / 6200, "ev/EV_001_15_0A"), (129729.0 * 1820 / 6200 - 2000, "bg/BLACK"), (129729.0 * 1820 / 6200, "ev/EV_001_11_0A"),

@@ -8,11 +8,6 @@ using Nexas.Formats;
 
 namespace MajiRemake.Ryouken;
 
-/// <summary>
-/// Plays 真剣で私に恋しなさい！Ａ猟犬ルートアフター with the screens of the original: the logo, title and extra menus,
-/// the message window and its button bar, backlog, save/load, the four config pages, dialogs and the gallery modes.
-/// Layouts come from the game's *pos_setting script and its embed/*.nut menus; art is read from arc0-2.dat.
-/// </summary>
 public partial class RyoukenPlayer : Control
 {
     public const string ScenePath = "res://src/Ryouken/RyoukenPlayer.tscn";
@@ -111,10 +106,17 @@ public partial class RyoukenPlayer : Control
 
         try
         {
-            _data = new RyoukenData(Directory ?? GameIdentity.ChosenDirectory(GameId.Ryouken) ?? "");
+            string? patch = GameIdentity.PreferredLanguage == LanguagePacks.English ? EnglishPatch() : null;
+            _data = new RyoukenData(Directory ?? GameIdentity.ChosenDirectory(GameId.Ryouken) ?? "", false, patch);
+            _english = _data.Patch != null;
             LoadSystem();
             _font = LoadFont("sys/font/MTLc3m.ttf");
             _gothic = FontFallback.Cjk(new SystemFont { FontNames = new[] { "MS Gothic", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP" } });
+            if (_english && ResourceLoader.Exists(PatchFolder + "/VL Gothic.ttf") && GD.Load<Font>(PatchFolder + "/VL Gothic.ttf") is Font vl)
+            {
+                _font = new FontVariation { BaseFont = vl, Fallbacks = new Godot.Collections.Array<Font> { _font } };
+                _gothic = new FontVariation { BaseFont = vl, Fallbacks = new Godot.Collections.Array<Font> { _gothic } };
+            }
             _stage.Theme = new Theme { DefaultFont = _font };
             _route = new Route(_data) { Unlock = Unlocked };
             ApplyConfig();
@@ -123,6 +125,21 @@ public partial class RyoukenPlayer : Control
             ShowLogo();
         }
         catch (Exception e) { Failure(e); }
+    }
+
+    public const string PatchFolder = "res://lang/ryouken/en";
+
+    private bool _english;
+
+    private int Px(int japanese, int english) => _english ? english : japanese;
+
+    private static string? EnglishPatch()
+    {
+        string? arc = LanguagePacks.RealPath(PatchFolder + "/arc3.dat", "user://lang/ryouken/en/arc3.dat");
+        string? script = LanguagePacks.RealPath(PatchFolder + "/script2.dat", "user://lang/ryouken/en/script2.dat");
+        if (arc == null || script == null) return null;
+        string folder = System.IO.Path.GetDirectoryName(arc)!;
+        return System.IO.Path.GetDirectoryName(script) == folder ? folder : null;
     }
 
     private Font LoadFont(string path)
@@ -175,8 +192,6 @@ public partial class RyoukenPlayer : Control
         back.GrabFocus();
     }
 
-    // ---- persistence -------------------------------------------------------------------------------------------
-
     private static string UserPath(string path) => ProjectSettings.GlobalizePath(path);
 
     private void LoadSystem()
@@ -206,7 +221,6 @@ public partial class RyoukenPlayer : Control
         return DirAccess.RenameAbsolute(UserPath(path + ".tmp"), UserPath(path)) == Error.Ok;
     }
 
-    /// <summary>Earlier builds kept six RouteState files beside system.json; they become the first six slots.</summary>
     private void ImportOldSlots()
     {
         for (int i = 1; i <= 6; i++)
@@ -237,8 +251,6 @@ public partial class RyoukenPlayer : Control
         _sys.Seen.Add(key);
         if (key.StartsWith("ev/")) _sys.Seen.Add(key[3..]);
     }
-
-    // ---- audio -------------------------------------------------------------------------------------------------
 
     private float Volume(int category, string group = "")
     {
@@ -295,7 +307,6 @@ public partial class RyoukenPlayer : Control
         Play(channel, file);
     }
 
-    /// <summary>*systemVo: a heroine's system call, vo/00n/S00n_Z1_00kk with a random take.</summary>
     private string _testGroup = "";
 
     private void SystemVoice(int call, string chara = "")
@@ -326,8 +337,6 @@ public partial class RyoukenPlayer : Control
         Input.SetCustomMouseCursor(null);
     }
 
-    // ---- input -------------------------------------------------------------------------------------------------
-
     private void PushCancel(Action action) => _cancel.Push(action);
 
     private void PopCancel()
@@ -335,15 +344,6 @@ public partial class RyoukenPlayer : Control
         if (_cancel.Count > 0) _cancel.Pop();
     }
 
-    // Controls follow the other games' player (ScenePlayer.Keys / Controller defaults):
-    //   left click, wheel down, Enter, pad A ........ advance (finish the line first)
-    //   right / middle click, Esc, Space, pad B ...... hide the window; in a menu, go back
-    //   wheel up, Backspace, pad Back ................ backlog (Backspace / Back also close a menu)
-    //   hold Ctrl (all) / Shift (read) / pad RT ...... skip while held
-    //   pad X voice, LB previous choice, RB auto, Y bar, Start pause
-    //   F2 save, F3 load, F4 config, F11 fullscreen, F12 screenshot
-    // Everything but the left click / accept is taken in _Input, before the GUI: every screen root, the
-    // message window and the buttons stop mouse events, so they would otherwise never get here.
     private static bool IsKey(InputEvent e, params Key[] keys) =>
         e is InputEventKey k && Array.IndexOf(keys, k.Keycode != Key.None ? k.Keycode : k.PhysicalKeycode) >= 0;
 
@@ -383,6 +383,19 @@ public partial class RyoukenPlayer : Control
             GetViewport().SetInputAsHandled();
             return;
         }
+        bool skip = IsAccept(e) || IsBack(e) || IsKey(e, Key.Space) || IsMouse(e, MouseButton.WheelDown)
+            || e is InputEventMouseButton || IsPad(e, JoyButton.Start);
+        if (skip && _logoSkip != null)
+        {
+            _logoSkip();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (skip && _mode == Mode.Title && FinishIntro())
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         bool back = IsBack(e) || IsKey(e, Key.Backspace) || IsPad(e, JoyButton.Back);
         bool wheel = IsMouse(e, MouseButton.WheelUp) || IsMouse(e, MouseButton.WheelDown);
         if (_cancel.Count > 0)
@@ -406,7 +419,6 @@ public partial class RyoukenPlayer : Control
             GetViewport().SetInputAsHandled();
             return;
         }
-        // left click and accept go through the GUI first, so the bar buttons and the choices get them
         if (_mode == Mode.Game && !IsMouse(e, MouseButton.Left) && !IsKey(e, Key.Enter, Key.KpEnter) && !IsPad(e, JoyButton.A)
             && GameInput(e)) GetViewport().SetInputAsHandled();
     }
@@ -431,7 +443,6 @@ public partial class RyoukenPlayer : Control
         if (_mode == Mode.Game && GameInput(e)) GetViewport().SetInputAsHandled();
     }
 
-    /// <summary>Start on a pad: the same "Paused" shade the other games use.</summary>
     private void SetPaused(bool on)
     {
         if (on == (_pause != null)) return;
@@ -439,7 +450,7 @@ public partial class RyoukenPlayer : Control
         if (on)
         {
             _pause = new ColorRect { Size = _stage.Size, Color = new Color(0, 0, 0, 0.62f), MouseFilter = MouseFilterEnum.Stop };
-            var text = Text(_pause, "一時停止", 0, 0, 32, Colors.White, Colors.Black, HorizontalAlignment.Center, _stage.Size.X, _gothic);
+            var text = Text(_pause, _english ? "Paused" : "一時停止", 0, 0, 32, Colors.White, Colors.Black, HorizontalAlignment.Center, _stage.Size.X, _gothic);
             text.Size = _stage.Size;
             text.VerticalAlignment = VerticalAlignment.Center;
             _top.AddChild(_pause);

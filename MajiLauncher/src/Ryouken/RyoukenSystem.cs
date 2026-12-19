@@ -4,7 +4,6 @@ using System.Text.Json.Serialization;
 
 namespace MajiRemake.Ryouken;
 
-/// <summary>Settings and progress the original keeps in its registry entry and s_ variables.</summary>
 internal sealed class RyoukenSystem
 {
     public int TextSpeed { get; set; } = 80;
@@ -66,7 +65,6 @@ internal sealed class RyoukenSystem
         Effects = fresh.Effects; Confirm = fresh.Confirm;
     }
 
-    /// <summary>The voice group of a voice file the way *VO picks s_v###: named heroines, otherwise 3xx-5xx men and 6xx+ women.</summary>
     public static string VoiceGroup(string path)
     {
         int slash = path.LastIndexOf('/');

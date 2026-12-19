@@ -16,11 +16,18 @@ public sealed class RyoukenData
     private readonly Dictionary<ulong, Entry> _files = new();
     private readonly string _directory;
 
-    public RyoukenData(string directory, bool portraitOnly = false)
+    public string? Patch { get; }
+
+    public RyoukenData(string directory, bool portraitOnly = false, string? patch = null)
     {
         _directory = directory;
+        if (!portraitOnly && patch != null && File.Exists(Path.Combine(patch, "arc3.dat")))
+        {
+            Patch = patch;
+            foreach (var e in Index(Path.Combine(patch, "arc3.dat"))) _files.TryAdd(e.Hash, e);
+        }
         for (int i = 0; i < (portraitOnly ? 1 : 3); i++)
-            foreach (var e in Index($"arc{i}.dat")) _files.TryAdd(e.Hash, e);
+            foreach (var e in Index(Path.Combine(directory, $"arc{i}.dat"))) _files.TryAdd(e.Hash, e);
     }
 
     private static ulong Checksum(byte[] name)
@@ -35,9 +42,9 @@ public sealed class RyoukenData
         return ~crc;
     }
 
-    private IEnumerable<Entry> Index(string name)
+    private static IEnumerable<Entry> Index(string file)
     {
-        string file = Path.Combine(_directory, name);
+        string name = Path.GetFileName(file);
         using var reader = new BinaryReader(File.OpenRead(file));
         if (reader.ReadUInt32() != 0x31564341) throw new InvalidDataException(name);
         uint count = reader.ReadUInt32() ^ Mask;
@@ -77,10 +84,17 @@ public sealed class RyoukenData
 
     public IEnumerable<string> Scripts()
     {
+        if (Patch != null && File.Exists(Path.Combine(Patch, "script2.dat")))
+            foreach (var text in Scripts(Path.Combine(Patch, "script2.dat"))) yield return text;
+        foreach (var text in Scripts(Path.Combine(_directory, "script.dat"))) yield return text;
+    }
+
+    public static IEnumerable<string> Scripts(string file)
+    {
         uint title = (uint)Checksum(ShiftJis.Instance.GetBytes(Title));
-        foreach (var e in Index("script.dat"))
+        foreach (var e in Index(file))
         {
-            if (e.Flags != 6 || e.Raw > 4 << 20) throw new InvalidDataException("script.dat");
+            if ((e.Flags & 4) == 0 || e.Raw > 4 << 20) throw new InvalidDataException(Path.GetFileName(file));
             var data = Bytes(e, e.Offset, e.Size);
             uint key = (uint)e.Hash ^ title;
             for (int i = 0; i + 4 <= data.Length; i += 4)

@@ -8,7 +8,6 @@ namespace MajiRemake.Ryouken;
 
 public partial class RyoukenPlayer
 {
-    // ---- backlog (*backlog) ------------------------------------------------------------------------------------
 
     private void ShowBacklog()
     {
@@ -48,10 +47,11 @@ public partial class RyoukenPlayer
                     light.FocusMode = FocusModeEnum.None;
                     Button(rows, "sys/backlog/voice", 96, 46 + y, () => Speak(line), 3, "");
                 }
-                if (line.Speaker.Length > 0) Text(rows, line.Speaker, 160, 30 + y, 24, Colors.White, Colors.Black);
-                var text = Text(rows, line.Text, 160, 56 + y, 24, Colors.White, Colors.Black);
+                int size = Px(24, 19);
+                if (line.Speaker.Length > 0) Text(rows, line.Speaker, 160, 30 + y, size, Colors.White, Colors.Black);
+                var text = Text(rows, line.Text, 160, 56 + y, size, Colors.White, Colors.Black);
                 text.Size = new Vector2(720, 90);
-                text.AutowrapMode = TextServer.AutowrapMode.Arbitrary;
+                text.AutowrapMode = _english ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Arbitrary;
             }
             int span = Math.Max(1, count - lines);
             knob.Position = new Vector2(barX, barY + travel * Math.Clamp((float)(newest - (lines - 1)) / span, 0, 1));
@@ -83,8 +83,6 @@ public partial class RyoukenPlayer
         _scroll = Move;
         Fill();
     }
-
-    // ---- extra modes (*cgmode, *rpmode, *sdmode, *exmode, *ezmode) ---------------------------------------------
 
     private sealed record Track(string Name, string Title);
     private List<string[]>? _cgList;
@@ -181,7 +179,6 @@ public partial class RyoukenPlayer
         }
         _scroll = Scroll;
 
-        // *percent: completion in full-width digits
         int done = tab switch
         {
             0 => _cgList!.Sum(g => g.Count(_sys.Seen.Contains)),
@@ -212,7 +209,6 @@ public partial class RyoukenPlayer
         Text(grid, label, x + 152 - 8 * label.Length - 4, y + 89 - 20, 16, Colors.White, Colors.Black, font: _gothic);
     }
 
-    /// <summary>*cgmode_view: click through the seen variants; a picture larger than the screen follows the cursor.</summary>
     private void ViewCg(int index)
     {
         var seen = _cgList![index].Where(_sys.Seen.Contains).ToList();
@@ -296,7 +292,7 @@ public partial class RyoukenPlayer
         button.SelfModulate = Colors.White;
         if (name.Length > 0)
         {
-            var label = Text(button, name, 0, 0, 24, SaveInk, Colors.White, HorizontalAlignment.Center, button.Size.X, _gothic, 4);
+            var label = Text(button, name, 0, 0, Px(24, 18), SaveInk, Colors.White, HorizontalAlignment.Center, button.Size.X, _gothic, 4);
             label.Position = new Vector2(4, (button.Size.Y - label.Size.Y) / 2 + 2);
         }
     }
@@ -317,8 +313,6 @@ public partial class RyoukenPlayer
         });
         EnterGame(true);
     }
-
-    // ---- music player (*sdload / *sdmode) -----------------------------------------------------------------------
 
     private Control? _playerRoot;
     private int _playerTrack = -1, _playerMode, _playerVolume = 100;
@@ -354,7 +348,6 @@ public partial class RyoukenPlayer
         _seekKnob.ButtonDown += () => _seeking = true;
         _seekKnob.ButtonUp += () => _seeking = false;
         Slider(root, "sys/mode/player/", "seek", "bar2", px + 401, py + 50, () => _playerVolume, v => { _playerVolume = v; ApplyVolumes(); });
-        // *pos_setting PlayText1: "now", "/" and "length" are three strings 12px apart in steps.
         _playerTime = Text(root, "00:00", px + 288, py + 57, 12, SaveInk, Colors.White, font: _gothic, outlineSize: 3);
         Text(root, "/", px + 288 + 30, py + 57, 12, SaveInk, Colors.White, font: _gothic, outlineSize: 3);
         _playerLength = Text(root, "00:00", px + 288 + 36, py + 57, 12, SaveInk, Colors.White, font: _gothic, outlineSize: 3);

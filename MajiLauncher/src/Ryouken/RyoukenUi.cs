@@ -15,7 +15,6 @@ public partial class RyoukenPlayer
         }
     }
 
-    /// <summary>One cell of an engine sprite: sp's cell argument stacks n+1 frames vertically.</summary>
     private Texture2D? Cell(string path, int cells, int index)
     {
         var texture = Tex(path);
@@ -36,10 +35,6 @@ public partial class RyoukenPlayer
         return rect;
     }
 
-    /// <summary>
-    /// loadButton + actionButton: cell 0 normal, 1 hover (with the 0x404040 flash and sysse_01), 2 pressed,
-    /// 3 the current page. Clicking plays sysse_0{se}.
-    /// </summary>
     private TextureButton Button(Control parent, string path, float x, float y, Action? click, int cells = 3, string se = "2")
     {
         var button = new TextureButton
@@ -99,7 +94,6 @@ public partial class RyoukenPlayer
         button.Size = normal?.GetSize() ?? Vector2.Zero;
     }
 
-    /// <summary>sp_l n,3: the selected tab, drawn with its last cell and not clickable.</summary>
     private void Select(TextureButton button, bool selected)
     {
         string path = (string)button.GetMeta("path");
@@ -110,7 +104,6 @@ public partial class RyoukenPlayer
         if (!selected) button.TextureNormal = (Texture2D?)button.GetMeta("normal");
     }
 
-    /// <summary>A disabled engine button: sp_a 128 and no setBtn.</summary>
     private static void Dim(TextureButton button, bool dim = true)
     {
         button.Disabled = dim;
@@ -118,7 +111,6 @@ public partial class RyoukenPlayer
         button.FocusMode = dim ? FocusModeEnum.None : FocusModeEnum.All;
     }
 
-    /// <summary>sys/config/check0/1: a check box whose art flips with the value.</summary>
     private TextureButton Check(Control parent, float x, float y, Func<bool> get, Action<bool> set, string folder = "sys/config/check")
     {
         TextureButton button = null!;
@@ -130,7 +122,6 @@ public partial class RyoukenPlayer
         return button;
     }
 
-    /// <summary>Two or three exclusive choices (screen0/1, already0/1, onoff0/1 ...): the chosen one keeps its last cell.</summary>
     private void Radio(Control parent, string[] paths, float x, float y, float step, Func<int> get, Action<int> set)
     {
         var buttons = new TextureButton[paths.Length];
@@ -146,10 +137,6 @@ public partial class RyoukenPlayer
         Refresh();
     }
 
-    /// <summary>
-    /// loadSlider: a bar with a knob (sys/config/btn) that moves across it, 0-100. Dragging, clicking the bar,
-    /// the wheel and left/right on a focused knob all move it.
-    /// </summary>
     private TextureButton Slider(Control parent, string folder, string knob, string bar, float x, float y, Func<int> get, Action<int> set, int max = 100)
     {
         var barRect = Sprite(parent, folder + bar, x, y);
@@ -221,7 +208,6 @@ public partial class RyoukenPlayer
         return label;
     }
 
-    /// <summary>Replaces what is on a layer and fades it in like systemEffect 250.</summary>
     private Control Screen(Control layer, bool fade = true)
     {
         Clear(layer);
