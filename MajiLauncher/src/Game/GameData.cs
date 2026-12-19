@@ -157,6 +157,7 @@ public sealed class GameData : IDisposable
     }
 
     public PacFileSystem Files { get; }
+    public OriginalEdition Edition { get; private init; }
 
     public DatTable? Stands { get; }
 
@@ -328,7 +329,7 @@ public sealed class GameData : IDisposable
         IsA1 = !IsOriginal && (IsA1Game(directory) || IsA2 || IsA3 || IsA4 || IsA5 || IsPlus);
         if (IsOriginal && DramaCdNumber(directory) == 0)
         {
-            language = null;
+            language = language == LanguagePacks.Spanish ? language : null;
         }
         else if (!IsOriginal)
         {
@@ -344,7 +345,7 @@ public sealed class GameData : IDisposable
         else
         {
             List<string> shipped = LanguagePacks.Archives(language, directory);
-            bool fallBack = language == LanguagePacks.English && shipped.Count == 0;
+            bool fallBack = language is LanguagePacks.English or LanguagePacks.Spanish && shipped.Count == 0;
             baseArchives.AddRange(shipped);
             files = PacFileSystem.Mount(directory, baseArchives, fallBack ? null : LanguagePacks.Skipped(language, directory));
         }
@@ -355,7 +356,12 @@ public sealed class GameData : IDisposable
         }
 
         LastMount = mounted.ToString();
-        return files.Archives.Count == 0 ? null : new GameData(files);
+        return files.Archives.Count == 0 ? null : new GameData(files)
+        {
+            Spanish = language == LanguagePacks.Spanish,
+            Edition = IsOriginal && DramaCdNumber(directory) == 0 && language != LanguagePacks.Spanish && files.TryResolve("ReplaySeen.bin", out var replay)
+                ? OriginalScripts.Identify(replay) : OriginalEdition.Unknown,
+        };
     }
 
     public byte[]? Read(string name)
@@ -400,8 +406,24 @@ public sealed class GameData : IDisposable
         }
 
         var script = new NexasScript();
-        return script.Parse(bytes) ? script : null;
+        if (!script.Parse(bytes))
+        {
+            return null;
+        }
+
+        if (Spanish)
+        {
+            LanguagePacks.SpanishText(script.Strings);
+            foreach (NexasScript.Function function in script.Functions)
+            {
+                LanguagePacks.SpanishText(function.Strings);
+            }
+        }
+
+        return script;
     }
+
+    public bool Spanish { get; private init; }
 
     private readonly ConcurrentDictionary<string, (Image Image, Vector2I Origin)?> _spmFrames = new();
 

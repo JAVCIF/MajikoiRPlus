@@ -261,6 +261,7 @@ public partial class ScenePlayer
             PausePlayer();
             return;
         }
+        if ((accept || cancel) && SkipOpening()) return;
         if (_moviePlaying)
         {
             if ((accept || cancel) && _movieSkippable) EndMovie();
@@ -348,7 +349,7 @@ public partial class ScenePlayer
             if (_waitingClick && key == JoyButton.RightShoulder) SetAutoMode(!_autoMode);
             if (accept && _waitingClick && _typing)
             {
-                FinishTyping();
+                TypingClick();
                 return;
             }
         }

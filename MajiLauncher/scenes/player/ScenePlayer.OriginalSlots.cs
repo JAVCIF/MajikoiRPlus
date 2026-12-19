@@ -71,7 +71,7 @@ public partial class ScenePlayer
 
         _ogBgmRow = data.Bgm;
         _ogLineName = data.Name;
-        _ogLineText = data.Text;
+        _ogLineText = data.OriginalLine.Length > 0 ? data.OriginalLine : data.Text;
     }
 
     private static void SetStateInt(byte[] state, int address, int value) =>
@@ -392,7 +392,7 @@ public partial class ScenePlayer
 
     private static string OgStateText(byte[] state, int address, int size) => OgText(state, address - OgStateBase, size);
 
-    private static readonly Regex OgTextCodes = new(@"@v\d+|@n|@k|@r", RegexOptions.Compiled);
+    private static readonly Regex OgTextCodes = new(@"@v[A-Za-z0-9_]+|@n|@k|@r", RegexOptions.Compiled);
 
     private SaveData? ReadOriginalSlot(string path)
     {
@@ -456,6 +456,61 @@ public partial class ScenePlayer
         return -1;
     }
 
+    private void IncompatibleOriginalSave()
+    {
+        if (_vm?.ScriptName == "") LoadScript(BootScript, TitleLabel);
+        var dialog = new AcceptDialog
+        {
+            DialogText = MobileText("This position could not be matched. Select the installation used to make this save.",
+                "セーブ位置が見つかりません。セーブ時に使用したゲームフォルダーを選択してください。"),
+        };
+        AddChild(dialog);
+        dialog.CloseRequested += dialog.QueueFree;
+        dialog.Confirmed += dialog.QueueFree;
+        dialog.PopupCentered();
+    }
+
+    private bool PrepareOriginalSave(SaveData data)
+    {
+        if (_game == null || _game.Edition == OriginalEdition.Unknown || data.Edition == _game.Edition) return true;
+        var state = data.Vm;
+        string name = state.Script;
+        int checkpoint = state.Checkpoint;
+        int ip = state.Ip;
+        bool translate = data.Edition != OriginalEdition.Unknown;
+        if (data.OgSelect == null && data.Text.Length > 0 && checkpoint >= 0 && !IsSystemScript(name))
+        {
+            var script = _game.LoadScript(name);
+            if (script == null) return false;
+            string message = data.OriginalLine.Length > 0 ? data.OriginalLine : data.Text;
+            var match = OriginalScripts.Locate(script, name, checkpoint, message, data.Edition, _game.Edition);
+            if (match is not { } line) return false;
+            translate |= checkpoint != line.Checkpoint || ip != line.Ip + 1;
+            checkpoint = line.Checkpoint;
+            ip = line.Ip + 1;
+            data.OriginalLine = line.Raw;
+            data.Text = NexasScript.CleanText(line.Raw);
+            data.ReadKey = $"{name}:{line.Ip}";
+        }
+        else if (translate)
+        {
+            ip = OriginalScripts.Translate(name, ip, _game.Edition);
+            if (checkpoint >= 0) checkpoint = OriginalScripts.Translate(name, checkpoint, _game.Edition, true);
+            if (ip < 0 || (state.Checkpoint >= 0 && checkpoint < 0)) return false;
+        }
+
+        if (translate)
+        {
+            var calls = state.Calls.ConvertAll(at => OriginalScripts.Translate(name, at, _game.Edition));
+            if (calls.Exists(at => at < 0)) return false;
+            state.Calls = calls;
+        }
+        state.Checkpoint = checkpoint;
+        state.Ip = ip;
+        data.Edition = _game.Edition;
+        return true;
+    }
+
     private void RestoreOriginalSlot(string path)
     {
         if (!_originalGame)
@@ -479,10 +534,24 @@ public partial class ScenePlayer
             return;
         }
 
-        int ip = FindCheckpoint(script, OgStateInt(state, OgCheckpoint));
+        int checkpoint = OgStateInt(state, OgCheckpoint);
+        string message = OgStateText(state, OgMessage, OgMessageSize);
+        if (_game.Edition != OriginalEdition.Unknown && message.Length > 0 && OgStateInt(state, OgMode) == OgModeMessage)
+        {
+            var line = OriginalScripts.Locate(script, scriptName, checkpoint, message, OriginalEdition.Unknown, _game.Edition);
+            if (line == null)
+            {
+                IncompatibleOriginalSave();
+                return;
+            }
+            checkpoint = line.Value.Checkpoint;
+        }
+        int ip = FindCheckpoint(script, checkpoint);
+        if (ip < 0) ip = FindCheckpoint(script, OgStateInt(state, OgSavePoint));
         if (ip < 0)
         {
-            ip = Math.Max(0, FindCheckpoint(script, OgStateInt(state, OgSavePoint)));
+            IncompatibleOriginalSave();
+            return;
         }
 
         CloseAllMenus();

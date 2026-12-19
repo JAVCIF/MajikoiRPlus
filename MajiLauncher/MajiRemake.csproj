@@ -8,4 +8,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="src/Game/OriginalPositions.json" LogicalName="OriginalPositions.json" />
+  </ItemGroup>
 </Project>
