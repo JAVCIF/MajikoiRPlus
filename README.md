@@ -1,17 +1,15 @@
-# MajiLauncher
+# Majikoi R+
 
-A Godot remake of the Majikoi! engine and launcher for Windows, Linux and Android. It reads the original game files directly from your installations.
+Fork independiente de [MajiLauncher](https://github.com/adarec1994/MajiLauncher) (BSD-3, © 2026 Matthew), mantenido por JAVCIF.
+Remake en Godot del motor NeXAS de Majikoi! para Windows, Linux y Android: lee los archivos originales directamente desde tus instalaciones.
 
-## Disclaimer
+## Aviso
 
-The games are not included. you must provide your own legitimately purchased copy of the games to use them with MajiLauncher. This removes the headache of things like locale switching and translation patches.
-Again THE GAMES DATA IS NOT INCLUDED. YOU MUST HAVE YOUR OWN LEGITIMATELY PURCHASED COPY OF THE GAME FOR THIS TO WORK.
-Finally, OG Majikoi is missing H-scenes. Sorry guys, I'm not rich. I have the steam version; apparently JAST sells a copy with extra voice lines and the H-scenes.
+Los juegos NO están incluidos: necesitas tu propia copia legítima. Este repositorio tampoco incluye parches de traducción ni recursos de los juegos; los paquetes de idioma se colocan aparte en `MajikoiRPlus/lang/`.
 
-## Features
+## Características (heredadas del proyecto original)
 
-- No localisation switching.
-- Language patches included (with due credits - I've tried to reach out to the both translators - feel free to DM if you want the patches removed, I can add a simple way to integrate them otherwise)
+- Sin cambiar la configuración regional del sistema.
 - Rebuilt config menus
 ![NewConfigMenu.png](Images/NewConfigMenu.png)
 - Texture Upscaling
@@ -30,7 +28,7 @@ Finally, OG Majikoi is missing H-scenes. Sorry guys, I'm not rich. I have the st
 
 ## Getting started
 
-1. Open MajiLauncher and click the settings gear.
+1. Open Majikoi R+ and click the settings gear.
 ![Installation_1.png](Images/Installation_1.png)
 2. Click **Browse**
 ![Installation_2.png](Images/Installation_2.png)

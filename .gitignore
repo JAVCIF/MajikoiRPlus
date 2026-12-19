@@ -3,25 +3,25 @@
 /build/windows/*
 !/build/windows/.gitkeep
 /output/
-/MajiLauncher/tools/
-/MajiLauncher/.idea/
-/MajiLauncher/debug_run/*
-!/MajiLauncher/debug_run/.gdignore
+/MajikoiRPlus/tools/
+/MajikoiRPlus/.idea/
+/MajikoiRPlus/debug_run/*
+!/MajikoiRPlus/debug_run/.gdignore
 
-/MajiLauncher/data_MajiRemake_*
-/MajiLauncher/Majiko.exe
-/MajiLauncher/MajiLauncher*.exe
-/MajiLauncher/MajiLauncher*.apk
-/MajiLauncher/MajiLauncher*.idsig
-/MajiLauncher/MajiLauncher*.aab
-/MajiLauncher/MajiLauncher*.pck
-/MajiLauncher/MajiLauncher*.arm64
-/MajiLauncher/MajiLauncher*.x86_64
-/MajiLauncher/MajiLauncher-Android.sh
-/MajiLauncher/MajiLauncher-Linux.sh
-MajiLauncher/MajiLauncher_Linu_x86_64.zip
+/MajikoiRPlus/data_MajikoiRPlus_*
+/MajikoiRPlus/Majiko.exe
+/MajikoiRPlus/MajikoiRPlus*.exe
+/MajikoiRPlus/MajikoiRPlus*.apk
+/MajikoiRPlus/MajikoiRPlus*.idsig
+/MajikoiRPlus/MajikoiRPlus*.aab
+/MajikoiRPlus/MajikoiRPlus*.pck
+/MajikoiRPlus/MajikoiRPlus*.arm64
+/MajikoiRPlus/MajikoiRPlus*.x86_64
+/MajikoiRPlus/MajikoiRPlus-Android.sh
+/MajikoiRPlus/MajikoiRPlus-Linux.sh
+MajikoiRPlus/MajikoiRPlus_Linu_x86_64.zip
 
 # Paquetes de terceros (parches/recursos de los juegos): no se redistribuyen
-/MajiLauncher/lang/**/*.pac
-/MajiLauncher/mahjong/*.pac
-/MajiLauncher/cardbattle/*.pac
+/MajikoiRPlus/lang/**/*.pac
+/MajikoiRPlus/mahjong/*.pac
+/MajikoiRPlus/cardbattle/*.pac

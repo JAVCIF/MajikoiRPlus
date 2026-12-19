@@ -1,0 +1,47 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Majikoi R+"
+config/description="Majikoi S on Godot. The NeXAS .pac archives mount under game:// in the FileSystem dock."
+config/version="1.0.0"
+run/main_scene="res://scenes/launcher/GameLauncher.tscn"
+config/quit_on_go_back=false
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+config/icon="uid://b7ngxp24ea8oj"
+
+[autoload]
+
+Achievements="*res://achievements/AchievementService.cs"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/handheld/orientation=6
+
+[dotnet]
+
+project/assembly_name="MajikoiRPlus"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/maji_mount/plugin.cfg")
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+rendering_device/driver.windows="d3d12"
+textures/vram_compression/import_etc2_astc=true
