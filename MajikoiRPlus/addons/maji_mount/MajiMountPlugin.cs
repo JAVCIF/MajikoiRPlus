@@ -25,6 +25,7 @@ public partial class MajiMountPlugin : EditorPlugin
         EnsureSetting(GameDirectorySetting, "");
         EnsureSetting(ExtractDirectorySetting, DefaultExtractDirectory);
         EnsureSetting(IgnoreExtractedSetting, true);
+        ConfigureAdbShutdown();
 
         _loader = new PacResourceLoader { Resolver = ReadArchivePath };
         ResourceLoader.AddResourceFormatLoader(_loader);
@@ -56,6 +57,7 @@ public partial class MajiMountPlugin : EditorPlugin
         FreeWindows();
         FreePicker();
         FreeMenus();
+        StopAdb();
 
         _fs?.Dispose();
         _fs = null;
