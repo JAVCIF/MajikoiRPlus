@@ -43,7 +43,7 @@ public partial class ScenePlayer
         string[] lines = text.Split('\n');
         for (int i = 1; i < lines.Length; i++)
         {
-            if (lines[i].Length > 0 && !char.IsWhiteSpace(lines[i][0]))
+            if (lines[i].Length > 0 && !char.IsWhiteSpace(lines[i][0]) && lines[i][0] != '\u3000')
             {
                 lines[i] = "\u3000" + lines[i];
             }
@@ -55,7 +55,7 @@ public partial class ScenePlayer
     private void FitAStyleLines()
     {
         _messageText.Text = HangingIndentFull(_messageText.Text);
-        Font font = MessageFont;
+        Font font = AFont;
         int size = (int)Math.Round(22 * TextScale);
         float longest = 0;
         foreach (string line in _messageText.Text.Split('\n'))
@@ -79,21 +79,75 @@ public partial class ScenePlayer
         ApplyALook(_nameText, (int)_nameText.Size.Y);
     }
 
-    // Aspecto del texto como la copia base de Jav (menú del juego): degradado medio,
-    // contorno ligero, sombra ligera, sin negrita. Valores equivalentes a los del OG.
-    // Pendiente: leerlos de las filas del menú de la serie A cuando se conozcan sus números.
-    private const float AGradientTop = 0.2f, AGradientBottom = 0.15f;
-    private const int AOutline = 3, AShadow = 1;
-    private static readonly Color AEdge = new(0.08f, 0.12f, 0.12f);
+    // Menú de la serie A (A-4), filas obtenidas del trace: el valor guardado es el id del botón.
+    //   Gradient 191–194 (Disable, Light, Medium, Heavy)   Bold    195–197 (Disable, Light, Heavy)
+    //   Outline  198–200 (Disable, Light, Heavy)           Shadow  201–203 (Disable, Light, Heavy)
+    // Por defecto, la configuración de la copia base de Jav: Medium / Disable / Light / Light.
+    private const int AConfigFirst = 191, AConfigLast = 203;
+    private const int AGradientRow = 191, ABoldRow = 195, AOutlineRow = 198, AShadowRow = 201;
+
+    // El motor original dibuja el trazo más grueso que FreeType con la misma fuente;
+    // este engrosado base imita su "Bold: Disable".
+    private const float ABaseEmbolden = 0.6f;
+    private static readonly (float Top, float Bottom)[] AGradients = { (0f, 0f), (0.1f, 0.08f), (0.2f, 0.15f), (0.32f, 0.25f) };
+    private static readonly float[] ABold = { 0f, 0.45f, 0.9f };
+    private static readonly int[] AOutlines = { 0, 4, 7 };
+    private static readonly int[] AShadows = { 0, 2, 3 };
+    private static readonly Color AEdge = new(0.1f, 0.08f, 0.06f);
+
+    private readonly System.Collections.Generic.Dictionary<int, Font> _aFonts = new();
+
+    private int AOption(int row, int count, int fallback) =>
+        Math.Clamp(ConfigValue(row, row + fallback) - row, 0, count - 1);
+
+    private Font AFont
+    {
+        get
+        {
+            int bold = AOption(ABoldRow, 3, 0);
+            if (_aFonts.TryGetValue(bold, out Font? cached))
+            {
+                return cached;
+            }
+
+            Font baseFont = MessageFont;
+            Font font = new FontVariation { BaseFont = baseFont, VariationEmbolden = ABaseEmbolden + ABold[bold] };
+            _aFonts[bold] = font;
+            return font;
+        }
+    }
 
     private void ApplyALook(Label label, int lineHeight)
     {
+        label.AddThemeFontOverride("font", AFont);
+        label.AddThemeColorOverride("font_color", label == _nameText
+            ? label.GetThemeColor("font_color") : Colors.White);
         label.AddThemeColorOverride("font_outline_color", AEdge);
-        label.AddThemeConstantOverride("outline_size", AOutline);
-        label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.5f));
-        label.AddThemeConstantOverride("shadow_offset_x", AShadow);
-        label.AddThemeConstantOverride("shadow_offset_y", AShadow);
-        label.Material = GradationMaterial(lineHeight, AGradientTop, AGradientBottom);
+        label.AddThemeConstantOverride("outline_size", AOutlines[AOption(AOutlineRow, 3, 1)]);
+        int shadow = AShadows[AOption(AShadowRow, 3, 1)];
+        label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, shadow == 0 ? 0f : 0.55f));
+        label.AddThemeConstantOverride("shadow_offset_x", shadow);
+        label.AddThemeConstantOverride("shadow_offset_y", shadow);
+        var (top, bottom) = AGradients[AOption(AGradientRow, 4, 2)];
+        label.Material = GradationMaterial(lineHeight, top, bottom);
+    }
+
+    // Al cambiar una opción de fuente en el menú, re-aplicar al mensaje visible.
+    private void RefreshALook()
+    {
+        if (!AStyleText)
+        {
+            return;
+        }
+
+        if (_freeText)
+        {
+            ApplyALook(_messageText, (int)Math.Round(ALinePitch * 1.12f));
+        }
+        else if (_messageText.Text.Length > 0)
+        {
+            FitAStyleLines();
+        }
     }
 
     // Nombre de la fuente entre las flechas de "Font Type" (pestaña MESSAGE), donde el

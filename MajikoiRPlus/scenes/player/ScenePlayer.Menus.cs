@@ -174,6 +174,10 @@ public partial class ScenePlayer
         Trace($"## config {row} = {value}");
         MarkSystemDirty();
         ApplyConfig();
+        if (row is >= AConfigFirst and <= AConfigLast)
+        {
+            RefreshALook();
+        }
         if (!_originalGame)
         {
             ColorChanged(row);
@@ -655,6 +659,13 @@ public partial class ScenePlayer
         if (data.Bgm >= 0)
         {
             PlayBgm(data.Bgm);
+        }
+        else
+        {
+            // Fork: el punto restaurado no tenía música: apagar la que estuviera sonando.
+            EffectTween(_bgm, "volume_db", 0);
+            _bgm.Stop();
+            _bgmNumber = -1;
         }
 
         if (data.OgSelect is SelectState select)

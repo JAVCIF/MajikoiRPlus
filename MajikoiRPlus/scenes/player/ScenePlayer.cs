@@ -823,6 +823,9 @@ public partial class ScenePlayer : Control, INexasHost
                 PlayBgm(Int(a, 0));
                 return BuiltinResult.Continue;
             case Builtins.BgmFadeOut:
+                // Fork: la BGM queda apagada; si no, los puntos de guardado/salto recordaban la
+                // anterior (p. ej. la del título) y la volvían a poner al saltar a una escena previa.
+                _bgmNumber = -1;
                 FadeOut(_bgm, Int(a, 0));
                 return BuiltinResult.Continue;
             case Builtins.SePlay:
