@@ -58,7 +58,80 @@ public partial class ScenePlayer : Control, INexasHost
 
     private bool PlusEnglish => _plusGame && _system.Language == LanguagePacks.English;
 
-    private Font MessageFont => PlusEnglish ? _proportionalFont ??= LoadProportionalFont() : _font;
+    private Font MessageFont => UseGrisaia && GrisaiaFont is Font grisaia ? grisaia
+        : PlusEnglish ? _proportionalFont ??= LoadProportionalFont() : _font;
+
+    // Fork: soporte nativo de GrisaiaCustom para inglés (y español, cuando exista el idioma "es").
+    // Los parches en español codifican tildes, ñ y ¡¿ como katakana de medio ancho (ｧ ｪ ﾃ ﾚ…);
+    // al dibujar con GrisaiaCustom salen como acentos sin ninguna tabla de reemplazo.
+    private bool UseGrisaia => !_originalGame && _system.Language == LanguagePacks.English;
+
+    private Font? _grisaiaFont;
+    private bool _grisaiaTried;
+
+    private Font? GrisaiaFont
+    {
+        get
+        {
+            if (!_grisaiaTried)
+            {
+                _grisaiaTried = true;
+                _grisaiaFont = LoadGrisaiaFont();
+            }
+
+            return _grisaiaFont;
+        }
+    }
+
+    // Orden de búsqueda: user://fonts, junto al ejecutable, y la copia incluida en el proyecto.
+    // Así se puede cambiar la fuente sin recompilar.
+    private Font? LoadGrisaiaFont()
+    {
+        const string fileName = "GrisaiaCustom.ttf";
+        string exeDir = System.IO.Path.GetDirectoryName(OS.GetExecutablePath()) ?? "";
+        foreach (string path in new[]
+                 {
+                     ProjectSettings.GlobalizePath("user://fonts/" + fileName),
+                     System.IO.Path.Combine(exeDir, fileName),
+                 })
+        {
+            if (!System.IO.File.Exists(path))
+            {
+                continue;
+            }
+
+            var file = new FontFile();
+            if (file.LoadDynamicFont(path) == Error.Ok)
+            {
+                Trace($"## message font: {path}");
+                return WithGrisaiaFallbacks(file);
+            }
+        }
+
+        const string bundled = "res://assets/fonts/" + fileName;
+        if (ResourceLoader.Exists(bundled) && ResourceLoader.Load<FontFile>(bundled) is FontFile packed)
+        {
+            Trace("## message font: " + bundled);
+            return WithGrisaiaFallbacks(packed);
+        }
+
+        Log("GrisaiaCustom.ttf not found; using the system font");
+        return null;
+    }
+
+    // Lo que GrisaiaCustom no tenga (p. ej. comillas tipográficas) cae a la fuente del sistema.
+    private Font WithGrisaiaFallbacks(FontFile file)
+    {
+        file.Antialiasing = TextServer.FontAntialiasing.Gray;
+        Godot.Collections.Array<Font> fallbacks = file.Fallbacks;
+        if (!fallbacks.Contains(_font))
+        {
+            fallbacks.Add(_font);
+            file.Fallbacks = fallbacks;
+        }
+
+        return MajikoiRPlus.Game.FontFallback.Cjk(file);
+    }
 
     private Font LoadProportionalFont()
     {
@@ -2474,6 +2547,16 @@ public partial class ScenePlayer : Control, INexasHost
         label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.8f));
         label.AddThemeConstantOverride("shadow_offset_x", 1);
         label.AddThemeConstantOverride("shadow_offset_y", 1);
+        if (UseGrisaia && GrisaiaFont != null)
+        {
+            // Fork: contorno oscuro como el texto del motor original.
+            label.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.1f, 0.08f));
+            label.AddThemeConstantOverride("outline_size", Math.Max(2, (int)Math.Round(4 * TextScale)));
+        }
+        else
+        {
+            label.AddThemeConstantOverride("outline_size", 0);
+        }
     }
 
     private void FitStage()
