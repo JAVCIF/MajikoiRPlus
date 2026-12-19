@@ -94,8 +94,11 @@ public partial class GameLauncher : Control
     private AudioStreamPlayer _hoverSound = null!;
     private AudioStreamPlayer _startSound = null!;
     private AudioStreamPlayer _denySound = null!;
-    private Button _english = null!;
-    private Button _japanese = null!;
+    private OptionButton _language = null!;
+    private static readonly (string Code, string Name)[] LauncherLanguages =
+    {
+        (LanguagePacks.English, "English"), (LanguagePacks.Japanese, "日本語"), (LanguagePacks.Spanish, "Español"),
+    };
     private Control? _settings;
     private Button _cog = null!;
     private Button _credits = null!;
@@ -1137,16 +1140,15 @@ public partial class GameLauncher : Control
 
     private void PlaceTopBar()
     {
-        if (_cog == null || _japanese == null || _english == null || _credits == null)
+        if (_cog == null || _language == null || _credits == null)
         {
             return;
         }
 
         float top = BarTop;
         _cog.Position = new Vector2(BandLeft + BandWidth - 46, top);
-        _japanese.Position = new Vector2(_cog.Position.X - 12 - 88, top);
-        _english.Position = new Vector2(_japanese.Position.X - 96, top);
-        _credits.Position = new Vector2(_english.Position.X - 12 - 116, top);
+        _language.Position = new Vector2(_cog.Position.X - 12 - _language.Size.X, top);
+        _credits.Position = new Vector2(_language.Position.X - 12 - 116, top);
         PlaceUpdateButton(top);
     }
 
@@ -1161,21 +1163,12 @@ public partial class GameLauncher : Control
         cog.Pressed += ShowSettings;
         _stage.AddChild(cog);
 
-        var group = new ButtonGroup();
-        _japanese = MakeButton("日本語", new Vector2(88, Height), true);
-        _japanese.ButtonGroup = group;
-        _japanese.Position = new Vector2(cog.Position.X - 12 - 88, Top);
-        _japanese.AddThemeFontOverride("font", _japaneseFont);
-        _english = MakeButton("English", new Vector2(96, Height), true);
-        _english.ButtonGroup = group;
-        _english.Position = new Vector2(_japanese.Position.X - 96, Top);
-        _english.Pressed += () => SetLanguage(LanguagePacks.English);
-        _japanese.Pressed += () => SetLanguage(LanguagePacks.Japanese);
-        _stage.AddChild(_english);
-        _stage.AddChild(_japanese);
+        _language = MakeLanguagePicker();
+        _language.Position = new Vector2(cog.Position.X - 12 - _language.Size.X, Top);
+        _stage.AddChild(_language);
 
         _credits = MakeButton("Credits", new Vector2(116, Height));
-        _credits.Position = new Vector2(_english.Position.X - 12 - 116, Top);
+        _credits.Position = new Vector2(_language.Position.X - 12 - 116, Top);
         _credits.Pressed += () => ShowCredits(quiet: false);
         _stage.AddChild(_credits);
         AddUpdateButton();
@@ -1183,11 +1176,46 @@ public partial class GameLauncher : Control
         UpdateLanguageButtons();
     }
 
+    private OptionButton MakeLanguagePicker()
+    {
+        var size = new Vector2(132, 42);
+        var picker = new OptionButton
+        {
+            CustomMinimumSize = size,
+            Size = size,
+            FocusMode = FocusModeEnum.None,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+            Alignment = HorizontalAlignment.Center,
+            FitToLongestItem = false,
+        };
+        foreach (var (_, name) in LauncherLanguages)
+        {
+            picker.AddItem(name);
+        }
+
+        picker.AddThemeStyleboxOverride("normal", Box(new Color(1, 1, 1, 0.1f), new Color(1, 1, 1, 0.45f)));
+        picker.AddThemeStyleboxOverride("hover", Box(new Color(1, 1, 1, 0.22f), new Color(1, 1, 1, 0.85f)));
+        picker.AddThemeStyleboxOverride("pressed", Box(new Color(1, 1, 1, 0.22f), Colors.White));
+        picker.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        picker.AddThemeColorOverride("font_color", Colors.White);
+        picker.AddThemeColorOverride("font_hover_color", Colors.White);
+        picker.AddThemeColorOverride("font_pressed_color", Colors.White);
+        picker.AddThemeFontOverride("font", _japaneseFont);
+        PopupMenu popup = picker.GetPopup();
+        popup.AddThemeFontOverride("font", _japaneseFont);
+        popup.AddThemeStyleboxOverride("panel", Box(new Color("#0c1a40"), new Color(1, 1, 1, 0.45f)));
+        popup.AddThemeColorOverride("font_color", Colors.White);
+        popup.AddThemeColorOverride("font_hover_color", new Color("#0c1a40"));
+        popup.AddThemeStyleboxOverride("hover", Box(new Color(1, 1, 1, 0.92f), Colors.White, 4));
+        picker.ItemSelected += index => SetLanguage(LauncherLanguages[index].Code);
+        return picker;
+    }
+
     private void SetLanguage(string language)
     {
-        if (GameIdentity.PreferredLanguage != language)
+        if (GameIdentity.ChosenLanguage != language)
         {
-            GameIdentity.PreferredLanguage = language;
+            GameIdentity.ChosenLanguage = language;
             PlaySound(_hoverSound);
         }
 
@@ -1197,8 +1225,8 @@ public partial class GameLauncher : Control
     private void UpdateLanguageButtons()
     {
         bool japanese = GameIdentity.PreferredLanguage == LanguagePacks.Japanese;
-        _japanese.SetPressedNoSignal(japanese);
-        _english.SetPressedNoSignal(!japanese);
+        string chosen = GameIdentity.ChosenLanguage;
+        _language.Select(System.Math.Max(0, System.Array.FindIndex(LauncherLanguages, entry => entry.Code == chosen)));
         bool changed = _jp != japanese;
         _jp = japanese;
         PlaceTabs();
@@ -1580,7 +1608,8 @@ public partial class GameLauncher : Control
                 : fullPath;
             if (entry == _ps3)
             {
-                status.Text = T("✓ Minigames", "✓ ミニゲーム");
+                status.Text = fullPath.EndsWith(".iso", StringComparison.OrdinalIgnoreCase)
+                    ? T("✓ ISO · Minigames", "✓ ISO・ミニゲーム") : T("✓ Minigames", "✓ ミニゲーム");
                 status.Modulate = new Color(0.6f, 1f, 0.75f);
                 continue;
             }
@@ -1634,11 +1663,10 @@ public partial class GameLauncher : Control
 
         var dialog = new FileDialog
         {
-            FileMode = FileDialog.FileModeEnum.OpenAny,
-            Filters = new[] { "* ; " + T("All Majikoi game files", "すべてのまじこいゲームファイル"), "*.iso ; PS3 ISO" },
+            FileMode = FileDialog.FileModeEnum.OpenDir,
             Access = FileDialog.AccessEnum.Filesystem,
-            UseNativeDialog = false,
-            Title = T("Choose a folder to scan, a game file, or a Majikoi! R ISO", "検索するフォルダー、ゲームファイル、またはまじこい！ＲのISOを選択"),
+            UseNativeDialog = OperatingSystem.IsWindows(),
+            Title = T("Select your Majikoi folder", "まじこいのフォルダーを選択"),
         };
         string? initial = _lastBrowseFolder ?? GameSources.FirstOrDefault(e => e.Directory != null)?.Directory?.GetBaseDir();
         if (initial != null && DirAccess.DirExistsAbsolute(initial))
@@ -1654,13 +1682,12 @@ public partial class GameLauncher : Control
             dialog.CurrentDir = OS.GetUserDataDir();
         }
 
-        async void Choose(string path)
+        dialog.DirSelected += async path =>
         {
+            if (dialog.IsQueuedForDeletion() || browse.Disabled) return;
             dialog.QueueFree();
             await FolderChosen(path, browse);
-        }
-        dialog.DirSelected += Choose;
-        dialog.FileSelected += Choose;
+        };
         dialog.Canceled += () => dialog.QueueFree();
         AddChild(dialog);
         dialog.PopupCentered(new Vector2I(900, 600));
@@ -1740,23 +1767,36 @@ public partial class GameLauncher : Control
 
         if (scan.IsCancellationRequested || !IsInsideTree()) return;
         var updated = new List<Entry>();
+        var paths = new Dictionary<GameId, string>();
         var changed = new List<Entry>();
         bool duplicates = false;
         foreach (Entry entry in GameSources)
         {
             var candidates = matches[entry.Game].Where(result => result.Problem == null).ToList();
             if (candidates.Count == 0) continue;
+            if (entry == _ps3 && candidates.Any(result => result.Directory.EndsWith(".iso", StringComparison.OrdinalIgnoreCase)))
+                candidates.RemoveAll(result => !result.Directory.EndsWith(".iso", StringComparison.OrdinalIgnoreCase));
             duplicates |= candidates.Count > 1;
             string directory = candidates
-                .OrderByDescending(result => result.Directory.Replace('\\', '/') == path.Replace('\\', '/'))
-                .ThenByDescending(result => result.Directory.Replace('\\', '/') == entry.Directory?.Replace('\\', '/'))
+                .OrderByDescending(result => result.Directory.Replace('\\', '/') == path.Replace('\\', '/').TrimEnd('/'))
                 .ThenByDescending(result => result.ByHash)
+                .ThenByDescending(result => result.Directory.Replace('\\', '/') == entry.Directory?.Replace('\\', '/'))
                 .ThenByDescending(result => entry.Game == GameId.Original && candidates.Count > 1 &&
                     OriginalScripts.Identify(result.Directory) == OriginalEdition.Patched)
                 .ThenBy(result => result.Directory, StringComparer.Ordinal)
                 .First().Directory.Replace('\\', '/');
-            GameIdentity.SetChosenDirectory(entry.Game, directory);
+            paths[entry.Game] = directory;
             updated.Add(entry);
+        }
+
+        if (paths.Count > 0 && GameIdentity.SetChosenDirectories(paths) != Error.Ok)
+        {
+            SettingsMessage(T("Could not save the selected game paths.", "ゲームのパスを保存できませんでした。"));
+            return;
+        }
+        foreach (Entry entry in updated)
+        {
+            string directory = paths[entry.Game];
             if (entry == _ps3)
             {
                 entry.Directory = directory;
@@ -1789,10 +1829,13 @@ public partial class GameLauncher : Control
         }
 
         PlaySound(updated.Count > 0 ? _startSound : _denySound);
+        bool foundIso = paths.TryGetValue(GameId.MajikoiR, out var rPath) && rPath.EndsWith(".iso", StringComparison.OrdinalIgnoreCase);
         string message = updated.Count switch
         {
             0 => T("No game folders added.", "ゲームフォルダーは追加されませんでした。"),
+            1 when foundIso => T("Majikoi! R ISO loaded.", "まじこい！ＲのISOを読み込みました。"),
             1 => T($"Folder set for {updated[0].Title}.", $"{updated[0].TitleJa}のフォルダーを設定しました。"),
+            _ when foundIso => T($"Loaded {updated.Count - 1} game folders and the Majikoi! R ISO.", $"ゲームフォルダー{updated.Count - 1}件とまじこい！ＲのISOを読み込みました。"),
             _ => T($"Set {updated.Count} game folders.", $"{updated.Count}件のゲームフォルダーを設定しました。"),
         };
         if (matches[GameId.S].Any(result => result.Problem != null))
@@ -1911,7 +1954,7 @@ public partial class GameLauncher : Control
         }
 
         ScenePlayer.LaunchDirectory = entry.Directory;
-        ScenePlayer.LaunchLanguage = GameIdentity.PreferredLanguage;
+        ScenePlayer.LaunchLanguage = GameIdentity.ChosenLanguage;
         if (OS.HasFeature("mobile"))
         {
             GetTree().ChangeSceneToFile(ScenePlayer.ScenePath);

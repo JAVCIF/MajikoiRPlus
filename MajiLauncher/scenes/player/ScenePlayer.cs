@@ -267,10 +267,25 @@ public partial class ScenePlayer : Control, INexasHost
         string? launchLanguage = LaunchLanguage;
         LaunchLanguage = null;
         bool dramaCd = GameData.DramaCdNumber(_gameDirectory) > 0;
+        if ((!_originalGame || dramaCd) && launchLanguage == LanguagePacks.Spanish && !LanguagePacks.SpanishFor(_gameDirectory))
+        {
+            launchLanguage = LanguagePacks.English;
+        }
+
         if ((!_originalGame || dramaCd) && launchLanguage != null && _system.Language != launchLanguage)
         {
             _system.Language = launchLanguage;
             SaveSystemData();
+        }
+        else if (_originalGame && !dramaCd && launchLanguage != null)
+        {
+            string wanted = launchLanguage == LanguagePacks.Spanish && LanguagePacks.SpanishFor(_gameDirectory) ? LanguagePacks.Spanish
+                : _system.Language == LanguagePacks.Spanish ? LanguagePacks.English : _system.Language;
+            if (wanted != _system.Language)
+            {
+                _system.Language = wanted;
+                SaveSystemData();
+            }
         }
 
         if (dramaCd && _system.Language is not (LanguagePacks.English or LanguagePacks.Japanese))
@@ -279,7 +294,7 @@ public partial class ScenePlayer : Control, INexasHost
             SaveSystemData();
         }
 
-        if (_originalGame || _system.Language is LanguagePacks.English or LanguagePacks.Japanese)
+        if (_originalGame || _system.Language is LanguagePacks.English or LanguagePacks.Japanese or LanguagePacks.Spanish)
         {
             StartGame();
         }
@@ -2309,6 +2324,11 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void FadeOut(AudioStreamPlayer player, int time)
     {
+        if (player == _bgm)
+        {
+            _bgmNumber = -1;
+        }
+
         Tween? tween = EffectTween(player, "volume_db", time);
         if (tween == null)
         {

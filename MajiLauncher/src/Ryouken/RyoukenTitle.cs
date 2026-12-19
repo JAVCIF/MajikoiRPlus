@@ -181,6 +181,11 @@ public partial class RyoukenPlayer
         }
         StopModes();
         var root = Screen(_top, false);
+        if (_touch != null)
+        {
+            _touch.MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Disabled;
+            root.TreeExiting += () => _touch.MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Inherited;
+        }
         var panel = new Control { Size = _stage.Size, MouseFilter = MouseFilterEnum.Ignore };
         root.AddChild(panel);
         Sprite(panel, $"sys/dialog/confirm{image}", 480, 270, true);

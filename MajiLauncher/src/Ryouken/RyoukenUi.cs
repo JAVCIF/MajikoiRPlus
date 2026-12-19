@@ -92,6 +92,11 @@ public partial class RyoukenPlayer
         button.TexturePressed = Cell(path, cells, 2);
         button.TextureDisabled = normal;
         button.Size = normal?.GetSize() ?? Vector2.Zero;
+        if (!Desktop && path.StartsWith("sys/config/check"))
+        {
+            button.StretchMode = TextureButton.StretchModeEnum.KeepCentered;
+            button.Size += new Vector2(12, 8);
+        }
     }
 
     private void Select(TextureButton button, bool selected)
@@ -119,6 +124,7 @@ public partial class RyoukenPlayer
             set(!get());
             SetButtonArt(button, folder + (get() ? 1 : 0));
         });
+        if (!Desktop && folder == "sys/config/check") button.Position -= new Vector2(6, 4);
         return button;
     }
 

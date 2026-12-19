@@ -124,6 +124,7 @@ public partial class ScenePlayer
             });
             LanguageButton(page, "English", LanguagePacks.English, new Vector2(360, LanguageRowY));
             LanguageButton(page, "日本語", LanguagePacks.Japanese, new Vector2(440, LanguageRowY));
+            if (LanguagePacks.SpanishFor(_gameDirectory)) LanguageButton(page, "Español", LanguagePacks.Spanish, new Vector2(520, LanguageRowY));
             return;
         }
 
@@ -138,7 +139,7 @@ public partial class ScenePlayer
         var navy = new Color(29 / 255f, 49 / 255f, 92 / 255f);
         var label = new Label
         {
-            Text = japanese ? "言語" : "Language",
+            Text = japanese ? "言語" : _system.Language == LanguagePacks.Spanish ? "Idioma" : "Language",
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
             Position = new Vector2(96, LanguageRowY - 11),
@@ -154,6 +155,7 @@ public partial class ScenePlayer
 
         LanguageButton(page, "English", LanguagePacks.English, new Vector2(360, LanguageRowY));
         LanguageButton(page, "日本語", LanguagePacks.Japanese, new Vector2(440, LanguageRowY));
+        if (LanguagePacks.SpanishFor(_gameDirectory)) LanguageButton(page, "Español", LanguagePacks.Spanish, new Vector2(520, LanguageRowY));
     }
 
     private SystemFont? _configFont;
@@ -224,7 +226,7 @@ public partial class ScenePlayer
             Texture = BlankButton(on ? 199 : 200),
             Position = at + origin,
             MouseFilter = MouseFilterEnum.Stop,
-            TooltipText = language == LanguagePacks.English ? "Play in English" : "日本語でプレイします",
+            TooltipText = language == LanguagePacks.English ? "Play in English" : language == LanguagePacks.Spanish ? "Jugar en español" : "日本語でプレイします",
         };
         if (button.Texture != null)
         {
@@ -240,7 +242,7 @@ public partial class ScenePlayer
             Size = button.Size,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        bool latin = language == LanguagePacks.English;
+        bool latin = language != LanguagePacks.Japanese;
         caption.AddThemeFontOverride("font", latin ? LatinUiFont : JapaneseUiFont);
         caption.AddThemeFontSizeOverride("font_size", latin ? 14 : 12);
         caption.AddThemeColorOverride("font_color", on ? Colors.White : new Color(0.8f, 0.84f, 0.9f));
@@ -276,46 +278,14 @@ public partial class ScenePlayer
 
     private float AddA1LanguageRow(Control page, TextureRect background)
     {
-        if (background.Texture?.GetImage() is not Image source)
+        const int insertAt = A1LanguageBandTop + A1LanguageBandHeight;
+        float added = InsertConfigBand(page, background, background.Position.Y, insertAt, A1LanguageBandHeight, labelLeft: 90);
+        if (added == 0)
         {
             return 0;
         }
-
-        source.Decompress();
-        int width = source.GetWidth();
-        int height = source.GetHeight();
-        int insertAt = A1LanguageBandTop + A1LanguageBandHeight;
-        if (insertAt > height)
-        {
-            return 0;
-        }
-
-        Image band = Image.CreateEmpty(width, A1LanguageBandHeight, false, source.GetFormat());
-        band.BlitRect(source, new Rect2I(0, A1LanguageBandTop, width, A1LanguageBandHeight), Vector2I.Zero);
-        for (int y = 0; y < A1LanguageBandHeight - 1; y++)
-        {
-            for (int x = 90; x < 300; x++)
-            {
-                band.SetPixel(x, y, band.GetPixel(x + 300, y));
-            }
-        }
-
-        Image picture = Image.CreateEmpty(width, height + A1LanguageBandHeight, false, source.GetFormat());
-        picture.BlitRect(source, new Rect2I(0, 0, width, insertAt), Vector2I.Zero);
-        picture.BlitRect(band, new Rect2I(0, 0, width, A1LanguageBandHeight), new Vector2I(0, insertAt));
-        picture.BlitRect(source, new Rect2I(0, insertAt, width, height - insertAt), new Vector2I(0, insertAt + A1LanguageBandHeight));
-        background.Texture = ImageTexture.CreateFromImage(picture);
-        background.Size = picture.GetSize();
 
         float top = background.Position.Y + insertAt;
-        foreach (Node child in page.GetChildren())
-        {
-            if (child is Control control && control != background && control.Position.Y >= top + 10)
-            {
-                control.Position += new Vector2(0, A1LanguageBandHeight);
-            }
-        }
-
         float rowY = top + A1LanguageBandHeight / 2f;
         bool japanese = _system.Language == LanguagePacks.Japanese;
         if (!japanese && ResourceLoader.Exists(A1LanguageArt) && GD.Load<Texture2D>(A1LanguageArt) is Texture2D art)
@@ -331,7 +301,7 @@ public partial class ScenePlayer
         {
             var label = new Label
             {
-                Text = japanese ? "言語" : "Language",
+                Text = japanese ? "言語" : _system.Language == LanguagePacks.Spanish ? "Idioma" : "Language",
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
                 Position = new Vector2(96, rowY - 11),
@@ -348,6 +318,7 @@ public partial class ScenePlayer
 
         LanguageButton(page, "English", LanguagePacks.English, new Vector2(360, rowY));
         LanguageButton(page, "日本語", LanguagePacks.Japanese, new Vector2(440, rowY));
-        return A1LanguageBandHeight;
+        if (LanguagePacks.SpanishFor(_gameDirectory)) LanguageButton(page, "Español", LanguagePacks.Spanish, new Vector2(520, rowY));
+        return added;
     }
 }

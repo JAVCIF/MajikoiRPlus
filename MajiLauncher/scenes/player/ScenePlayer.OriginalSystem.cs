@@ -91,24 +91,34 @@ public partial class ScenePlayer
         }
 
         Header(0, 90);
-        Options(68, "Screen mode", "Fullscreen", "Virt. Fullscr.", "Window");
+        Options(68, L("Screen mode"), L("Fullscreen"), L("Virt. Fullscr."), L("Window"));
         if (WindowSizeAvailable)
         {
-            Row("Window size", 90);
+            Row(L("Window size"), 90);
             AddWindowSizeSelector(page, top + 10, 186, 187, font, 11,
                 new Color("082f32"), new Color("c2ede6"), refresh);
             top += 20;
         }
 
-        Options(71, "Mouse cursor", "TYPE 1", "TYPE 2", "System");
-        Options(74, "Quicksave", "Use", "Don't use");
-        Options(78, "Help", "Show", "Don't show");
-        Options(80, "Information messages", "Show", "Don't show");
-        Options(82, "BGM names", "Show", "Don't show");
-        Check(84, "Keep game running when window is inactive");
-        Check(85, "Keep playing sounds when window is inactive");
+        Options(71, L("Mouse cursor"), L("TYPE 1"), L("TYPE 2"), L("System"));
+        Options(74, L("Quicksave"), L("Use"), L("Don't use"));
+        Options(78, L("Help"), L("Show"), L("Don't show"));
+        Options(80, L("Information messages"), L("Show"), L("Don't show"));
+        Options(82, L("BGM names"), L("Show"), L("Don't show"));
+        if (LanguagePacks.HasSpanish)
+        {
+            bool spanish = _system.Language == LanguagePacks.Spanish;
+            string[] codes = { LanguagePacks.English, LanguagePacks.Spanish };
+            Row(L("Language"), (int)ButtonRow(82)[1] - 10);
+            SystemOptions(page, top + 10, 0, spanish ? 1 : 0, new[] { "English", "Español" },
+                option => option == 1 ? "Jugar en español" : "Play in English",
+                option => Callable.From(() => SwitchLanguage(codes[option])).CallDeferred());
+            top += 20;
+        }
+        Check(84, L("Keep game running when window is inactive"));
+        Check(85, L("Keep playing sounds when window is inactive"));
         Header(250, 40);
-        string[] effects = { "Screen", "Sprites", "Window", "Menu" };
+        string[] effects = { L("Screen"), L("Sprites"), L("Window"), L("Menu") };
         for (int i = 0; i < effects.Length; i++)
         {
             int sourceY = 290 + i * 20;
@@ -122,26 +132,59 @@ public partial class ScenePlayer
             Slice(114, sourceY, 24, 20, 634);
             Slice(658, sourceY, 112, 20, 658);
             Caption(effects[i], 8, 200);
-            Caption("Slow", 205, 251, HorizontalAlignment.Center);
-            Caption("Fast", 618, 660, HorizontalAlignment.Center);
+            Caption(L("Slow"), 205, 251, HorizontalAlignment.Center);
+            Caption(L("Fast"), 618, _system.Language == LanguagePacks.Spanish ? 712 : 660, HorizontalAlignment.Center);
             OriginalSlider(page, 92 + i, new Vector2(258, top + 10), 354);
             top += 20;
         }
 
         Header(370, 40);
         foreach (var (row, title) in new[] {
-            (96, "Save"), (98, "Load"), (100, "Quicksave"), (102, "Quickload"),
-            (104, "Move savedata"), (106, "Delete savedata"), (112, "Skip to next choice"),
-            (110, "Return to previous choice"), (114, "Return to title"), (116, "End game") })
+            (96, L("Save")), (98, L("Load")), (100, L("Quicksave")), (102, L("Quickload")),
+            (104, L("Move savedata")), (106, L("Delete savedata")), (112, L("Skip to next choice")),
+            (110, L("Return to previous choice")), (114, L("Return to title")), (116, L("End game")) })
         {
-            Options(row, title, "Confirm", "Don't confirm");
+            Options(row, title, L("Confirm"), L("Don't confirm"));
         }
 
         Header(610, 40);
-        Options(118, "Show short skit when closing game", "Use", "Don't use");
+        Options(118, L("Show short skit when closing game"), L("Use"), L("Don't use"));
         Header(670, 20);
         height = top;
         page.Size = new Vector2(770, height);
         return true;
+    }
+
+    private float AddOriginalLanguageStrip(Control sheet, float y)
+    {
+        if (GameData.DramaCdNumber(_gameDirectory) > 0 || !LanguagePacks.HasSpanish ||
+            GD.Load<Font>("res://assets/ui/poppins/Poppins-Medium.ttf") is not Font font ||
+            BlankButton(186) is not Texture2D active || BlankButton(187) is not Texture2D inactive)
+        {
+            return 0;
+        }
+
+        const float height = 36;
+        bool spanish = _system.Language == LanguagePacks.Spanish;
+        var strip = new Control { Name = "OriginalLanguage", Position = new Vector2(0, y), Size = new Vector2(770, height), MouseFilter = MouseFilterEnum.Ignore };
+        sheet.AddChild(strip);
+        StyleSystemPage(strip, font, active, inactive, new Color("fff8df"), new Color("112a29"), new Color("082f32"));
+        strip.AddChild(new ColorRect { Size = strip.Size, Color = new Color("0d3a3c"), MouseFilter = MouseFilterEnum.Ignore });
+        strip.AddChild(new ColorRect { Position = new Vector2(0, height - 2), Size = new Vector2(770, 2), Color = new Color("c2ede6"), MouseFilter = MouseFilterEnum.Ignore });
+        strip.AddChild(new Label
+        {
+            Text = spanish ? "Idioma" : "Language",
+            ThemeTypeVariation = "SystemCaption",
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Position = new Vector2(10, 0),
+            Size = new Vector2(286, height),
+            MouseFilter = MouseFilterEnum.Ignore,
+        });
+        string[] codes = { LanguagePacks.English, LanguagePacks.Spanish };
+        SystemOptions(strip, (int)(height / 2), 0, spanish ? 1 : 0, new[] { "English", "Español" },
+            option => option == 1 ? "Jugar en español" : "Play in English",
+            option => Callable.From(() => SwitchLanguage(codes[option])).CallDeferred());
+        return height;
     }
 }

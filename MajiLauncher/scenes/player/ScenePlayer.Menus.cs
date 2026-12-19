@@ -433,6 +433,7 @@ public partial class ScenePlayer
         }
 
         SaveData point = entry.Point;
+        string voice = entry.Voice;
         Confirm(_originalGame ? 22 : 25, () =>
         {
             int at = _backlog.IndexOf(entry);
@@ -442,6 +443,10 @@ public partial class ScenePlayer
             }
 
             RestoreSave(point);
+            if (voice.Length > 0)
+            {
+                Callable.From(() => PlayVoice(voice)).CallDeferred();
+            }
         }, AskBacklogJump);
     }
 
@@ -683,9 +688,18 @@ public partial class ScenePlayer
         _layers.Scale = new Vector2(data.CameraScaleX, data.CameraScaleY);
         _layers.Position = new Vector2(data.CameraX, data.CameraY);
         _fade.Modulate = new Color(1, 1, 1, data.Fade);
-        if (data.Bgm >= 0)
+        if (data.Bgm >= 0 && data.Bgm == _bgmNumber && _bgm.Playing)
+        {
+            EffectTween(_bgm, "volume_db", 0);
+            _bgm.VolumeDb = 0;
+        }
+        else if (data.Bgm >= 0)
         {
             PlayBgm(data.Bgm);
+        }
+        else
+        {
+            FadeOut(_bgm, 0);
         }
 
         if (data.OgSelect is SelectState select)

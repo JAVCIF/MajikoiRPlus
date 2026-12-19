@@ -319,6 +319,10 @@ public partial class ScenePlayer
             TextureRect picture = UiPicture(sheet, SystemInt(233 + page, 68 + page), new Vector2(0, y));
             pictures[page] = picture;
             y += picture.Texture?.GetHeight() ?? 600;
+            if (page == 0)
+            {
+                y += AddOriginalLanguageStrip(sheet, y);
+            }
         }
 
         float sheetHeight = y;

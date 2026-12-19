@@ -145,7 +145,7 @@ public partial class ScenePlayer
     }
 
     private static float InsertConfigBand(Control parent, TextureRect picture, float pictureTop,
-        int at = WindowSizeBandAt, int rowHeight = WindowSizeRowHeight, int rows = 1)
+        int at = WindowSizeBandAt, int rowHeight = WindowSizeRowHeight, int rows = 1, int labelLeft = 60)
     {
         if (picture.Texture is not Texture2D atlas || at > atlas.GetHeight() || at < rowHeight || atlas.GetWidth() < 610)
         {
@@ -165,9 +165,9 @@ public partial class ScenePlayer
             Slice(0, 0, width, at, 0, 0);
             for (int y = at; y < at + added; y += rowHeight)
             {
-                Slice(0, at - rowHeight, 60, rowHeight, 0, y);
-                Slice(360, at - rowHeight, 250, rowHeight - 1, 60, y);
-                Slice(60, at - 1, 250, 1, 60, y + rowHeight - 1);
+                Slice(0, at - rowHeight, labelLeft, rowHeight, 0, y);
+                Slice(labelLeft + 300, at - rowHeight, 310 - labelLeft, rowHeight - 1, labelLeft, y);
+                Slice(labelLeft, at - 1, 310 - labelLeft, 1, labelLeft, y + rowHeight - 1);
                 Slice(310, at - rowHeight, width - 310, rowHeight, 310, y);
             }
             Slice(0, at, width, height - at, 0, at + added);
