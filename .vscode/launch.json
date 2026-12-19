@@ -1,0 +1,38 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Majikoi R+",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${env:GODOT}",
+      "args": ["--path", "${workspaceFolder}/MajikoiRPlus"],
+      "cwd": "${workspaceFolder}/MajikoiRPlus",
+      "console": "internalConsole",
+      "stopAtEntry": false
+    },
+    {
+      "name": "Majikoi R+ (con --trace)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${env:GODOT}",
+      "args": ["--path", "${workspaceFolder}/MajikoiRPlus", "--trace"],
+      "cwd": "${workspaceFolder}/MajikoiRPlus",
+      "console": "internalConsole",
+      "stopAtEntry": false
+    },
+    {
+      "name": "Abrir el editor de Godot",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${env:GODOT}",
+      "args": ["--path", "${workspaceFolder}/MajikoiRPlus", "--editor"],
+      "cwd": "${workspaceFolder}/MajikoiRPlus",
+      "console": "internalConsole",
+      "stopAtEntry": false
+    }
+  ]
+}
