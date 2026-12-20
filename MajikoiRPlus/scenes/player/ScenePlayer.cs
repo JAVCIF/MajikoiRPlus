@@ -864,11 +864,11 @@ public partial class ScenePlayer : Control, INexasHost
                 LayerLoadImage(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4));
                 return BuiltinResult.Continue;
             case Builtins.LayerMove:
-                return LayerMove(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
+                return LayerMove(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5), ChainArg(a));
             case Builtins.LayerFade:
-                return Animate(Layer(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5));
+                return Animate(Layer(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5), ChainArg(a));
             case Builtins.LayerScale:
-                return LayerScale(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
+                return LayerScale(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5), ChainArg(a));
             case Builtins.LayerRotate:
                 return Animate(Layer(Int(a, 0)), "rotation_degrees", (float)Int(a, 2), Int(a, 1), Int(a, 4));
             case Builtins.LayerClear:
@@ -882,7 +882,7 @@ public partial class ScenePlayer : Control, INexasHost
                 StandShow(Int(a, 0), Int(a, 1), 0);
                 return BuiltinResult.Continue;
             case Builtins.StandFade:
-                return Animate(Stand(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5));
+                return Animate(Stand(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5), ChainArg(a));
             case Builtins.StandMotion:
                 return StandMotion(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
             case Builtins.StandHide:
@@ -1224,14 +1224,14 @@ public partial class ScenePlayer : Control, INexasHost
         return text[start..end];
     }
 
-    private BuiltinResult Animate(CanvasItem? node, string property, Variant target, int time, int wait)
+    private BuiltinResult Animate(CanvasItem? node, string property, Variant target, int time, int wait, bool chain = false)
     {
         if (node == null)
         {
             return BuiltinResult.Continue;
         }
 
-        Tween? tween = EffectTween(node, property, time);
+        Tween? tween = EffectTween(node, property, time, chain);
         if (tween == null)
         {
             node.SetIndexed(property, target);
@@ -1269,13 +1269,51 @@ public partial class ScenePlayer : Control, INexasHost
         return Animate(_fade, "modulate:a", Mathf.Clamp(alpha, 0f, 1f), time, wait);
     }
 
-    private Tween? EffectTween(Node node, string property, int time)
+    // Fork: en la serie A el quinto argumento de LayerFade/LayerMove/LayerScale/StandFade (1) pone la
+    // animación detrás de la que está en curso en vez de reemplazarla. Sin esto, en la tarjeta de día
+    // (negro → tarjeta 2 s → negro) el último fundido pisaba a los demás y la pantalla quedaba en negro.
+    private readonly Dictionary<(ulong, string), ulong> _effectEnds = new();
+    private readonly Dictionary<(ulong, string), List<Tween>> _chainedTweens = new();
+
+    private bool ChainArg(IReadOnlyList<ScriptValue> a) => _a1Game && !_originalGame && Int(a, 4) == 1;
+
+    private Tween? EffectTween(Node node, string property, int time, bool chain = false)
     {
         var key = (node.GetInstanceId(), property);
+        ulong now = Time.GetTicksMsec();
+        double delay = chain && !Skipping && !_jumpToChoice && _effectEnds.TryGetValue(key, out ulong end) && end > now ? (end - now) / 1000.0 : 0;
+        if (delay > 0 && _effectTweens.TryGetValue(key, out Tween? running) && running.IsValid())
+        {
+            if (!_chainedTweens.TryGetValue(key, out List<Tween>? earlier))
+            {
+                _chainedTweens[key] = earlier = new List<Tween>();
+            }
+
+            earlier.Add(running);
+            Tween next = node.CreateTween();
+            next.TweenInterval(delay);
+            _effectTweens[key] = next;
+            _effectEnds[key] = now + (ulong)(delay * 1000) + (ulong)Math.Max(0, (time & 0xFFFF) * 10);
+            return next;
+        }
+
+        if (_chainedTweens.Remove(key, out List<Tween>? chained))
+        {
+            foreach (Tween old in chained)
+            {
+                if (old.IsValid())
+                {
+                    old.Kill();
+                }
+            }
+        }
+
         if (_effectTweens.Remove(key, out Tween? previous) && previous.IsValid())
         {
             previous.Kill();
         }
+
+        _effectEnds[key] = now + (ulong)Math.Max(0, (time & 0xFFFF) * 10);
 
         // Fork: durante el salto a la siguiente opción los fundidos se aplican al instante;
         // si no, un fundido de BGM iniciado en pleno salto quedaba a medias.
@@ -1618,7 +1656,9 @@ public partial class ScenePlayer : Control, INexasHost
         _layers.AddChild(sprite);
         _layerSprites[id] = sprite;
         _layerFiles[id] = (file, true, flags);
-        var layer = new NmvLayer { File = nmv, Sprite = sprite, Loop = (flags & 0x4000) == 0 };
+        // Fork: en la serie A (numeración de A-5 en la SE) "sin bucle" también llega como 0x4000000
+        // (p. ej. タイピング1_3.nmv con 0x4000401): se reproduce una vez y se queda en el último fotograma.
+        var layer = new NmvLayer { File = nmv, Sprite = sprite, Loop = (flags & 0x4000) == 0 && (!_a1Game || (flags & 0x4000000) == 0) };
         _nmvLayers[id] = layer;
         _traceNmvPolarity = (polarity, mean) => Trace($"## nmv {file}: brillo medio {mean}, " +
             (polarity > 0 ? "claro sobre oscuro" : "oscuro sobre claro (se dibuja en blanco)") + $", bucle {(layer.Loop ? "sí" : "no")}");
@@ -1727,7 +1767,7 @@ public partial class ScenePlayer : Control, INexasHost
     private Vector2 LayerPoint(Sprite2D sprite, int x, int y) =>
         new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) / 2;
 
-    private BuiltinResult LayerScale(int id, int time, int sx, int sy, int wait)
+    private BuiltinResult LayerScale(int id, int time, int sx, int sy, int wait, bool chain = false)
     {
         Sprite2D? sprite = Layer(id);
         if (sprite == null)
@@ -1736,7 +1776,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         var scale = new Vector2(sx, sy) / 100f;
-        Tween? tween = EffectTween(sprite, "scale", time);
+        Tween? tween = EffectTween(sprite, "scale", time, chain);
         if (tween == null)
         {
             sprite.Scale = scale;
@@ -1754,10 +1794,10 @@ public partial class ScenePlayer : Control, INexasHost
         return BuiltinResult.Continue;
     }
 
-    private BuiltinResult LayerMove(int id, int time, int x, int y, int wait)
+    private BuiltinResult LayerMove(int id, int time, int x, int y, int wait, bool chain = false)
     {
         Sprite2D? sprite = Layer(id);
-        return sprite == null ? BuiltinResult.Continue : Animate(sprite, "position", LayerPoint(sprite, x, y), time, wait);
+        return sprite == null ? BuiltinResult.Continue : Animate(sprite, "position", LayerPoint(sprite, x, y), time, wait, chain);
     }
 
     private const string VisualPrefix = "visual:";
