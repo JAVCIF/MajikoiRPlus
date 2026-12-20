@@ -3,70 +3,105 @@ using Godot;
 
 namespace MajikoiRPlus.Player;
 
-// Fork: globos de ayuda con el aspecto del original (marco claro, borde oscuro, texto azul
-// marino) y también dentro del juego (barra SAVE/LOAD/CONFIG, barra lateral), con los textos
-// de Button.dat. Respetan la opción "Tooltips" del menú.
+// Fork: globos de ayuda con el aspecto del original (fondo azul océano con degradado oscuro,
+// marco claro, texto claro con contorno) en la fuente de mensajes elegida, y también dentro del
+// juego, con los textos de Button.dat. Salen al instante, como en el original, y respetan la
+// opción "Tooltips" del menú. Los TooltipText nativos de Godot se pasan a este globo la primera
+// vez que se pasa el ratón por encima, así no queda el retardo ni el estilo de Godot.
 public partial class ScenePlayer
 {
-    private static readonly Color TipInk = new(0.1f, 0.2f, 0.48f);
+    private static readonly Color TipInk = new(0.9f, 0.96f, 1f);
+    private static readonly Color TipOutline = new(0.02f, 0.05f, 0.14f);
+    private static readonly StringName TipMeta = "fork_tip";
+    private static StyleBoxTexture? _tipBox;
     private PanelContainer? _tip;
     private Label? _tipLabel;
     private Control? _tipOwner;
-    private double _tipDelay;
 
-    private static StyleBoxFlat TipStyle() => new()
+    private static StyleBox TipStyle()
     {
-        BgColor = new Color(0.99f, 0.97f, 0.88f),
-        BorderColor = new Color(0.2f, 0.17f, 0.13f),
-        BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
-        CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2, CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2,
-        ShadowColor = new Color(0, 0, 0, 0.45f), ShadowSize = 3, ShadowOffset = new Vector2(2, 2),
-        ContentMarginLeft = 7, ContentMarginRight = 7, ContentMarginTop = 2, ContentMarginBottom = 3,
-    };
+        if (_tipBox != null)
+        {
+            return _tipBox;
+        }
 
-    // Para los tooltips nativos de Godot (controles del menú de sistema).
+        const int w = 8, h = 48;
+        var image = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
+        var border = new Color(0.86f, 0.84f, 0.78f);
+        var inner = new Color(0.01f, 0.02f, 0.05f);
+        var top = new Color(0.13f, 0.3f, 0.5f);
+        var bottom = new Color(0.02f, 0.05f, 0.12f);
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int ring = Math.Min(Math.Min(x, y), Math.Min(w - 1 - x, h - 1 - y));
+                image.SetPixel(x, y, ring == 0 ? border : ring == 1 ? inner : top.Lerp(bottom, (y - 2) / (float)(h - 5)));
+            }
+        }
+
+        _tipBox = new StyleBoxTexture
+        {
+            Texture = ImageTexture.CreateFromImage(image),
+            TextureMarginLeft = 3, TextureMarginRight = 3, TextureMarginTop = 3, TextureMarginBottom = 3,
+            ContentMarginLeft = 7, ContentMarginRight = 7, ContentMarginTop = 2, ContentMarginBottom = 3,
+        };
+        return _tipBox;
+    }
+
+    // Para los tooltips nativos de Godot (por si alguno se muestra antes de pasarlo al globo).
+    private static Font? _tipFont;
+
     private static void AddTooltipTheme(Theme theme, Font? font)
     {
         theme.SetStylebox("panel", "TooltipPanel", TipStyle());
         theme.SetColor("font_color", "TooltipLabel", TipInk);
-        theme.SetColor("font_outline_color", "TooltipLabel", Colors.White);
-        theme.SetConstant("outline_size", "TooltipLabel", 2);
-        theme.SetFontSize("font_size", "TooltipLabel", 15);
-        if (font != null)
+        theme.SetColor("font_outline_color", "TooltipLabel", TipOutline);
+        theme.SetConstant("outline_size", "TooltipLabel", 3);
+        theme.SetFontSize("font_size", "TooltipLabel", 16);
+        if ((_tipFont ?? font) is Font chosen)
         {
-            theme.SetFont("font", "TooltipLabel", font);
+            theme.SetFont("font", "TooltipLabel", chosen);
         }
     }
 
     private bool TooltipsEnabled => ConfigValue(99, 99) == 99;
 
-    private void AttachTip(Control control, string text)
+    private static void AttachTip(Control control, string text)
     {
-        if (string.IsNullOrEmpty(text))
+        control.TooltipText = "";
+        control.SetMeta(TipMeta, text ?? "");
+    }
+
+    // El control bajo el ratón que tenga texto de ayuda (propio o nativo), subiendo por los
+    // padres que dejan pasar el ratón, como hace Godot.
+    private Control? HoveredTip(out string text)
+    {
+        text = "";
+        Control? control = GetViewport().GuiGetHoveredControl();
+        while (control != null && IsAncestorOf(control))
         {
-            return;
+            if (control.TooltipText.Length > 0)
+            {
+                control.SetMeta(TipMeta, control.TooltipText);
+                control.TooltipText = "";
+            }
+
+            if (control.HasMeta(TipMeta) && control.GetMeta(TipMeta).AsString() is { Length: > 0 } tip)
+            {
+                text = tip;
+                return control;
+            }
+
+            if (control.MouseFilter == MouseFilterEnum.Stop)
+            {
+                return null;
+            }
+
+            control = control.GetParent() as Control;
         }
 
-        control.TooltipText = "";
-        control.MouseEntered += () =>
-        {
-            _tipOwner = control;
-            _tipDelay = 0.45;
-            EnsureTip();
-            _tipLabel!.Text = text;
-            _tip!.Visible = false;
-        };
-        control.MouseExited += () =>
-        {
-            if (_tipOwner == control)
-            {
-                _tipOwner = null;
-                if (_tip != null)
-                {
-                    _tip.Visible = false;
-                }
-            }
-        };
+        return null;
     }
 
     private void EnsureTip()
@@ -80,39 +115,40 @@ public partial class ScenePlayer
         _tip.AddThemeStyleboxOverride("panel", TipStyle());
         _tipLabel = new Label { MouseFilter = MouseFilterEnum.Ignore };
         _tipLabel.AddThemeFontOverride("font", MessageFont);
-        _tipLabel.AddThemeFontSizeOverride("font_size", 15);
+        _tipLabel.AddThemeFontSizeOverride("font_size", 16);
         _tipLabel.AddThemeColorOverride("font_color", TipInk);
-        _tipLabel.AddThemeColorOverride("font_outline_color", Colors.White);
-        _tipLabel.AddThemeConstantOverride("outline_size", 2);
+        _tipLabel.AddThemeColorOverride("font_outline_color", TipOutline);
+        _tipLabel.AddThemeConstantOverride("outline_size", 3);
         _tip.AddChild(_tipLabel);
         _ui.AddChild(_tip);
     }
 
     private void UpdateTip(double delta)
     {
-        if (_tip == null || !IsInstanceValid(_tip))
+        _tipFont = MessageFont;
+        string text = "";
+        Control? owner = _mobile || !TooltipsEnabled ? null : HoveredTip(out text);
+        if (owner == null)
         {
-            return;
-        }
-
-        if (_tipOwner == null || !IsInstanceValid(_tipOwner) || !_tipOwner.IsVisibleInTree() || !TooltipsEnabled)
-        {
-            _tip.Visible = false;
-            return;
-        }
-
-        if (!_tip.Visible)
-        {
-            _tipDelay -= delta;
-            if (_tipDelay > 0)
+            _tipOwner = null;
+            if (_tip != null && IsInstanceValid(_tip))
             {
-                return;
+                _tip.Visible = false;
             }
 
-            _tip.Visible = true;
-            _tip.ResetSize();
+            return;
         }
 
+        EnsureTip();
+        if (owner != _tipOwner || _tipLabel!.Text != text)
+        {
+            _tipOwner = owner;
+            _tipLabel!.AddThemeFontOverride("font", MessageFont);
+            _tipLabel.Text = text;
+            _tip!.ResetSize();
+        }
+
+        _tip!.Visible = true;
         Vector2 mouse = _ui.GetLocalMousePosition();
         Vector2 size = _tip.Size;
         float x = Math.Clamp(mouse.X + 10, 2, Screen.X - size.X - 2);

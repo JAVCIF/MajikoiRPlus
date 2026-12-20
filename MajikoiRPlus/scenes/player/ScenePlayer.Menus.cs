@@ -1236,6 +1236,7 @@ public partial class ScenePlayer
         RowButton(_controlBar, 13, Vector2.Zero, () => OpenConfig(null));
 
         BuildQuickBar();
+        BuildQuickConfig();
 
         _modeBar = new Control { Position = new Vector2(430, 570), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         _ui.AddChild(_modeBar);
@@ -1440,7 +1441,7 @@ public partial class ScenePlayer
     private void UpdateQuickBar(double delta)
     {
         bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen;
-        _quickBar.Visible = inGame && !_windowHidden;
+        _quickBar.Visible = inGame && !_windowHidden && QuickSaveBarEnabled;
         if (!inGame)
         {
             return;
@@ -1527,6 +1528,7 @@ public partial class ScenePlayer
     private void UpdateBars(double delta)
     {
         UpdateQuickBar(delta);
+        UpdateQuickConfig(delta);
         bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen && _choiceBox.Visible == false;
         _controlBar.Visible = inGame && !_windowHidden;
         if (!inGame)
@@ -1564,7 +1566,7 @@ public partial class ScenePlayer
         }
     }
 
-    private void Slider(Control parent, int row, Vector2 origin, int configRow, int fallback)
+    private void Slider(Control parent, int row, Vector2 origin, int configRow, int fallback, bool arrows = true)
     {
         object[] data = ButtonRow(row);
         Vector2 start = origin + new Vector2((int)data[0], (int)data[1]);
@@ -1574,9 +1576,9 @@ public partial class ScenePlayer
             Position = start + new Vector2(0, -10),
             Size = new Vector2(width, 20),
             MouseFilter = MouseFilterEnum.Stop,
-            TooltipText = (string)data[6],
         };
         parent.AddChild(track);
+        AttachTip(track, (string)data[6]);
         TextureRect knob = UiPicture(parent, UiAnim(253), start);
         Vector2 knobOrigin = knob.Position - start;
 
@@ -1605,6 +1607,12 @@ public partial class ScenePlayer
                 SetFrom(drag.Position.X);
             }
         };
+        if (!arrows)
+        {
+            Place();
+            return;
+        }
+
         UiButton(parent, UiAnim(254), start + new Vector2(-16, 0), () =>
         {
             SetConfig(configRow, Math.Max(0, ConfigValue(configRow, fallback) - 5));
