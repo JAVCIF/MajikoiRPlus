@@ -97,21 +97,58 @@ public partial class ScenePlayer
         _bgmTitleTween.TweenCallback(Callable.From(() => shown.Visible = false));
     }
 
-    // Fork: en la Special Edition fn_084(n, -1, 1) abre cada escena. Hipótesis: n es la posición en
-    // la lista del modo música (MusicMode.dat), no el número de BGM.dat (64 en BGM.dat es la canción
-    // del título, que el original no pone en D1 de A-2). El trace deja las dos lecturas para comprobarlo.
-    private BuiltinResult SeSceneBgm(int index)
+    // Fork: en la Special Edition cada escena abre con fn_085(n) y fn_084(n, -1, 1), y tras la tarjeta del
+    // día llama a fn_392(). En D1 de A-2 (n = 64) no hay BgmPlay y el original pone "Every Day is Special"
+    // justo después de fn_392: hipótesis, n es la escena de Scene.dat y fn_392 pone su música. Por ahora
+    // solo se vuelca al trace la fila de la escena con cada número traducido a título de BGM.dat.
+    private int _seScene = -1;
+    private bool _bgmListTraced;
+
+    private BuiltinResult SeSceneBgm(int scene)
     {
-        DatTable? order = _game?.MusicMode;
-        int bgm = order != null && index >= 0 && index < order.Rows.Count && order.Rows[index][0] is int value ? value : -1;
-        Trace($"## fn_084({index}): modo música → {(bgm >= 0 ? $"BGM {bgm} \"{_game!.BgmTitle(bgm)}\"" : "sin entrada")}; " +
-            $"BGM.dat {index} = \"{_game?.BgmTitle(index)}\"");
-        if (bgm >= 0 && bgm != _bgmNumber)
+        _seScene = scene;
+        TraceSceneRow("fn_084");
+        return BuiltinResult.Continue;
+    }
+
+    private void TraceSceneRow(string from)
+    {
+        if (_game == null)
         {
-            PlayBgm(bgm);
+            return;
         }
 
-        return BuiltinResult.Continue;
+        if (!_bgmListTraced && _game.Bgm != null)
+        {
+            _bgmListTraced = true;
+            var list = new System.Text.StringBuilder("## BGM.dat:");
+            for (int i = 0; i < _game.Bgm.Rows.Count; i++)
+            {
+                list.Append($"  {i}={_game.BgmTitle(i)}");
+            }
+
+            Trace(list.ToString());
+        }
+
+        DatTable? scenes = _game.Scenes;
+        if (scenes == null || _seScene < 0 || _seScene >= scenes.Rows.Count)
+        {
+            Trace($"## {from}: escena {_seScene} sin fila en Scene.dat ({scenes?.Rows.Count ?? 0} filas)");
+            return;
+        }
+
+        var row = new System.Text.StringBuilder($"## {from}: Scene.dat[{_seScene}]:");
+        object[] cells = scenes.Rows[_seScene];
+        for (int c = 0; c < cells.Length; c++)
+        {
+            row.Append($"  c{c}={cells[c]}");
+            if (cells[c] is int value && value >= 0 && _game.Bgm != null && value < _game.Bgm.Rows.Count)
+            {
+                row.Append($" (\"{_game.BgmTitle(value)}\")");
+            }
+        }
+
+        Trace(row.ToString());
     }
 
     // Al empezar una pista dentro de una escena (no en el título ni en los menús del sistema).
