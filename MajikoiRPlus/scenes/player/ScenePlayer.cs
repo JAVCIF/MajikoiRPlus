@@ -341,6 +341,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         _plusGame = !_originalGame && directory != null && GameData.IsPlusGame(directory);
         _a5Game = !_originalGame && directory != null && (GameData.IsA5Game(directory) || _plusGame);
+        _seEngine = !_originalGame && GameData.SeGame > 0 && GameData.IsSpecialEdition(directory);
         _a4Game = !_originalGame && directory != null && (GameData.IsA4Game(directory) || _a5Game);
         _a3Game = !_originalGame && directory != null && (GameData.IsA3Game(directory) || _a4Game);
         _a2Game = !_originalGame && directory != null && GameData.IsA2Game(directory);
@@ -435,7 +436,7 @@ public partial class ScenePlayer : Control, INexasHost
             _barLocked = true;
         }
 
-        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game };
+        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game || _seEngine };
         LoadSystemData();
         if (_originalGame)
         {

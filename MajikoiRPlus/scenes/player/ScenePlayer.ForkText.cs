@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #24 (upstream dac03e8: español, Ryouken, FX)";
+    private const string ForkBuild = "2026-12-20 #25 (SE: numeración de funciones de A-5)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -247,15 +247,18 @@ public partial class ScenePlayer
         {
             if (archive.TryGetEntry(script, out Nexas.Pac.PacEntry entry))
             {
+                // El original es el primer archivo base (no Update) después del que gana; no el
+                // último de la lista, que puede ser el de otro juego (Script de A-1, Script1 de la SE).
                 if (top == null)
                 {
                     top = archive;
                     topEntry = entry;
                 }
-                else
+                else if (!archive.Name.StartsWith("Update", System.StringComparison.OrdinalIgnoreCase))
                 {
                     bottom = archive;
                     bottomEntry = entry;
+                    break;
                 }
             }
         }
