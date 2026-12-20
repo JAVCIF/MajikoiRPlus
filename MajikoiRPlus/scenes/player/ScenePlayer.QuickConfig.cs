@@ -37,7 +37,10 @@ public partial class ScenePlayer
         _quickConfig.Position = new Vector2(QuickConfigHiddenX, _quickConfig.Position.Y);
     }
 
-    private float QuickConfigHiddenX => -(_quickConfigRect.Position.X + _quickConfigRect.Size.X) - 4;
+    // Abierto, el borde visible de la imagen queda pegado al borde izquierdo de la ventana.
+    private float _quickConfigOpenX;
+
+    private float QuickConfigHiddenX => _quickConfigOpenX - (_quickConfigRect.Position.X + _quickConfigRect.Size.X) - 4;
 
     private void RefreshQuickConfig()
     {
@@ -66,6 +69,15 @@ public partial class ScenePlayer
         TextureRect back = UiPicture(_quickConfig, _quickConfigAnimation, Vector2.Zero);
         back.MouseFilter = MouseFilterEnum.Stop;
         _quickConfigRect = new Rect2(back.Position, back.Size);
+        // Margen transparente a la izquierda de la imagen (sombra/borde): se descuenta.
+        int clearLeft = 0;
+        if (back.Texture?.GetImage() is Image picture && !picture.IsEmpty())
+        {
+            Rect2I used = picture.GetUsedRect();
+            clearLeft = (int)Math.Round(used.Position.X * back.Size.X / Math.Max(1, picture.GetWidth()));
+        }
+
+        _quickConfigOpenX = -(back.Position.X + clearLeft);
 
         // La imagen puede traer su posición absoluta o venir en el origen; en el segundo caso
         // el panel se apoya justo encima del borde inferior, como en el original.
@@ -112,7 +124,9 @@ public partial class ScenePlayer
             UiPicture(_quickConfig, (int)check[5], at);
         }
 
-        UiButton(_quickConfig, (int)check[3], at, () =>
+        // Columna 4 = casilla sin marcar (así se ve siempre); marcarla desactiva el panel, que
+        // solo vuelve con "Enable" en el menú de configuración.
+        UiButton(_quickConfig, (int)check[4], at, () =>
         {
             SetConfig(RowQuickConfigBar, RowQuickConfigBar + 1);
             _quickConfigOpen = false;
@@ -202,7 +216,7 @@ public partial class ScenePlayer
         }
 
         _quickConfigOpen = open;
-        float target = open ? 0 : QuickConfigHiddenX;
+        float target = open ? _quickConfigOpenX : QuickConfigHiddenX;
         float x = Mathf.MoveToward(_quickConfig.Position.X, target, (float)delta * 900);
         _quickConfig.Position = new Vector2(x, _quickConfig.Position.Y);
         _quickConfig.Visible = x > QuickConfigHiddenX + 0.5f;
