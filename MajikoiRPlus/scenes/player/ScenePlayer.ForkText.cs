@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #18 (tooltips al instante y azules, panel de opciones rápidas)";
+    private const string ForkBuild = "2026-12-20 #19 (voz en el backlog tras cargar partida)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;

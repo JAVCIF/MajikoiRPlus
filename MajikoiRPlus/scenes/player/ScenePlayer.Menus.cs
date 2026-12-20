@@ -717,6 +717,12 @@ public partial class ScenePlayer
         {
             _lastVoice = data.Voice;
             PlayVoice(data.Voice);
+            // Fork: el texto guardado ya va sin @v, así que la entrada del backlog quedaba sin
+            // voz (y desde el build #16 eso deja la celda vacía). Se le devuelve la voz.
+            if (_backlog.Count > 0 && _backlog[^1].Voice.Length == 0)
+            {
+                _backlog[^1] = _backlog[^1] with { Voice = data.Voice };
+            }
         }
         _restoring = false;
         MarkBacklogPoint(data);
