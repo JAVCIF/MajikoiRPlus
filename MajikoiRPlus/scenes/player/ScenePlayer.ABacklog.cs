@@ -108,7 +108,6 @@ public partial class ScenePlayer
         };
         menu.AddChild(scroll);
         var list = new VBoxContainer { CustomMinimumSize = new Vector2(rowWidth, ABacklogListHeight) };
-        Control? markedVoice = null, markedVoiceNormal = null;
         list.AddThemeConstantOverride("separation", 0);
         list.Alignment = BoxContainer.AlignmentMode.End;
         scroll.AddChild(list);
@@ -139,14 +138,9 @@ public partial class ScenePlayer
             var row = new Control { CustomMinimumSize = new Vector2(rowWidth, height), MouseFilter = MouseFilterEnum.Pass };
             list.AddChild(row);
             Control voiceNormal = ABacklogPanel(layout.VoiceTop, layout.X, height, 0);
-            Control voiceHover = ABacklogPanel(layout.VoiceTop + 3, layout.X, height, 0);
             Control textNormal = ABacklogPanel(layout.TextTop, (int)textWidth, height, layout.X);
-            Control textHover = ABacklogPanel(layout.TextTop + 3, (int)textWidth, height, layout.X);
-            voiceHover.Visible = textHover.Visible = false;
             row.AddChild(voiceNormal);
-            row.AddChild(voiceHover);
             row.AddChild(textNormal);
-            row.AddChild(textHover);
             row.AddChild(text);
 
             if (entry.Voice.Length > 0 && UiTexture(layout.Icon) is { } icon)
@@ -157,16 +151,14 @@ public partial class ScenePlayer
                 AnimateUi(iconRect, layout.Icon);
             }
 
-            // Fork: cada celda se marca por separado (voz o texto), como en el original; la voz que
-            // se está reproduciendo queda marcada.
+            // Fork: cada celda se marca por separado (voz o texto) con un realce blanco, como en el
+            // original, solo mientras el ratón está encima.
             int hoverColumn = layout.X;
+            Color lit = new(1.45f, 1.45f, 1.45f);
             void MarkCells(bool voiceOn, bool textOn)
             {
-                bool keepVoice = ReferenceEquals(markedVoice, voiceHover);
-                voiceHover.Visible = voiceOn || keepVoice;
-                voiceNormal.Visible = !voiceHover.Visible;
-                textHover.Visible = textOn;
-                textNormal.Visible = !textOn;
+                voiceNormal.Modulate = voiceOn ? lit : Colors.White;
+                textNormal.Modulate = textOn ? lit : Colors.White;
             }
 
             row.GuiInput += @event =>
@@ -200,19 +192,6 @@ public partial class ScenePlayer
                     {
                         row.AcceptEvent();
                         PlayVoice(clicked.Voice);
-                        if (markedVoice != null && IsInstanceValid(markedVoice) && !ReferenceEquals(markedVoice, voiceHover))
-                        {
-                            markedVoice.Visible = false;
-                            if (markedVoiceNormal != null && IsInstanceValid(markedVoiceNormal))
-                            {
-                                markedVoiceNormal.Visible = true;
-                            }
-                        }
-
-                        markedVoice = voiceHover;
-                        markedVoiceNormal = voiceNormal;
-                        voiceHover.Visible = true;
-                        voiceNormal.Visible = false;
                     }
                     else if (clicked.Point != null)
                     {
