@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-19 #6 (color-dialogo, nmv-aditivo, nombres-imagen-v4)";
+    private const string ForkBuild = "2026-12-19 #7 (color-dialogo-v2, nmv-luminancia, nombres-imagen-v5)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -162,7 +162,40 @@ public partial class ScenePlayer
             _baseImageNames[script] = map;
         }
 
-        return map != null && map.TryGetValue(missing, out string? original) ? original : null;
+        if (map == null)
+        {
+            return null;
+        }
+
+        if (map.TryGetValue(missing, out string? original))
+        {
+            return original;
+        }
+
+        // El script arma el nombre concatenando: nombre ("Jiao Ting") + ".png".
+        string extension = System.IO.Path.GetExtension(missing);
+        string stem = extension.Length > 0 ? missing[..^extension.Length] : missing;
+        return map.TryGetValue(stem, out original) ? original + extension : null;
+    }
+
+    // Cadenas con el mismo índice en ambas tablas (mismo tamaño): traducida -> original.
+    private static void AddIndexPairs(System.Collections.Generic.List<string> patched,
+        System.Collections.Generic.List<string> original, System.Collections.Generic.Dictionary<string, string> map)
+    {
+        if (patched.Count != original.Count)
+        {
+            return;
+        }
+
+        for (int i = 0; i < patched.Count; i++)
+        {
+            string from = patched[i], to = original[i];
+            if (from != to && from.Length is > 0 and < 64 && to.Length is > 0 and < 64 &&
+                from.IndexOf('@') < 0 && to.IndexOf('@') < 0 && from.IndexOf('\n') < 0)
+            {
+                map.TryAdd(from, to);
+            }
+        }
     }
 
     private System.Collections.Generic.Dictionary<string, string>? BuildBaseImageMap(string script)
@@ -208,11 +241,13 @@ public partial class ScenePlayer
 
         var map = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         int pairs = AddImagePairs(patched.Code, patched.Strings, original.Code, original.Strings, map) ? 1 : 0;
+        AddIndexPairs(patched.Strings, original.Strings, map);
         int functions = Math.Min(patched.Functions.Count, original.Functions.Count);
         for (int i = 0; i < functions; i++)
         {
             pairs += AddImagePairs(patched.Functions[i].Code, patched.Functions[i].Strings,
                 original.Functions[i].Code, original.Functions[i].Strings, map) ? 1 : 0;
+            AddIndexPairs(patched.Functions[i].Strings, original.Functions[i].Strings, map);
         }
 
         Trace($"## nombres de imagen {script}: {map.Count} pares desde {bottom.Name} ({pairs} bloques alineados; " +

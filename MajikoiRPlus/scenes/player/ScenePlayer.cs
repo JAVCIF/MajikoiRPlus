@@ -1054,8 +1054,7 @@ public partial class ScenePlayer : Control, INexasHost
                 Vector2 layerSize = Layer(Int(a, 0))?.Texture?.GetSize() ?? Vector2.Zero;
                 return BuiltinResult.Return((int)(id == 359 ? layerSize.X : layerSize.Y));
             case Builtins.LayersClear:
-                ClearLayer(Int(a, 0));
-                return BuiltinResult.Continue;
+                return LayersClearWhenDone(Int(a, 0), Int(a, 1));
             case Builtins.StandsClear:
                 StandHide(Int(a, 0), 0);
                 return BuiltinResult.Continue;
@@ -1226,6 +1225,38 @@ public partial class ScenePlayer : Control, INexasHost
         int at = name.IndexOf('@');
         _speaker = at >= 0 ? name[(at + 1)..] : name;
         _speakerKey = at >= 0 ? name[..at] : name;
+    }
+
+    // Fork: LayersClear(id, 1) sobre una animación .nmv espera a que termine antes de quitarla
+    // (en bucle, a que acabe la vuelta en curso). Antes se borraba en el acto y "エア・吹上" no llegaba a verse.
+    private BuiltinResult LayersClearWhenDone(int id, int wait)
+    {
+        if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer))
+        {
+            ClearLayer(id);
+            return BuiltinResult.Continue;
+        }
+
+        int duration = Math.Max(layer.File.DurationMs, 1);
+        double remaining = (duration - (layer.Loop ? layer.Time % duration : Math.Min(layer.Time, duration))) / 1000.0;
+        if (remaining <= 0)
+        {
+            ClearLayer(id);
+            return BuiltinResult.Continue;
+        }
+
+        Tween tween = CreateTween();
+        tween.TweenInterval(remaining);
+        tween.TweenCallback(Callable.From(() =>
+        {
+            if (_nmvLayers.TryGetValue(id, out NmvLayer? current) && ReferenceEquals(current, layer))
+            {
+                ClearLayer(id);
+            }
+        }));
+        _waitTweens.Add(tween);
+        _waitingEffects = true;
+        return BuiltinResult.Wait;
     }
 
     private BuiltinResult WaitTime(int time)
@@ -1446,7 +1477,55 @@ public partial class ScenePlayer : Control, INexasHost
         public double Time;
         public bool Loop;
         public int Shown = -1;
+        public int Polarity; // 0 sin decidir, 1 claro sobre oscuro, -1 oscuro sobre claro
     }
+
+    // Claro sobre oscuro (líneas blancas, fuego): alfa = canal más brillante, color sin premultiplicar.
+    // Oscuro sobre claro: alfa = lo oscuro, dibujado en blanco (así lo pinta el motor original).
+    private static Image LuminanceAlpha(NmvLayer layer, Image color)
+    {
+        byte[] rgba = color.GetData();
+        int pixels = rgba.Length / 4;
+        if (layer.Polarity == 0)
+        {
+            long sum = 0;
+            for (int i = 0; i < pixels; i += 7)
+            {
+                sum += (rgba[i * 4] + rgba[i * 4 + 1] + rgba[i * 4 + 2]) / 3;
+            }
+
+            int samples = Math.Max(1, (pixels + 6) / 7);
+            layer.Polarity = sum / samples > 140 ? -1 : 1;
+            _traceNmvPolarity?.Invoke(layer.Polarity, (int)(sum / samples));
+        }
+
+        for (int i = 0; i < pixels; i++)
+        {
+            int o = i * 4;
+            byte r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+            if (layer.Polarity > 0)
+            {
+                int a = Math.Max(r, Math.Max(g, b));
+                if (a > 0)
+                {
+                    rgba[o] = (byte)(r * 255 / a);
+                    rgba[o + 1] = (byte)(g * 255 / a);
+                    rgba[o + 2] = (byte)(b * 255 / a);
+                }
+
+                rgba[o + 3] = (byte)a;
+            }
+            else
+            {
+                rgba[o + 3] = (byte)(255 - Math.Min(r, Math.Min(g, b)));
+                rgba[o] = rgba[o + 1] = rgba[o + 2] = 255;
+            }
+        }
+
+        return Image.CreateFromData(color.GetWidth(), color.GetHeight(), false, Image.Format.Rgba8, rgba);
+    }
+
+    private static Action<int, int>? _traceNmvPolarity;
 
     private readonly Dictionary<int, NmvLayer> _nmvLayers = new();
 
@@ -1472,7 +1551,10 @@ public partial class ScenePlayer : Control, INexasHost
         _layerFiles[id] = (file, true, flags);
         var layer = new NmvLayer { File = nmv, Sprite = sprite, Loop = (flags & 0x4000) == 0 };
         _nmvLayers[id] = layer;
+        _traceNmvPolarity = (polarity, mean) => Trace($"## nmv {file}: brillo medio {mean}, " +
+            (polarity > 0 ? "claro sobre oscuro" : "oscuro sobre claro (se dibuja en blanco)") + $", bucle {(layer.Loop ? "sí" : "no")}");
         ShowNmvFrame(layer, 0);
+        _traceNmvPolarity = null;
         sprite.Position = LayerPoint(sprite, x, y);
         TraceNmv(file, nmv, sprite, flags);
     }
@@ -1525,13 +1607,14 @@ public partial class ScenePlayer : Control, INexasHost
                 color = Image.CreateFromData(color.GetWidth(), color.GetHeight(), false, Image.Format.Rgba8, rgba);
             }
 
+            else if (frame.Jpeg.Length > 0)
+            {
+                // Fork: efecto JPEG sin máscara: la transparencia sale del brillo.
+                color = LuminanceAlpha(layer, color);
+            }
+
             texture = ImageTexture.CreateFromImage(color);
             layer.Frames[index] = texture;
-            if (frame.Alpha == null && frame.Jpeg.Length > 0 && layer.Sprite.Material == null)
-            {
-                // Fork: efecto JPEG sin máscara (fondo negro): se mezcla en modo aditivo.
-                layer.Sprite.Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
-            }
         }
 
         layer.Sprite.Texture = texture;
@@ -2095,6 +2178,10 @@ public partial class ScenePlayer : Control, INexasHost
         if (AStyleText)
         {
             SetATextColor(mode == FreeTextMode ? null : color);
+            if (_speakerKey.Length > 0)
+            {
+                Trace($"## color de texto {_speakerKey}: {(color is Color c ? c.ToHtml(false) : "ninguno (blanco)")}");
+            }
         }
 
         if (_originalGame)
