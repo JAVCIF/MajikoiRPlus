@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using MajikoiRPlus.Game;
 
 namespace MajikoiRPlus.Player;
 
@@ -22,6 +23,39 @@ public partial class ScenePlayer
         }
 
         return (35, 29, 41, 42, 135, 10, 12);
+    }
+
+    private const float ABacklogListHeight = 570;
+
+    // Fork: reproduce en bucle una animación de Interface.spm (duraciones en fotogramas a 60 fps).
+    private void AnimateUi(TextureRect rect, int animation)
+    {
+        var frames = _game?.InterfaceAnimation(animation);
+        if (frames == null || frames.Count < 2)
+        {
+            return;
+        }
+
+        Vector2 basePosition = rect.Position - (UiTexture(animation)?.Origin ?? Vector2.Zero);
+        Tween tween = rect.CreateTween().SetLoops();
+        foreach (var frame in frames)
+        {
+            var pattern = _game!.InterfacePattern(frame.Pattern);
+            if (pattern == null)
+            {
+                continue;
+            }
+
+            Texture2D texture = Upscaler.Texture(pattern.Value.Image);
+            Vector2 origin = pattern.Value.Origin;
+            tween.TweenCallback(Callable.From(() =>
+            {
+                rect.Texture = texture;
+                rect.Position = basePosition + origin;
+                rect.Size = texture.GetSize();
+            }));
+            tween.TweenInterval(Math.Max(frame.Duration, 1) / 60.0);
+        }
     }
 
     private Control ABacklogPanel(int top, int width, int height, int x)
@@ -66,12 +100,15 @@ public partial class ScenePlayer
         var scroll = new ScrollContainer
         {
             Position = Vector2.Zero,
-            Size = new Vector2(rowWidth, Screen.Y),
+            // Fork: como el original, la lista termina donde acaba la barra (570) y los botones
+            // TITLE/EXIT/BACK quedan en su propio bloque debajo, sin tapar las filas.
+            Size = new Vector2(rowWidth, ABacklogListHeight),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
             VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever,
         };
         menu.AddChild(scroll);
-        var list = new VBoxContainer { CustomMinimumSize = new Vector2(rowWidth, Screen.Y) };
+        var list = new VBoxContainer { CustomMinimumSize = new Vector2(rowWidth, ABacklogListHeight) };
+        Control? markedVoice = null, markedVoiceNormal = null;
         list.AddThemeConstantOverride("separation", 0);
         list.Alignment = BoxContainer.AlignmentMode.End;
         scroll.AddChild(list);
@@ -116,19 +153,31 @@ public partial class ScenePlayer
             {
                 string voice = entry.Voice;
                 Vector2 size = icon.Texture.GetSize();
-                UiButton(row, layout.Icon, new Vector2((layout.X - size.X) / 2, (height - size.Y) / 2) - icon.Origin, () => PlayVoice(voice));
+                TextureRect iconRect = UiButton(row, layout.Icon, new Vector2((layout.X - size.X) / 2, (height - size.Y) / 2) - icon.Origin, () => PlayVoice(voice));
+                AnimateUi(iconRect, layout.Icon);
             }
 
-            row.MouseEntered += () =>
+            // Fork: cada celda se marca por separado (voz o texto), como en el original; la voz que
+            // se está reproduciendo queda marcada.
+            int hoverColumn = layout.X;
+            void MarkCells(bool voiceOn, bool textOn)
             {
-                voiceNormal.Visible = textNormal.Visible = false;
-                voiceHover.Visible = textHover.Visible = true;
-            };
-            row.MouseExited += () =>
+                bool keepVoice = ReferenceEquals(markedVoice, voiceHover);
+                voiceHover.Visible = voiceOn || keepVoice;
+                voiceNormal.Visible = !voiceHover.Visible;
+                textHover.Visible = textOn;
+                textNormal.Visible = !textOn;
+            }
+
+            row.GuiInput += @event =>
             {
-                voiceNormal.Visible = textNormal.Visible = true;
-                voiceHover.Visible = textHover.Visible = false;
+                if (@event is InputEventMouseMotion motion)
+                {
+                    bool inVoice = motion.Position.X < hoverColumn;
+                    MarkCells(inVoice && entry.Voice.Length > 0, !inVoice);
+                }
             };
+            row.MouseExited += () => MarkCells(false, false);
 
             // Fork: toda la columna de la voz reproduce la voz; el resto de la fila salta a la línea.
             LogEntry clicked = entry;
@@ -151,6 +200,19 @@ public partial class ScenePlayer
                     {
                         row.AcceptEvent();
                         PlayVoice(clicked.Voice);
+                        if (markedVoice != null && IsInstanceValid(markedVoice) && !ReferenceEquals(markedVoice, voiceHover))
+                        {
+                            markedVoice.Visible = false;
+                            if (markedVoiceNormal != null && IsInstanceValid(markedVoiceNormal))
+                            {
+                                markedVoiceNormal.Visible = true;
+                            }
+                        }
+
+                        markedVoice = voiceHover;
+                        markedVoiceNormal = voiceNormal;
+                        voiceHover.Visible = true;
+                        voiceNormal.Visible = false;
                     }
                     else if (clicked.Point != null)
                     {
@@ -169,7 +231,7 @@ public partial class ScenePlayer
 
         float arrowHeight = UiTexture(128)?.Texture.GetHeight() ?? 35;
         float trackTop = arrowHeight;
-        float trackHeight = 570 - arrowHeight * 2;
+        float trackHeight = ABacklogListHeight - arrowHeight * 2;
         var thumb = new Control { MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(thumb);
         void UpdateThumb()
@@ -196,7 +258,7 @@ public partial class ScenePlayer
             UpdateThumb();
         }).CallDeferred();
         UiButton(menu, 128, new Vector2(barX, 0), () => scroll.ScrollVertical = Math.Max(0, scroll.ScrollVertical - 120));
-        UiButton(menu, 129, new Vector2(barX, 570 - arrowHeight), () => scroll.ScrollVertical += 120);
+        UiButton(menu, 129, new Vector2(barX, ABacklogListHeight - arrowHeight), () => scroll.ScrollVertical += 120);
         scroll.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown })
