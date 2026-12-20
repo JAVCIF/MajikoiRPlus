@@ -36,7 +36,10 @@ public static class GameIcon
                 string name = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
                 return !Tools.Contains(name) && !name.Contains("patch") && !name.Contains("uninst");
             })
-            .OrderByDescending(path => new FileInfo(path).Length));
+            // Fork: en la Special Edition hay un exe por juego (まじこいA－1..5); va primero el del abierto.
+            .OrderByDescending(path => GameData.SeGame > 0 &&
+                GameData.SeGamePac(Path.GetFileNameWithoutExtension(path)) == GameData.SeGame)
+            .ThenByDescending(path => new FileInfo(path).Length));
 
         foreach (string path in candidates)
         {
