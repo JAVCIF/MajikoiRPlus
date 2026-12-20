@@ -115,6 +115,12 @@ public partial class ScenePlayer
     // a ella desde donde sea). En los demás menús del sistema (modo música, extras…) no.
     private void FlashBgmTitle()
     {
+        if (MusicModeShown)
+        {
+            HideBgmTitle();
+            return;
+        }
+
         if (_vm == null || (IsSystemScript(_vm.ScriptName) && !TitleMenuOnScreen()) || !PrepareBgmTitle())
         {
             return;
@@ -129,6 +135,9 @@ public partial class ScenePlayer
             _bgmTitleTween.TweenCallback(Callable.From(() => shown.Visible = false));
         }
     }
+
+    // En el modo música no sale: la canción ya se ve en la lista que el jugador está eligiendo.
+    private bool MusicModeShown => _extraMode == 2;
 
     // El título carga sus botones (TitleMenu_0..5.png) antes del BgmPlayB de la canción.
     private bool TitleMenuOnScreen()
@@ -165,7 +174,11 @@ public partial class ScenePlayer
         _bgmTitlePinned = pinned;
         if (pinned)
         {
-            if (PrepareBgmTitle())
+            if (MusicModeShown)
+            {
+                HideBgmTitle();
+            }
+            else if (PrepareBgmTitle())
             {
                 FadeBgmTitleIn();
             }
