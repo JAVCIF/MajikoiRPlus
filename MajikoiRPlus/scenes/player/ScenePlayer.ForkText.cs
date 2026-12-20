@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #49 (NMV variante 0: el relleno va en el alto)";
+    private const string ForkBuild = "2026-12-20 #50 (la cara queda debajo del texto)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -115,6 +115,9 @@ public partial class ScenePlayer
         {
             _aFace = new Sprite2D { Centered = false, ZIndex = 1 };
             _stage.AddChild(_aFace);
+            // Como en el original: las caras anchas (335 px de Ukita) quedan debajo del texto y el
+            // nombre, que van en el mismo ZIndex pero se dibujan después.
+            _stage.MoveChild(_aFace, Math.Min(_messageText.GetIndex(), _nameText.GetIndex()));
         }
 
         _aFace.Texture = texture;
