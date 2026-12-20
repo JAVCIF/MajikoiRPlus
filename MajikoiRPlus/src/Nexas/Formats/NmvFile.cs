@@ -202,7 +202,9 @@ public sealed class NmvFile
                 }
 
                 byte[] colorJpeg = payload[(4 + maskSize)..];
-                Image color = Jpeg(colorJpeg, "color");
+                // El color va en BGR como en la variante 3 (comprobado: 打撃15_H sale azul y
+                // 氷菓風エフェクト赤_H, "rojo", sale rojo solo con el cambio).
+                Image color = SwapRedBlue(Jpeg(colorJpeg, "color"));
                 return new DecodedFrame(color, Image.CreateFromData(mask.GetWidth(), mask.GetHeight(), false, Image.Format.L8, a), colorJpeg);
             }
 
