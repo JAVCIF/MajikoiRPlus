@@ -1,0 +1,48 @@
+using System.Collections.Generic;
+using System.Linq;
+using MajikoiRPlus.Achievements;
+
+namespace MajikoiRPlus.Ryouken;
+
+public partial class RyoukenPlayer
+{
+    private static readonly Dictionary<string, string> AchievementVoices = new()
+    {
+        ["S003_A1_0229"] = "mjrr_002",
+        ["S004_A1_0180"] = "mjrr_003",
+        ["S005_A1_0217"] = "mjrr_004",
+        ["S006_A1_0247"] = "mjrr_005",
+        ["S002_A1_0174"] = "mjrr_006",
+        ["S006_A1_0248"] = "mjrr_007",
+        ["S003_Y1_0003"] = "mjrr_009",
+        ["S003_Y1_0005"] = "mjrr_009",
+    };
+
+    private const string GlassesOn = "choice:*A1_0230_0_1";
+    private const string GlassesOff = "choice:*A1_0230_0_0";
+    private string[]? _allCgs;
+
+    private void Achieve(string id)
+    {
+        if (AchievementService.Instance is { } service && !service.IsUnlocked(id)) service.Unlock(id, true, this);
+    }
+
+    private void AchievementLine(Line? line)
+    {
+        if (line == null || line.Voices.Length == 0) return;
+        string voice = System.IO.Path.GetFileNameWithoutExtension(line.Voices[0]);
+        if (AchievementVoices.TryGetValue(voice, out string? id)) Achieve(id);
+    }
+
+    private void AchievementKey(string key)
+    {
+        if (key == "choice:*Y1_0000_1_3") Achieve("mjrr_010");
+        if (key is GlassesOn or GlassesOff && _sys.Seen.Contains(GlassesOn) && _sys.Seen.Contains(GlassesOff)) Achieve("mjrr_008");
+        if (key.StartsWith("ez:") && Enumerable.Range(0, 6).All(i => _sys.Seen.Contains($"ez:{i}"))) Achieve("mjrr_011");
+        if (!key.Contains(':') && key.StartsWith("EV_"))
+        {
+            _allCgs ??= CsvLines("sys/mode/cglist.csv").SelectMany(l => l.Split(',', System.StringSplitOptions.RemoveEmptyEntries)).ToArray();
+            if (_allCgs.Length > 0 && _allCgs.All(_sys.Seen.Contains)) Achieve("mjrr_012");
+        }
+    }
+}
