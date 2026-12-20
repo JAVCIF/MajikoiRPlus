@@ -341,6 +341,7 @@ public partial class ScenePlayer
             _autoWait += delta;
             if (_autoWait >= Math.Max(0.016, (100 - ConfigValue(RowSkipSpeed, 80)) / 400.0))
             {
+                _skipAdvanced = true;
                 Advance();
             }
 
@@ -349,7 +350,13 @@ public partial class ScenePlayer
 
         if ((_skipMode || _skipToChoice) && !read && (_skipToChoice || (SkipReadOnly && !_skipAll)))
         {
+            bool started = !_skipAdvanced;
+            bool plain = _skipMode && !_skipToChoice;
             SetSkipMode(false);
+            if (plain)
+            {
+                Notice(started ? "未読文はスキップできません" : "未読文で停止しました");
+            }
         }
 
         if (_autoMode && !_typing && !_voice.Playing)
@@ -373,8 +380,17 @@ public partial class ScenePlayer
         RefreshModeBars();
     }
 
+    // Fork: si el salto se detiene sin haber avanzado ninguna línea, el aviso es "no se puede
+    // saltar"; si avanzó, "se detuvo en texto no leído".
+    private bool _skipAdvanced;
+
     private void SetSkipMode(bool on)
     {
+        if (on && !_skipMode)
+        {
+            _skipAdvanced = false;
+        }
+
         _skipMode = on;
         if (on)
         {
@@ -769,6 +785,7 @@ public partial class ScenePlayer
             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "json")));
             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "png")));
             SaveSystemData();
+            SavedNotice(slot);
             return;
         }
 
@@ -781,6 +798,7 @@ public partial class ScenePlayer
         }
 
         SaveSystemData();
+        SavedNotice(slot);
     }
 
     private Image? SlotThumbnail(int slot)
@@ -1233,6 +1251,10 @@ public partial class ScenePlayer
             {
                 PlayVoice(_lastVoice);
             }
+            else
+            {
+                NoVoiceNotice();
+            }
         });
         RowButton(_controlBar, 6, Vector2.Zero, JumpToPreviousChoice);
         RowButton(_controlBar, 7, Vector2.Zero, OpenBacklog);
@@ -1348,7 +1370,12 @@ public partial class ScenePlayer
                     {
                         HideQuickInfo();
                         RestoreSave(data);
+                        LoadedNotice(slot);
                     }, AskQuickLoad);
+                }
+                else if (click.ButtonIndex == MouseButton.Right)
+                {
+                    Notice("%d番にはセーブされていません", NoticeKind.Error, SlotNumber(slot));
                 }
             };
         }
@@ -1494,7 +1521,7 @@ public partial class ScenePlayer
     {
         if (_choicePoints.Count == 0)
         {
-            Log("No earlier choice to go back to.");
+            Notice("これ以上戻れません");
             return;
         }
 
@@ -1503,6 +1530,7 @@ public partial class ScenePlayer
         {
             _choicePoints.RemoveAt(_choicePoints.Count - 1);
             RestoreSave(point);
+            Notice("前の選択肢に戻りました");
         });
     }
 
@@ -1642,7 +1670,15 @@ public partial class ScenePlayer
     {
         if (save && !CanSave)
         {
-            Log("Saving works while a message is waiting for a click.");
+            if (_choiceBox.Visible)
+            {
+                Notice("選択肢では使用できません");
+            }
+            else
+            {
+                Log("Saving works while a message is waiting for a click.");
+            }
+
             return;
         }
 
@@ -1749,6 +1785,7 @@ public partial class ScenePlayer
                 {
                     _menuClosed = null;
                     RestoreSave(data);
+                    LoadedNotice(slot);
                 });
             }
         });
@@ -2040,6 +2077,7 @@ public partial class ScenePlayer
     {
         if (_backlog.Count == 0)
         {
+            Notice("バックログが存在しません");
             return;
         }
 
@@ -2320,7 +2358,7 @@ public partial class ScenePlayer
             List<int> open = variants.Where(VisualSeen).ToList();
             if (open.Count == 0)
             {
-                UiPicture(menu, UiAnim(256), at);
+                UiButton(menu, UiAnim(256), at, () => Notice("一度も見たことがないＣＧです"));
             }
             else
             {
@@ -2436,6 +2474,10 @@ public partial class ScenePlayer
                 {
                     PlayMusicTrack(index);
                 }
+                else
+                {
+                    Notice("一度も聞いたことがない曲です");
+                }
             });
             if (!open)
             {
@@ -2514,7 +2556,7 @@ public partial class ScenePlayer
             Vector2 at = grid.At(i, columnFirst: false);
             if (!open || visuals.Count == 0)
             {
-                UiPicture(menu, UiAnim(258), at);
+                UiButton(menu, UiAnim(258), at, () => Notice("一度も見たことがないシーンです"));
             }
             else
             {
@@ -2571,6 +2613,10 @@ public partial class ScenePlayer
                 if (open)
                 {
                     StartModeScript("EventMode.bin", chosen, 8);
+                }
+                else
+                {
+                    Notice("一度も見たことがないイベントです");
                 }
             });
             if (!open)

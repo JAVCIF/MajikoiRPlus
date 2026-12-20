@@ -77,6 +77,24 @@ public static class GameIdentity
         }
     }
 
+    // Fork: con la Special Edition una carpeta vale para A-1..A-5; se comprueba el juego esperado.
+    public static Result Identify(string directory, GameId expected)
+    {
+        if (expected is >= GameId.A1 and <= GameId.A5 && GameData.IsSpecialEdition(directory))
+        {
+            int n = expected - GameId.A1 + 1;
+            foreach (int have in GameData.SeGames(directory))
+            {
+                if (have == n)
+                {
+                    return new Result(expected, directory, false);
+                }
+            }
+        }
+
+        return Identify(directory);
+    }
+
     public static IEnumerable<Result> IdentifyAll(string directory, CancellationToken cancel = default)
     {
         if (File.Exists(directory))
@@ -123,6 +141,16 @@ public static class GameIdentity
                 if (MajikoiR.Open(source) != null) yield return new Result(GameId.MajikoiR, source, false);
             }
             if (!candidate) continue;
+            if (GameData.IsSpecialEdition(folder.FullName))
+            {
+                foreach (int n in GameData.SeGames(folder.FullName))
+                {
+                    yield return new Result(GameId.A1 + n - 1, folder.FullName, false);
+                }
+
+                continue;
+            }
+
             Result found = Identify(folder.FullName);
             if (found.Game != GameId.Unknown) yield return found;
         }
@@ -142,6 +170,17 @@ public static class GameIdentity
             {
                 return Checked(new Result(known.Game, directory, true));
             }
+        }
+
+        if (GameData.IsSpecialEdition(directory))
+        {
+            int first = GameData.SeGame > 0 ? GameData.SeGame : 0;
+            foreach (int n in GameData.SeGames(directory))
+            {
+                first = first > 0 ? first : n;
+            }
+
+            return new Result(first > 0 ? GameId.A1 + first - 1 : GameId.Unknown, directory, false);
         }
 
         int dramaCd = GameData.DramaCdNumber(directory);

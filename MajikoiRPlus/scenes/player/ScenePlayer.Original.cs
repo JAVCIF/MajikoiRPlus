@@ -709,9 +709,14 @@ public partial class ScenePlayer
             int inRow = Math.Min(3, games.Count - row * 3);
             float left = (800 - (inRow * 240 + (inRow - 1) * 20)) / 2f;
             string directory = games[i].Directory;
+            string name = games[i].Name;
             PickerButton(picker, games[i].Name, new Vector2(left + i % 3 * 260, 250 + row * 100), () =>
             {
                 picker.QueueFree();
+                // Fork: Special Edition, misma carpeta para A-1..A-5: el número sale del nombre.
+                MajikoiRPlus.Game.GameData.SeGame = MajikoiRPlus.Game.GameData.IsSpecialEdition(directory) && name.Length > 0 && name[^1] is >= '1' and <= '5'
+                    ? name[^1] - '0'
+                    : 0;
                 BeginGame(directory);
             });
         }

@@ -100,6 +100,10 @@ public partial class ScenePlayer
             {
                 PlayVoice(_lastVoice);
             }
+            else
+            {
+                NoVoiceNotice();
+            }
         });
         var hide = MobileButton(CommandIcon.Hide, MobileText("Hide", "消す"), () => SetMessageHidden(!_windowHidden), () => _windowHidden);
         _mobileBack = MobileButton(CommandIcon.Back, MobileText("Back", "戻る"), MobileBack);
@@ -524,7 +528,11 @@ public partial class ScenePlayer
             return;
         }
 
-        Confirm(19, () => RestoreSave(data), AskQuickLoad);
+        Confirm(19, () =>
+        {
+            RestoreSave(data);
+            LoadedNotice(newest);
+        }, AskQuickLoad);
     }
 
     public bool HandleCloseRequest()

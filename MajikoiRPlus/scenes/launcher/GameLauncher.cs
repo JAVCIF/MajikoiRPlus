@@ -179,8 +179,11 @@ public partial class GameLauncher : Control
             _extras[i].Panel.Visible = false;
         }
 
-        string last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : "";
-        int lastIndex = _entries.FindIndex(e => e.Directory != null && e.Directory == last);
+        string[] lastLines = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim().Split('\n') : new[] { "" };
+        string last = lastLines[0].Trim();
+        int lastSe = lastLines.Length > 1 && int.TryParse(lastLines[1].Trim(), out int se) ? se : 0;
+        int lastIndex = _entries.FindIndex(e => e.Directory != null && e.Directory == last &&
+            (lastSe == 0 || e.Game == GameId.A1 + lastSe - 1));
         int firstInstalled = _entries.FindIndex(e => e.Directory != null);
         _selected = lastIndex >= 0 ? lastIndex : Math.Max(0, firstInstalled);
         _entries[_selected].Open = 1;
@@ -403,7 +406,7 @@ public partial class GameLauncher : Control
             return null;
         }
 
-        GameIdentity.Result found = GameIdentity.Identify(directory);
+        GameIdentity.Result found = GameIdentity.Identify(directory, game);
         return found.Game == game && found.Problem == null ? found.Directory : null;
     }
 
@@ -946,7 +949,35 @@ public partial class GameLauncher : Control
         string path = System.IO.Path.Combine(directory, archiveName + ".pac");
         if (!System.IO.File.Exists(path))
         {
-            return null;
+            // Fork: en la Special Edition no hay System4.pac etc.; se busca en los .pac de la carpeta.
+            if (!GameData.IsSpecialEdition(directory))
+            {
+                return null;
+            }
+
+            string? found = null;
+            foreach (string candidate in System.IO.Directory.GetFiles(directory, "*.pac"))
+            {
+                try
+                {
+                    using PacArchive probe = PacArchive.Open(candidate);
+                    if (probe.TryGetEntry(file, out _))
+                    {
+                        found = candidate;
+                        break;
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            if (found == null)
+            {
+                return null;
+            }
+
+            path = found;
         }
 
         using PacArchive archive = PacArchive.Open(path);
@@ -1530,7 +1561,7 @@ public partial class GameLauncher : Control
                 status.Modulate = new Color(0.6f, 1f, 0.75f);
                 continue;
             }
-            GameIdentity.Result found = GameIdentity.Identify(entry.Directory);
+            GameIdentity.Result found = GameIdentity.Identify(entry.Directory, entry.Game);
             bool chosen = GameIdentity.ChosenDirectory(entry.Game) != null;
             status.Text = (found.ByHash ? T("✓ Verified", "✓ 確認済み") : T("✓ Unknown version", "✓ 不明なバージョン"))
                 + (chosen ? T(" · chosen", "・選択") : T(" · found", "・自動検出"));
@@ -1841,6 +1872,10 @@ public partial class GameLauncher : Control
             return;
         }
 
+        // Fork: en la Special Edition la carpeta es la misma para A-1..A-5.
+        GameData.SeGame = entry.Game is >= GameId.A1 and <= GameId.A5 && GameData.IsSpecialEdition(entry.Directory)
+            ? entry.Game - GameId.A1 + 1
+            : 0;
         ScenePlayer.LaunchDirectory = entry.Directory;
         ScenePlayer.LaunchLanguage = GameIdentity.PreferredLanguage;
         if (OS.HasFeature("mobile"))

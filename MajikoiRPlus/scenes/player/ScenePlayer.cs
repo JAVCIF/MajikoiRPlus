@@ -272,13 +272,17 @@ public partial class ScenePlayer : Control, INexasHost
 
         string? launch = LaunchDirectory;
         LaunchDirectory = null;
-        string? last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : null;
+        string[] lastLines = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim().Split('\n') : System.Array.Empty<string>();
+        string? last = lastLines.Length > 0 ? lastLines[0].Trim() : null;
+        // Fork: segunda línea = juego de la Special Edition (1..5) que estaba abierto.
+        int lastSe = lastLines.Length > 1 && int.TryParse(lastLines[1].Trim(), out int se) ? se : 0;
         if (launch != null && !FileAccess.FileExists(ResumeFile))
         {
             BeginGame(launch);
         }
         else if (FileAccess.FileExists(ResumeFile) && last != null && games.Exists(game => game.Directory == last))
         {
+            GameData.SeGame = lastSe;
             BeginGame(last);
         }
         else if (games.Count > 1 && !FileAccess.FileExists(RunFile) && !FileAccess.FileExists(ResumeFile))
@@ -317,6 +321,19 @@ public partial class ScenePlayer : Control, INexasHost
     private void BeginGame(string? directory)
     {
         _gameDirectory = directory;
+        if (GameData.IsSpecialEdition(directory) && GameData.SeGame == 0)
+        {
+            foreach (int n in GameData.SeGames(directory!))
+            {
+                GameData.SeGame = n;
+                break;
+            }
+        }
+        else if (!GameData.IsSpecialEdition(directory))
+        {
+            GameData.SeGame = 0;
+        }
+
         ApplyGameIcon();
         _originalGame = directory != null && GameData.IsOriginalGame(directory);
         if (!InGameWindow)
@@ -333,7 +350,7 @@ public partial class ScenePlayer : Control, INexasHost
         if (directory != null)
         {
             using var file = FileAccess.Open(LastGameFile, FileAccess.ModeFlags.Write);
-            file?.StoreString(directory);
+            file?.StoreString(GameData.SeGame > 0 ? $"{directory}\n{GameData.SeGame}" : directory);
         }
 
         LoadSystemData();
@@ -367,6 +384,24 @@ public partial class ScenePlayer : Control, INexasHost
         _game = GameData.Open(_system.Language, _gameDirectory);
         Trace("## Majikoi R+ " + ForkBuild);
         Trace("## mount: " + GameData.LastMount);
+        Trace($"## mensajes del motor: {EngineMessages.Count} desde {EngineMessages.Source}");
+        if (GameData.SeGame > 0 && _game != null)
+        {
+            // Fork: Special Edition: de qué .pac sale cada archivo clave, para ajustar el montaje.
+            foreach (string key in new[] { "System.bin", "system.dat", "Interface.spm", "button.dat", "Start.bin" })
+            {
+                string from = "-";
+                foreach (Nexas.Pac.PacArchive archive in _game.Files.Archives)
+                {
+                    if (archive.TryGetEntry(key, out _))
+                    {
+                        from = from == "-" ? archive.Name : from + ", " + archive.Name;
+                    }
+                }
+
+                Trace($"## SE {key}: {from}");
+            }
+        }
         TraceSystemTable();
         if (_game == null)
         {

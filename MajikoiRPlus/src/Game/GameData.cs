@@ -190,36 +190,108 @@ public sealed class GameData : IDisposable
 
     public static string? FindDramaCdDirectory(int number) => GameIdentity.ChosenDirectory(GameId.DramaCd1 + number - 1);
 
+    // Fork: Special Edition (A-1 a A-5 en una sola carpeta: Script1..5.pac, Voice1..5.pac,
+    // Update/Update1..5.pac, un System.pac común y un まじこいA－N.pac por juego). La carpeta sola
+    // no dice qué juego es: el lanzador fija SeGame (1..5) antes de abrirla.
+    public static int SeGame { get; set; }
+
+    public static bool IsSpecialEdition(string? directory) =>
+        !string.IsNullOrEmpty(directory) &&
+        Nexas.Pac.GamePath.Exists(directory, "Script1.pac") &&
+        Nexas.Pac.GamePath.Exists(directory, "System.pac") &&
+        !Nexas.Pac.GamePath.Exists(directory, "Script.pac");
+
+    public static IEnumerable<int> SeGames(string directory)
+    {
+        for (int n = 1; n <= 5; n++)
+        {
+            if (Nexas.Pac.GamePath.Exists(directory, $"Script{n}.pac"))
+            {
+                yield return n;
+            }
+        }
+    }
+
+    private static bool IsSeGame(string directory, int n) => SeGame == n && IsSpecialEdition(directory);
+
+    // まじこいA－N / まじこいＡ－Ｎ / まじこいA−N: número del juego de un .pac propio de la SE, o 0.
+    public static int SeGamePac(string archiveName)
+    {
+        string flat = archiveName.Normalize(System.Text.NormalizationForm.FormKC);
+        var kept = new System.Text.StringBuilder();
+        foreach (char c in flat)
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                kept.Append(c);
+            }
+        }
+
+        string name = kept.ToString();
+        return name.Length == 6 && name.StartsWith("まじこいA", StringComparison.OrdinalIgnoreCase) && name[5] is >= '1' and <= '5'
+            ? name[5] - '0'
+            : 0;
+    }
+
+    // Qué .pac de la carpeta de la SE no se montan para el juego N: guiones, voces y parches de
+    // los juegos posteriores (sus System.bin taparían los de N), los parches de los anteriores,
+    // los .pac propios de los otros juegos y, en japonés, todos los Update.
+    private static List<string> SeSkipped(string directory, int n, string? language)
+    {
+        var skip = new List<string>();
+        foreach (string path in System.IO.Directory.GetFiles(directory, "*.pac", Nexas.Pac.GamePath.AnyCase))
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(path);
+            int own = SeGamePac(name);
+            char last = name.Length > 0 ? name[^1] : ' ';
+            int digit = last is >= '1' and <= '9' ? last - '0' : 0;
+            bool update = name.StartsWith("Update", StringComparison.OrdinalIgnoreCase);
+            bool numbered = digit > 0 && (update ||
+                name.StartsWith("Script", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("Voice", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("System", StringComparison.OrdinalIgnoreCase));
+            if (own > 0 && own != n ||
+                numbered && digit > n ||
+                update && digit > 0 && digit != n ||
+                update && language == LanguagePacks.Japanese)
+            {
+                skip.Add(name);
+            }
+        }
+
+        return skip;
+    }
+
     public static bool IsA1 { get; private set; }
 
     public static bool IsA2 { get; private set; }
 
     public static bool IsA2Game(string directory) =>
-        !string.IsNullOrEmpty(directory) && !IsA3Game(directory) &&
+        !string.IsNullOrEmpty(directory) && (IsSeGame(directory, 2) || !IsSpecialEdition(directory) && !IsA3Game(directory) &&
         (Nexas.Pac.GamePath.Exists(directory, "まじこいＡ－２.exe") ||
          Nexas.Pac.GamePath.Exists(directory, "Script2.pac") &&
-         Nexas.Pac.GamePath.Exists(directory, "System2.pac"));
+         Nexas.Pac.GamePath.Exists(directory, "System2.pac")));
 
     public static bool IsA3 { get; private set; }
 
     public static bool IsA3Game(string directory) =>
-        !string.IsNullOrEmpty(directory) &&
+        !string.IsNullOrEmpty(directory) && (IsSeGame(directory, 3) ||
         Nexas.Pac.GamePath.Exists(directory, "Script3.pac") &&
-        Nexas.Pac.GamePath.Exists(directory, "System3.pac");
+        Nexas.Pac.GamePath.Exists(directory, "System3.pac"));
 
     public static bool IsA4 { get; private set; }
 
     public static bool IsA4Game(string directory) =>
-        !string.IsNullOrEmpty(directory) &&
+        !string.IsNullOrEmpty(directory) && (IsSeGame(directory, 4) ||
         Nexas.Pac.GamePath.Exists(directory, "Script4.pac") &&
-        Nexas.Pac.GamePath.Exists(directory, "System4.pac");
+        Nexas.Pac.GamePath.Exists(directory, "System4.pac"));
 
     public static bool IsA5 { get; private set; }
 
     public static bool IsA5Game(string directory) =>
-        !string.IsNullOrEmpty(directory) &&
+        !string.IsNullOrEmpty(directory) && (IsSeGame(directory, 5) ||
         Nexas.Pac.GamePath.Exists(directory, "Script5.pac") &&
-        Nexas.Pac.GamePath.Exists(directory, "System5.pac");
+        Nexas.Pac.GamePath.Exists(directory, "System5.pac"));
 
     public static bool IsPlus { get; private set; }
 
@@ -290,9 +362,9 @@ public sealed class GameData : IDisposable
     }
 
     public static bool IsA1Game(string directory) =>
-        !string.IsNullOrEmpty(directory) &&
-        (Nexas.Pac.GamePath.Exists(directory, "majikoiA1.exe") ||
-         Nexas.Pac.GamePath.Exists(directory, "まじこいＡ－１.exe"));
+        !string.IsNullOrEmpty(directory) && (IsSeGame(directory, 1) ||
+        Nexas.Pac.GamePath.Exists(directory, "majikoiA1.exe") ||
+        Nexas.Pac.GamePath.Exists(directory, "まじこいＡ－１.exe"));
 
     public static string? FindSDirectory() => GameIdentity.ChosenDirectory(GameId.S);
 
@@ -330,14 +402,20 @@ public sealed class GameData : IDisposable
         {
             language = null;
         }
-        else if (!IsOriginal)
+        else if (!IsOriginal && !IsSpecialEdition(directory))
         {
             LanguagePacks.StoreEnglish(directory);
         }
 
         PacFileSystem files;
-        List<string> baseArchives = IsA2 || IsA3 || IsA4 || IsA5 ? A1BaseArchives(IsA3 || IsA4 || IsA5, IsA4 || IsA5, IsA5) : new List<string>();
-        if (language == null)
+        bool special = !IsOriginal && SeGame > 0 && IsSpecialEdition(directory);
+        List<string> baseArchives = !special && (IsA2 || IsA3 || IsA4 || IsA5) ? A1BaseArchives(IsA3 || IsA4 || IsA5, IsA4 || IsA5, IsA5) : new List<string>();
+        if (special)
+        {
+            // La SE trae sus propios parches en inglés; los de la versión suelta (lang/aN/en) no se mezclan.
+            files = PacFileSystem.Mount(directory, null, SeSkipped(directory, SeGame, language));
+        }
+        else if (language == null)
         {
             files = PacFileSystem.Mount(directory, baseArchives, null);
         }
@@ -348,7 +426,8 @@ public sealed class GameData : IDisposable
             baseArchives.AddRange(shipped);
             files = PacFileSystem.Mount(directory, baseArchives, fallBack ? null : LanguagePacks.Skipped(language, directory));
         }
-        var mounted = new System.Text.StringBuilder($"language {language ?? "(none)"}; archives, first wins:");
+        var mounted = new System.Text.StringBuilder(
+            $"language {language ?? "(none)"}{(special ? $"; Special Edition, A-{SeGame}" : "")}; archives, first wins:");
         foreach (Nexas.Pac.PacArchive archive in files.Archives)
         {
             mounted.Append("\n  ").Append(archive.Name).Append("  ").Append(archive.FilePath);
