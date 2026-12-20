@@ -2150,6 +2150,10 @@ public partial class ScenePlayer : Control, INexasHost
         _shownNameKey = _speakerKey;
         _currentReadKey = _vm != null ? $"{_vm.ScriptName}:{_vm.InstructionPointer}" : "";
         RecordMessage(_speaker, text, _lastVoice);
+        if (_backlog.Count > 0 && AStyleText && BacklogSizeTag.Match(raw) is { Success: true } sizeTag)
+        {
+            _backlog[^1].TextSize = int.Parse(sizeTag.Groups[1].Value);
+        }
         _windowHidden = false;
         StartTyping();
         _nameText.Text = _speaker;

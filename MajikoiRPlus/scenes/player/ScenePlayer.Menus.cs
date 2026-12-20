@@ -395,6 +395,9 @@ public partial class ScenePlayer
 
         // Fork: color del personaje al momento de hablar (el backlog de la serie A lo usa).
         public Color? Color { get; set; }
+
+        // Fork: tamaño de letra del mensaje (@sNN); 0 = normal.
+        public int TextSize { get; set; }
     }
 
     private const int BacklogJumpPoints = 200;

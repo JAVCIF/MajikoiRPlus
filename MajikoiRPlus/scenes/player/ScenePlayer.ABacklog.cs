@@ -114,30 +114,49 @@ public partial class ScenePlayer
 
         foreach (LogEntry entry in _backlog)
         {
+            // Fork: como el original, sin volver a partir las líneas (el parche ya las trae cortadas):
+            // sangría colgante tras 「 y estrechado horizontal si una línea no cabe. Respeta el
+            // tamaño @s del mensaje (texto libre grande, notas pequeñas).
+            float available = textWidth - layout.TextOffset * 2;
+            int fontSize = entry.TextSize > 0 ? entry.TextSize : (int)Math.Round(22 * TextScale);
+            int pitch = (int)Math.Round(fontSize * 30f / 22f);
+            string body = HangingIndentFull(entry.Text);
             var text = new Label
             {
-                Text = (entry.Name.Length > 0 ? $"【{entry.Name}】\n" : "") + entry.Text,
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                Text = (entry.Name.Length > 0 ? $"【{entry.Name}】\n" : "") + body,
+                AutowrapMode = TextServer.AutowrapMode.Off,
                 Position = new Vector2(layout.X + layout.TextOffset, layout.Padding),
-                Size = new Vector2(textWidth - layout.TextOffset * 2, 0),
                 MouseFilter = MouseFilterEnum.Ignore,
             };
             StyleText(text);
+            Font logFont = text.GetThemeFont("font");
+            text.AddThemeFontSizeOverride("font_size", fontSize);
+            text.AddThemeConstantOverride("line_spacing", Math.Max(0, pitch - (int)logFont.GetHeight(fontSize)));
             if (entry.Color is Color speakerColor)
             {
                 text.AddThemeColorOverride("font_color", speakerColor);
             }
 
-            float textHeight = text.GetMinimumSize().Y;
-            if (textHeight <= 0)
+            string[] lines = text.Text.Split('\n');
+            float longest = 0;
+            foreach (string line in lines)
             {
-                textHeight = 30;
+                longest = Math.Max(longest, logFont.GetStringSize(line, HorizontalAlignment.Left, -1, fontSize).X);
             }
 
-            int height = (int)Math.Ceiling(textHeight) + layout.Padding * 2;
+            float condense = longest > available ? Math.Max(0.6f, available / longest) : 1f;
+            text.Scale = new Vector2(condense, 1f);
+            float textHeight = lines.Length * pitch;
+            text.Size = new Vector2(available / condense + 2, textHeight);
+
+            // Altura mínima: la de las piezas de arriba y abajo de la celda (si no, se solapan y
+            // aparece una raya en las filas de una sola línea).
+            float panelMin = (UiTexture(layout.TextTop)?.Texture.GetHeight() ?? 0) + (UiTexture(layout.TextTop + 2)?.Texture.GetHeight() ?? 0);
+            int height = (int)Math.Ceiling(Math.Max(textHeight + layout.Padding * 2, panelMin));
             var row = new Control { CustomMinimumSize = new Vector2(rowWidth, height), MouseFilter = MouseFilterEnum.Pass };
             list.AddChild(row);
-            Control voiceNormal = ABacklogPanel(layout.VoiceTop, layout.X, height, 0);
+            // Sin voz: la celda de voz usa la variante oscura, como el original.
+            Control voiceNormal = ABacklogPanel(entry.Voice.Length > 0 ? layout.VoiceTop : layout.VoiceTop + 3, layout.X, height, 0);
             Control textNormal = ABacklogPanel(layout.TextTop, (int)textWidth, height, layout.X);
             row.AddChild(voiceNormal);
             row.AddChild(textNormal);

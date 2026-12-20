@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-19 #14 (backlog: realce blanco)";
+    private const string ForkBuild = "2026-12-19 #15 (backlog: estrechado, tamaño @s, celda sin voz)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -33,6 +33,7 @@ public partial class ScenePlayer
     private static readonly Color ARuleLight = new(1f, 0.988f, 0.808f);
     private static readonly Color ARuleDark = new(0.475f, 0.459f, 0.416f);
     private static readonly Regex FreeTextSize = new(@"^@s(\d{2})", RegexOptions.Compiled);
+    private static readonly Regex BacklogSizeTag = new(@"@s(\d{2})\d{2}", RegexOptions.Compiled);
 
     // ── Escritura segura (fork) ──────────────────────────────────────────────────────────
     // Se escribe a un .tmp y se reemplaza el original dejando una copia .bak, para que un
