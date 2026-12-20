@@ -2,20 +2,22 @@ using Godot;
 
 namespace MajikoiRPlus.Player;
 
-// Fork (Majikoi R+): título de la canción como en la serie A original. Al empezar una pista
-// dentro de una escena sale arriba a la derecha unos segundos; con un menú abierto (config,
-// guardar, cargar…) se queda fijo para saber qué se está oyendo. La imagen sale de
-// PlayBGMName.spm (una animación por pista, ya traducida por el parche).
+// Fork (Majikoi R+): título de la canción como en la serie A original: "♪ nombre" escrito con la
+// fuente de mensajes, en celeste con contorno, arriba a la derecha. Al empezar una pista dentro de
+// una escena entra con un fundido, se queda unos segundos y se desvanece; con un menú abierto
+// (config, guardar, cargar…) se queda fijo y se desvanece al cerrarlo. El nombre sale de la
+// columna 1 de BGM.dat (la misma que usa el modo música).
 public partial class ScenePlayer
 {
-    private const string BgmTitleSpm = "PlayBGMName.spm";
     private const float BgmTitleSeconds = 3f;
-    private const float BgmTitleFade = 0.5f;
+    private const float BgmTitleFadeIn = 0.35f;
+    private const float BgmTitleFadeOut = 0.6f;
+    private static readonly Color BgmTitleColor = new(0.62f, 0.88f, 1f);
+    private static readonly Color BgmTitleOutline = new(0.04f, 0.1f, 0.22f);
 
-    private TextureRect? _bgmTitle;
+    private Label? _bgmTitle;
     private Tween? _bgmTitleTween;
-    private int _bgmTitleNumber = -1;
-    private bool _bgmTitleTraced;
+    private bool _bgmTitlePinned;
 
     private bool BgmTitleEnabled => _a1Game && !_originalGame && _game != null;
 
@@ -26,75 +28,112 @@ public partial class ScenePlayer
             return false;
         }
 
-        if (_bgmTitleNumber != _bgmNumber || _bgmTitle == null || !IsInstanceValid(_bgmTitle))
+        string name = _game!.BgmTitle(_bgmNumber).Trim();
+        if (name.Length == 0 || name.StartsWith("BGM ", System.StringComparison.Ordinal))
         {
-            var frame = _game!.RenderSpm(BgmTitleSpm, _bgmNumber) ?? _game.RenderSpm("BGMName.spm", _bgmNumber);
-            if (frame is not var (image, origin))
+            return false;
+        }
+
+        if (_bgmTitle == null || !IsInstanceValid(_bgmTitle))
+        {
+            _bgmTitle = new Label
             {
-                if (!_bgmTitleTraced)
-                {
-                    Trace($"## título de canción: {BgmTitleSpm} no tiene la animación {_bgmNumber}");
-                    _bgmTitleTraced = true;
-                }
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                ZIndex = 600,
+                Visible = false,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Position = new Vector2(Screen.X - 412, 4),
+                Size = new Vector2(400, 30),
+            };
+            _bgmTitle.AddThemeFontSizeOverride("font_size", 19);
+            _bgmTitle.AddThemeColorOverride("font_color", BgmTitleColor);
+            _bgmTitle.AddThemeColorOverride("font_outline_color", BgmTitleOutline);
+            _bgmTitle.AddThemeConstantOverride("outline_size", 5);
+            _ui.AddChild(_bgmTitle);
+        }
 
-                return false;
-            }
-
-            if (_bgmTitle == null || !IsInstanceValid(_bgmTitle))
-            {
-                _bgmTitle = new TextureRect { MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 600, Visible = false };
-                _ui.AddChild(_bgmTitle);
-            }
-
-            _bgmTitle.Texture = ImageTexture.CreateFromImage(image);
-            _bgmTitle.Size = new Vector2(image.GetWidth(), image.GetHeight());
-            // Si el SPM trae la posición en pantalla, se usa; si no, arriba a la derecha.
-            bool placed = origin.X > 0 && origin.Y >= 0 && origin.X + image.GetWidth() <= Screen.X + 1 && origin.Y < 80;
-            _bgmTitle.Position = placed ? new Vector2(origin.X, origin.Y) : new Vector2(Screen.X - image.GetWidth() - 8, 4);
-            _bgmTitleNumber = _bgmNumber;
-            Trace($"## título de canción: anim {_bgmNumber} {image.GetWidth()}x{image.GetHeight()} origen {origin} en {_bgmTitle.Position}");
+        _bgmTitle.AddThemeFontOverride("font", MessageFont);
+        string text = "♪ " + name;
+        if (_bgmTitle.Text != text)
+        {
+            _bgmTitle.Text = text;
+            Trace($"## título de canción: {_bgmNumber} \"{name}\"");
         }
 
         return true;
     }
 
-    // Al empezar una pista dentro de una escena (no en el título ni en los menús del sistema).
-    private void FlashBgmTitle()
+    private void FadeBgmTitleIn()
     {
-        if (_menuOpen || _vm == null || IsSystemScript(_vm.ScriptName) || !PrepareBgmTitle())
+        _bgmTitleTween?.Kill();
+        if (!_bgmTitle!.Visible)
         {
-            return;
+            _bgmTitle.Modulate = new Color(1, 1, 1, 0);
+            _bgmTitle.Visible = true;
         }
 
-        _bgmTitleTween?.Kill();
-        _bgmTitle!.Modulate = Colors.White;
-        _bgmTitle.Visible = true;
         _bgmTitleTween = _bgmTitle.CreateTween();
-        _bgmTitleTween.TweenInterval(BgmTitleSeconds);
-        _bgmTitleTween.TweenProperty(_bgmTitle, "modulate:a", 0f, BgmTitleFade);
-        TextureRect shown = _bgmTitle;
+        _bgmTitleTween.TweenProperty(_bgmTitle, "modulate:a", 1f, BgmTitleFadeIn);
+    }
+
+    private void FadeBgmTitleOut(float delay)
+    {
+        if (_bgmTitleTween != null && _bgmTitleTween.IsValid())
+        {
+            _bgmTitleTween.Kill();
+        }
+
+        Label shown = _bgmTitle!;
+        _bgmTitleTween = shown.CreateTween();
+        if (delay > 0)
+        {
+            _bgmTitleTween.TweenInterval(delay);
+        }
+
+        _bgmTitleTween.TweenProperty(shown, "modulate:a", 0f, BgmTitleFadeOut);
         _bgmTitleTween.TweenCallback(Callable.From(() => shown.Visible = false));
     }
 
-    // Con un menú abierto, el título queda fijo.
-    private void PinBgmTitle(bool pinned)
+    // Al empezar una pista dentro de una escena (no en el título ni en los menús del sistema).
+    private void FlashBgmTitle()
     {
-        if (pinned)
+        if (_vm == null || IsSystemScript(_vm.ScriptName) || !PrepareBgmTitle())
         {
-            if (!PrepareBgmTitle())
-            {
-                return;
-            }
-
-            _bgmTitleTween?.Kill();
-            _bgmTitle!.Modulate = Colors.White;
-            _bgmTitle.Visible = true;
             return;
         }
 
-        if (_bgmTitle != null && IsInstanceValid(_bgmTitle) && (_bgmTitleTween == null || !_bgmTitleTween.IsRunning()))
+        FadeBgmTitleIn();
+        if (!_bgmTitlePinned)
         {
-            _bgmTitle.Visible = false;
+            _bgmTitleTween!.TweenInterval(BgmTitleSeconds);
+            _bgmTitleTween.TweenProperty(_bgmTitle!, "modulate:a", 0f, BgmTitleFadeOut);
+            Label shown = _bgmTitle!;
+            _bgmTitleTween.TweenCallback(Callable.From(() => shown.Visible = false));
+        }
+    }
+
+    // Con un menú abierto, el título queda fijo; al cerrarlo se desvanece.
+    private void PinBgmTitle(bool pinned)
+    {
+        if (pinned == _bgmTitlePinned)
+        {
+            return;
+        }
+
+        _bgmTitlePinned = pinned;
+        if (pinned)
+        {
+            if (PrepareBgmTitle())
+            {
+                FadeBgmTitleIn();
+            }
+
+            return;
+        }
+
+        if (_bgmTitle != null && IsInstanceValid(_bgmTitle) && _bgmTitle.Visible)
+        {
+            FadeBgmTitleOut(0);
         }
     }
 }
