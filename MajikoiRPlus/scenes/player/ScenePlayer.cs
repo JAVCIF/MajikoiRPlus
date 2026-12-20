@@ -2092,6 +2092,11 @@ public partial class ScenePlayer : Control, INexasHost
         }
         Color? color = _originalGame ? OriginalSpeakerColor(_speakerKey) : SpeakerTextColor(_speakerKey);
         _nameText.AddThemeColorOverride("font_color", color ?? Colors.White);
+        if (AStyleText)
+        {
+            SetATextColor(mode == FreeTextMode ? null : color);
+        }
+
         if (_originalGame)
         {
             StyleOriginalMessage(color);

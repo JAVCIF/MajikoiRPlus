@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-19 #5 (nmv-aditivo, nombres-imagen-v4)";
+    private const string ForkBuild = "2026-12-19 #6 (color-dialogo, nmv-aditivo, nombres-imagen-v4)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -475,11 +475,21 @@ public partial class ScenePlayer
         }
     }
 
+    // Color del texto del mensaje: en la serie A el diálogo usa el mismo color que el nombre
+    // del personaje (configurable por personaje); narración y texto libre, blanco.
+    private Color _aTextColor = Colors.White;
+
+    private void SetATextColor(Color? speaker)
+    {
+        _aTextColor = speaker ?? Colors.White;
+        _messageText.AddThemeColorOverride("font_color", _aTextColor);
+    }
+
     private void ApplyALook(Label label, int lineHeight)
     {
         label.AddThemeFontOverride("font", AFont);
         label.AddThemeColorOverride("font_color", label == _nameText
-            ? label.GetThemeColor("font_color") : Colors.White);
+            ? label.GetThemeColor("font_color") : _aTextColor);
         label.AddThemeColorOverride("font_outline_color", AEdge);
         label.AddThemeConstantOverride("outline_size", AOutlines[AOption(AOutlineRow, 3, 1)]);
         int shadow = AShadows[AOption(AShadowRow, 3, 1)];
