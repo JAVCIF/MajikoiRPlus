@@ -1021,9 +1021,7 @@ public partial class ScenePlayer
 
     private void HideGameUi(bool hide)
     {
-        _window.Visible = !hide && _waitingClick && !_windowHidden;
-        _messageText.Visible = _window.Visible;
-        _nameText.Visible = _window.Visible && _nameText.Text.Length > 0;
+        SetWindowVisible(!hide && _waitingClick && !_windowHidden);
         _clickIcon.Visible = _window.Visible;
         _quickBar.Visible = !hide;
     }
@@ -1577,15 +1575,13 @@ public partial class ScenePlayer
         _windowHidden = hidden;
         if (hidden)
         {
-            _window.Visible = false;
-            _messageText.Visible = false;
-            _nameText.Visible = false;
+            SetWindowVisible(false);
             _clickIcon.Visible = false;
         }
         else if (_waitingClick)
         {
             SetWindowVisible(true);
-            _clickIcon.Visible = true;
+            _clickIcon.Visible = !_screenTextActive;
         }
     }
 

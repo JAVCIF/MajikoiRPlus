@@ -292,14 +292,15 @@ public partial class ScenePlayer : Control, INexasHost
             SaveSystemData();
         }
 
-        if (_originalGame || _system.Language is LanguagePacks.English or LanguagePacks.Japanese or LanguagePacks.Spanish)
+        if (!_originalGame && _system.Language is not (LanguagePacks.English or LanguagePacks.Japanese or LanguagePacks.Spanish))
         {
-            StartGame();
+            _system.Language = GameIdentity.ChosenLanguage is LanguagePacks.Spanish && LanguagePacks.SpanishFor(_gameDirectory)
+                ? LanguagePacks.Spanish
+                : GameIdentity.PreferredLanguage;
+            SaveSystemData();
         }
-        else
-        {
-            ShowLanguagePicker();
-        }
+
+        StartGame();
     }
 
     private void StartGame()
@@ -731,7 +732,9 @@ public partial class ScenePlayer : Control, INexasHost
                     SetSpeakerName(Str(a, 2));
                 }
 
+                _messageKind = Int(a, 0);
                 ShowMessage(Int(a, 1), Str(a, 3));
+                _messageKind = 0;
                 _waitingClick = true;
                 return BuiltinResult.Wait;
             case Builtins.CloseMessage:
@@ -2086,8 +2089,9 @@ public partial class ScenePlayer : Control, INexasHost
             SetTypedCharacters((int)_typed);
         }
 
+        ApplyScreenText(raw);
         SetWindowVisible(true);
-        _clickIcon.Visible = true;
+        _clickIcon.Visible = !_screenTextActive;
         _clickFrame = 0;
         _clickTime = 0;
         _speaker = "";
@@ -2164,6 +2168,7 @@ public partial class ScenePlayer : Control, INexasHost
     {
         _messageContinues = false;
         _shownRaw = "";
+        HideScreenText();
         SetWindowVisible(false);
         _messageText.Text = "";
         _nameText.Text = "";
@@ -2171,6 +2176,16 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void SetWindowVisible(bool visible)
     {
+        if (_screenText != null)
+        {
+            _screenText.Visible = visible && _screenTextActive;
+        }
+
+        if (_screenTextActive)
+        {
+            visible = false;
+        }
+
         _window.Visible = visible;
         _messageText.Visible = visible;
         _nameText.Visible = visible && _nameText.Text.Length > 0;

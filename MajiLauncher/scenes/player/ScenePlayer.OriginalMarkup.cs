@@ -280,6 +280,10 @@ public partial class ScenePlayer
     private void SetTypedCharacters(int count)
     {
         _messageText.VisibleCharacters = count;
+        if (_screenTextActive && _screenText != null)
+        {
+            _screenText.VisibleCharacters = count;
+        }
         if (_ogRichActive && _ogRich != null)
         {
             _ogRich.VisibleCharacters = count;
