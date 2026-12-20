@@ -1724,6 +1724,13 @@ public partial class ScenePlayer : Control, INexasHost
                 image = OpaqueImage(file, image);
             }
         }
+        if (image == null && _game != null && BaseImageName(file) is string baseName)
+        {
+            // Fork: nombre traducido por error en el parche; se usa el del script japonés.
+            image = _game.LoadImage(baseName);
+            Trace($"## imagen {file} -> {baseName}{(image == null ? " (tampoco existe)" : "")}");
+        }
+
         if (image == null)
         {
             Log($"missing picture {file}");

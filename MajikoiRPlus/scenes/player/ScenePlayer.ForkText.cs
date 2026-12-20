@@ -136,6 +136,127 @@ public partial class ScenePlayer
         return BuiltinResult.Continue;
     }
 
+    // ── Imágenes con nombre traducido por error (fork) ───────────────────────────────────
+    // El parche inglés de A-4 tradujo algunos nombres de archivo dentro del script
+    // (p. ej. "Jiao Ting.png" en vez de "焦挺.png"), así que esas imágenes no existen.
+    // Si falta una imagen, se busca el mismo script en el PAC japonés original (el último que
+    // lo contiene), se recorren los dos a la vez y se usa el nombre que pide el japonés en la
+    // misma instrucción. El texto sigue en el idioma elegido; lo visual queda como el juego base.
+    private readonly System.Collections.Generic.Dictionary<string, System.Collections.Generic.Dictionary<string, string>?> _baseImageNames =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private string? BaseImageName(string missing)
+    {
+        string? script = _vm?.ScriptName;
+        if (_game == null || string.IsNullOrEmpty(script))
+        {
+            return null;
+        }
+
+        if (!_baseImageNames.TryGetValue(script, out var map))
+        {
+            map = BuildBaseImageMap(script);
+            _baseImageNames[script] = map;
+        }
+
+        return map != null && map.TryGetValue(missing, out string? original) ? original : null;
+    }
+
+    private System.Collections.Generic.Dictionary<string, string>? BuildBaseImageMap(string script)
+    {
+        Nexas.Pac.PacArchive? top = null, bottom = null;
+        Nexas.Pac.PacEntry? topEntry = null, bottomEntry = null;
+        foreach (Nexas.Pac.PacArchive archive in _game!.Files.Archives)
+        {
+            if (archive.TryGetEntry(script, out Nexas.Pac.PacEntry entry))
+            {
+                if (top == null)
+                {
+                    top = archive;
+                    topEntry = entry;
+                }
+                else
+                {
+                    bottom = archive;
+                    bottomEntry = entry;
+                }
+            }
+        }
+
+        if (top == null || bottom == null)
+        {
+            return null;
+        }
+
+        var patched = new Nexas.Formats.NexasScript();
+        var original = new Nexas.Formats.NexasScript();
+        try
+        {
+            if (!patched.Parse(top.Read(topEntry!)) || !original.Parse(bottom.Read(bottomEntry!)))
+            {
+                return null;
+            }
+        }
+        catch (Exception exception)
+        {
+            Trace($"## nombres de imagen: no se pudo leer {script} ({exception.Message})");
+            return null;
+        }
+
+        var map = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        int pairs = AddImagePairs(patched.Code, patched.Strings, original.Code, original.Strings, map) ? 1 : 0;
+        int functions = Math.Min(patched.Functions.Count, original.Functions.Count);
+        for (int i = 0; i < functions; i++)
+        {
+            pairs += AddImagePairs(patched.Functions[i].Code, patched.Functions[i].Strings,
+                original.Functions[i].Code, original.Functions[i].Strings, map) ? 1 : 0;
+        }
+
+        Trace($"## nombres de imagen {script}: {map.Count} corregidos desde {bottom.Name} ({pairs} bloques alineados)");
+        return map;
+    }
+
+    // Recorre dos códigos con la misma estructura y empareja las cadenas que se apilan en la
+    // misma posición (instrucción 0 con índice de cadena seguida de 5/1). Devuelve false si
+    // los códigos no tienen la misma longitud (no se pueden alinear con seguridad).
+    private static bool AddImagePairs(int[] patchedCode, System.Collections.Generic.List<string> patchedStrings,
+        int[] originalCode, System.Collections.Generic.List<string> originalStrings,
+        System.Collections.Generic.Dictionary<string, string> map)
+    {
+        if (patchedCode.Length != originalCode.Length)
+        {
+            return false;
+        }
+
+        for (int i = 2; i + 1 < patchedCode.Length; i += 2)
+        {
+            if (patchedCode[i] != 5 || patchedCode[i + 1] != 1 || patchedCode[i - 2] != 0 ||
+                originalCode[i] != 5 || originalCode[i + 1] != 1 || originalCode[i - 2] != 0)
+            {
+                continue;
+            }
+
+            int a = patchedCode[i - 1], b = originalCode[i - 1];
+            if (a < 0 || a >= patchedStrings.Count || b < 0 || b >= originalStrings.Count)
+            {
+                continue;
+            }
+
+            string translated = patchedStrings[a], source = originalStrings[b];
+            if (translated != source && LooksLikeImage(translated) && LooksLikeImage(source))
+            {
+                map.TryAdd(translated, source);
+            }
+        }
+
+        return true;
+    }
+
+    private static bool LooksLikeImage(string name) =>
+        name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase);
+
     private bool _freeText;
     private bool _messageBegun;
     private Control? _aRules;
