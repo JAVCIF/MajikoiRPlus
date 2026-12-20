@@ -1,0 +1,710 @@
+using System;
+using System.Text.RegularExpressions;
+using Godot;
+using MajiRemake.Game;
+using Nexas.Runtime;
+
+namespace MajiRemake.Player;
+
+// A-series text drawn like the original engine. Measured on Majikoi! A-4 in English (800x600
+// window): 22 px text, 576 px text area (system.dat), a new line every 34 px; a line that does not
+// fit condenses the whole message horizontally (the text is not made smaller); continuation lines
+// are indented one full cell after 「 『 （; the name is left-aligned with the text; ruled lines
+// (light + dark) under each line, from x 170 to 756. Free-text mode (a message without
+// BeginMessage, e.g. the letter in A-4): text centred on screen, no window or name, at the size
+// given by @sNN.
+public partial class ScenePlayer
+{
+    private const int FreeTextMode = 112;
+    private const float ATextWidth = 576f;
+    private const float ALinePitch = 34f;
+    private const float AMinCondense = 0.7f;
+    // Text offset from the top of the window: the 34 from system.dat plus 9 px measured on
+    // screenshots, so each line sits on its ruled line.
+    private const float ATextTop = 43f;
+    private static readonly float[] ARuleOffsets = { 70f, 104f, 138f };
+    private const float ARuleLeft = 170f;
+    private const float ARuleRight = 756f;
+    private static readonly Color ARuleLight = new(1f, 0.988f, 0.808f);
+    private static readonly Color ARuleDark = new(0.475f, 0.459f, 0.416f);
+    private static readonly Regex FreeTextSize = new(@"^@s(\d{2})", RegexOptions.Compiled);
+    private static readonly Regex BacklogSizeTag = new(@"@s(\d{2})\d{2}", RegexOptions.Compiled);
+
+    // ── Safe writes ── Write to a .tmp file and replace the original, keeping a .bak, so closing
+    // the game mid-write cannot leave system.json or a slot corrupted.
+    private static void WriteTextSafely(string godotPath, string content)
+    {
+        string path = ProjectSettings.GlobalizePath(godotPath);
+        string temp = path + ".tmp";
+        System.IO.File.WriteAllText(temp, content);
+        if (System.IO.File.Exists(path))
+        {
+            System.IO.File.Replace(temp, path, path + ".bak", ignoreMetadataErrors: true);
+        }
+        else
+        {
+            System.IO.File.Move(temp, path);
+        }
+    }
+
+    private bool TryLoadSystemBackup()
+    {
+        string backup = ProjectSettings.GlobalizePath(SystemFile) + ".bak";
+        try
+        {
+            if (!System.IO.File.Exists(backup))
+            {
+                return false;
+            }
+
+            SystemData? data = System.Text.Json.JsonSerializer.Deserialize(System.IO.File.ReadAllText(backup), SaveJson.Default.SystemData);
+            if (data == null)
+            {
+                return false;
+            }
+
+            _system = data;
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    // ── Face in the message box ── ShowMessage(mode, face, ...) passes the stand id of the face;
+    // -1/-2 = no face. Position relative to the window, same convention as the OG (-24, -46).
+    private static readonly Vector2 AFaceOffset = new(-24, -46);
+    private Sprite2D? _aFace;
+    private int _aFaceStand = -1;
+    private readonly System.Collections.Generic.Dictionary<int, ImageTexture?> _aFaceTextures = new();
+
+    private void ShowAFace(int face)
+    {
+        _aFaceStand = face;
+        if (!AStyleText || face < 0 || _game == null)
+        {
+            if (_aFace != null)
+            {
+                _aFace.Visible = false;
+            }
+
+            return;
+        }
+
+        if (!_aFaceTextures.TryGetValue(face, out ImageTexture? texture))
+        {
+            Image? image = _game.LoadFace(face);
+            texture = image != null ? ImageTexture.CreateFromImage(image) : null;
+            _aFaceTextures[face] = texture;
+            Trace(texture != null ? $"## face {face}: {image!.GetWidth()}x{image.GetHeight()}" : $"## face {face}: no image");
+        }
+
+        if (_aFace == null)
+        {
+            _aFace = new Sprite2D { Centered = false, ZIndex = 1 };
+            _stage.AddChild(_aFace);
+        }
+
+        _aFace.Texture = texture;
+        _aFace.Position = _window.Position + AFaceOffset;
+        _aFace.Visible = texture != null && _window.Visible && !_freeText;
+    }
+
+    private void UpdateAFace(bool windowVisible)
+    {
+        if (_aFace != null)
+        {
+            _aFace.Visible = windowVisible && _aFaceStand >= 0 && _aFace.Texture != null && AStyleText && !_freeText && _window.Visible;
+        }
+    }
+
+    // ── fn_319: layer glow ── Used by the title and character select menus: fn_319(layer, 100, 0,
+    // 50, 0) on hover and fn_319(layer, 0, 0, 0, 0) on leave. Treated as a brightness highlight.
+    private BuiltinResult LayerGlow(int layer, int amount)
+    {
+        if (_layerSprites.TryGetValue(layer, out Sprite2D? sprite))
+        {
+            float k = 1f + Math.Clamp(amount, 0, 100) / 100f * 0.35f;
+            sprite.SelfModulate = new Color(k, k, k, 1f);
+        }
+
+        return BuiltinResult.Continue;
+    }
+
+    // ── Image names translated by mistake ── The A-4 English patch translated some file names
+    // inside the script (e.g. "Jiao Ting.png" instead of "焦挺.png"), so those images do not exist.
+    // When an image is missing, the same script is read from the original Japanese PAC and the name
+    // the Japanese script uses is loaded instead. The text stays in the chosen language; the
+    // visuals match the base game.
+    private readonly System.Collections.Generic.Dictionary<string, System.Collections.Generic.Dictionary<string, string>?> _baseImageNames =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    // Matching string in the original script (same position in the string table).
+    private string? BaseText(string text)
+    {
+        string? script = _vm?.ScriptName;
+        if (_game == null || string.IsNullOrEmpty(script) || text.Length == 0)
+        {
+            return null;
+        }
+
+        if (!_baseImageNames.TryGetValue(script, out var map))
+        {
+            map = BuildBaseImageMap(script);
+            _baseImageNames[script] = map;
+        }
+
+        return map != null && map.TryGetValue(text, out string? original) ? original : null;
+    }
+
+    // With --trace, copy every .nmv to debug_run/nmv so its format can be inspected.
+    private readonly System.Collections.Generic.HashSet<string> _dumpedNmv = new(StringComparer.OrdinalIgnoreCase);
+
+    private void DumpNmv(string file, byte[] bytes)
+    {
+        if (_trace == null || !_dumpedNmv.Add(file))
+        {
+            return;
+        }
+
+        try
+        {
+            string dir = ProjectSettings.GlobalizePath(DebugDir).PathJoin("nmv");
+            System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, file), bytes);
+        }
+        catch (Exception exception)
+        {
+            Trace($"## nmv {file}: could not copy ({exception.Message})");
+        }
+    }
+
+    private string? BaseImageName(string missing)
+    {
+        string? script = _vm?.ScriptName;
+        if (_game == null || string.IsNullOrEmpty(script))
+        {
+            return null;
+        }
+
+        if (!_baseImageNames.TryGetValue(script, out var map))
+        {
+            map = BuildBaseImageMap(script);
+            _baseImageNames[script] = map;
+        }
+
+        if (map == null)
+        {
+            return null;
+        }
+
+        if (map.TryGetValue(missing, out string? original))
+        {
+            return original;
+        }
+
+        // The script builds the file name by concatenation: name ("Jiao Ting") + ".png".
+        string extension = System.IO.Path.GetExtension(missing);
+        string stem = extension.Length > 0 ? missing[..^extension.Length] : missing;
+        return map.TryGetValue(stem, out original) ? original + extension : null;
+    }
+
+    // Strings with the same index in both tables (same size): translated -> original.
+    private static void AddIndexPairs(System.Collections.Generic.List<string> patched,
+        System.Collections.Generic.List<string> original, System.Collections.Generic.Dictionary<string, string> map)
+    {
+        if (patched.Count != original.Count)
+        {
+            return;
+        }
+
+        for (int i = 0; i < patched.Count; i++)
+        {
+            string from = patched[i], to = original[i];
+            if (from != to && from.Length is > 0 and < 64 && to.Length is > 0 and < 64 &&
+                from.IndexOf('@') < 0 && to.IndexOf('@') < 0 && from.IndexOf('\n') < 0)
+            {
+                map.TryAdd(from, to);
+            }
+        }
+    }
+
+    private System.Collections.Generic.Dictionary<string, string>? BuildBaseImageMap(string script)
+    {
+        Nexas.Pac.PacArchive? top = null, bottom = null;
+        Nexas.Pac.PacEntry? topEntry = null, bottomEntry = null;
+        foreach (Nexas.Pac.PacArchive archive in _game!.Files.Archives)
+        {
+            if (archive.TryGetEntry(script, out Nexas.Pac.PacEntry entry))
+            {
+                if (top == null)
+                {
+                    top = archive;
+                    topEntry = entry;
+                }
+                else
+                {
+                    bottom = archive;
+                    bottomEntry = entry;
+                }
+            }
+        }
+
+        if (top == null || bottom == null)
+        {
+            return null;
+        }
+
+        var patched = new Nexas.Formats.NexasScript();
+        var original = new Nexas.Formats.NexasScript();
+        try
+        {
+            if (!patched.Parse(top.Read(topEntry!)) || !original.Parse(bottom.Read(bottomEntry!)))
+            {
+                return null;
+            }
+        }
+        catch (Exception exception)
+        {
+            Trace($"## image names: could not read {script} ({exception.Message})");
+            return null;
+        }
+
+        var map = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        int pairs = AddImagePairs(patched.Code, patched.Strings, original.Code, original.Strings, map) ? 1 : 0;
+        AddIndexPairs(patched.Strings, original.Strings, map);
+        int functions = Math.Min(patched.Functions.Count, original.Functions.Count);
+        for (int i = 0; i < functions; i++)
+        {
+            pairs += AddImagePairs(patched.Functions[i].Code, patched.Functions[i].Strings,
+                original.Functions[i].Code, original.Functions[i].Strings, map) ? 1 : 0;
+            AddIndexPairs(patched.Functions[i].Strings, original.Functions[i].Strings, map);
+        }
+
+        Trace($"## image names {script}: {map.Count} pairs from {bottom.Name} ({pairs} aligned blocks; " +
+              $"strings {patched.Strings.Count}/{original.Strings.Count}, code {patched.Code.Length}/{original.Code.Length})");
+        int shown = 0;
+        foreach (var (from, to) in map)
+        {
+            if (shown++ >= 8)
+            {
+                break;
+            }
+
+            Trace($"##   {from} -> {to}");
+        }
+
+        if (map.Count == 0)
+        {
+            // Diagnostics: which image-name strings each side has.
+            Trace("##   patch images: " + string.Join(" | ", patched.Strings.FindAll(LooksLikeImage).GetRange(0, Math.Min(8, patched.Strings.FindAll(LooksLikeImage).Count))));
+            Trace("##   original images: " + string.Join(" | ", original.Strings.FindAll(LooksLikeImage).GetRange(0, Math.Min(8, original.Strings.FindAll(LooksLikeImage).Count))));
+        }
+        return map;
+    }
+
+    // Pairs image names between the patched and the original script without relying on opcodes (A-4
+    // uses its own): 1) if both string tables have the same size, by position; 2) also instruction
+    // by instruction: same opcode, different arguments pointing to image-name strings in both
+    // scripts. Returns false if the code length differs (cannot be aligned safely).
+    private static bool AddImagePairs(int[] patchedCode, System.Collections.Generic.List<string> patchedStrings,
+        int[] originalCode, System.Collections.Generic.List<string> originalStrings,
+        System.Collections.Generic.Dictionary<string, string> map)
+    {
+        if (patchedStrings.Count == originalStrings.Count)
+        {
+            for (int i = 0; i < patchedStrings.Count; i++)
+            {
+                AddPair(patchedStrings[i], originalStrings[i], map);
+            }
+        }
+
+        if (patchedCode.Length != originalCode.Length)
+        {
+            return false;
+        }
+
+        for (int i = 0; i + 1 < patchedCode.Length; i += 2)
+        {
+            int a = patchedCode[i + 1], b = originalCode[i + 1];
+            // Careful: the index can be the same on both sides and still point to different
+            // strings.
+            if (patchedCode[i] != originalCode[i] ||
+                a < 0 || a >= patchedStrings.Count || b < 0 || b >= originalStrings.Count)
+            {
+                continue;
+            }
+
+            AddPair(patchedStrings[a], originalStrings[b], map);
+        }
+
+        return true;
+    }
+
+    private static void AddPair(string translated, string source, System.Collections.Generic.Dictionary<string, string> map)
+    {
+        // The original may have no extension (e.g. "焦挺"); loading tries with and without ".png".
+        if (translated != source && LooksLikeImage(translated) && source.Length is > 0 and < 64 &&
+            source.IndexOf('\n') < 0 && source.IndexOf('@') < 0)
+        {
+            map.TryAdd(translated, source);
+        }
+    }
+
+    private static bool LooksLikeImage(string name) =>
+        name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase);
+
+    // ── NMV diagnostics ── If a frame fails to decode, the layer silently has no texture; this
+    // records it in the trace together with the alpha of the first frame.
+    private void TraceNmv(string file, Nexas.Formats.NmvFile nmv, Sprite2D sprite, int flags)
+    {
+        if (_trace == null)
+        {
+            return;
+        }
+
+        string alpha = "no alpha plane";
+        string decode = "ok";
+        Nexas.Formats.NmvFile.DecodedFrame? frame = nmv.DecodeFrame(0);
+        if (frame == null)
+        {
+            decode = "FAILED: " + nmv.Error;
+        }
+        else if (frame.Alpha != null)
+        {
+            byte[] a = frame.Alpha.GetData();
+            int visible = 0;
+            foreach (byte value in a)
+            {
+                if (value > 8)
+                {
+                    visible++;
+                }
+            }
+
+            alpha = $"visible alpha {(a.Length == 0 ? 0 : visible * 100 / a.Length)}%";
+        }
+
+        Trace($"## nmv {file}: codec {nmv.BytesPerPixel}, variant {nmv.Variant}, {nmv.Width}x{nmv.Height}, {nmv.Frames.Count} frames, {nmv.DurationMs} ms, " +
+              $"flags 0x{flags:X}, z {sprite.ZIndex}, pos {sprite.Position}, textura {(sprite.Texture == null ? "NINGUNA" : "ok")}, " +
+              $"frame 0 {decode}, {alpha}{(frame != null ? $", jpeg {frame.Color.GetWidth()}x{frame.Color.GetHeight()}" : "")}");
+    }
+
+    private bool _freeText;
+    private bool _messageBegun;
+    private Control? _aRules;
+
+    // Looped SEs playing per channel, restored when loading or jumping back to a point.
+    private readonly System.Collections.Generic.Dictionary<int, string> _loopSe = new();
+
+    private void TrackLoopSe(int channel, string name, bool loop)
+    {
+        if (loop && name.Length > 0)
+        {
+            _loopSe[channel] = name;
+        }
+        else
+        {
+            _loopSe.Remove(channel);
+        }
+    }
+
+    private System.Collections.Generic.Dictionary<string, string>? CaptureLoopSe()
+    {
+        if (_loopSe.Count == 0)
+        {
+            return null;
+        }
+
+        var copy = new System.Collections.Generic.Dictionary<string, string>();
+        foreach (var (channel, name) in _loopSe)
+        {
+            copy[channel.ToString(System.Globalization.CultureInfo.InvariantCulture)] = name;
+        }
+
+        return copy;
+    }
+
+    private void RestoreLoopSe(System.Collections.Generic.Dictionary<string, string>? saved)
+    {
+        foreach (AudioStreamPlayer player in _se.Values)
+        {
+            EffectTween(player, "volume_db", 0);
+            player.Stop();
+        }
+
+        _loopSe.Clear();
+        if (saved == null)
+        {
+            return;
+        }
+
+        foreach (var (key, name) in saved)
+        {
+            if (int.TryParse(key, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int channel))
+            {
+                PlaySe(channel, name, true);
+                _loopSe[channel] = name;
+            }
+        }
+    }
+
+    // A-4 style layout in English: A-4 and A-5 (not A-Plus, which has its own fitting).
+    private bool AStyleText => !_originalGame && _a4Game && !_plusGame && UseGrisaia;
+
+    private static string HangingIndentFull(string text)
+    {
+        if (text.Length == 0 || text.IndexOf('\n') < 0 || text[0] is not ('「' or '『' or '（'))
+        {
+            return text;
+        }
+
+        string[] lines = text.Split('\n');
+        for (int i = 1; i < lines.Length; i++)
+        {
+            if (lines[i].Length > 0 && !char.IsWhiteSpace(lines[i][0]) && lines[i][0] != '\u3000')
+            {
+                lines[i] = "\u3000" + lines[i];
+            }
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    private void FitAStyleLines()
+    {
+        _messageText.Text = HangingIndentFull(_messageText.Text);
+        Font font = AFont;
+        int size = (int)Math.Round(22 * TextScale);
+        float longest = 0;
+        foreach (string line in _messageText.Text.Split('\n'))
+        {
+            longest = Math.Max(longest, font.GetStringSize(line, HorizontalAlignment.Left, -1, size).X);
+        }
+
+        float condense = longest > ATextWidth ? Math.Max(AMinCondense, ATextWidth / longest) : 1f;
+        _messageText.AddThemeFontSizeOverride("font_size", size);
+        _messageText.AddThemeConstantOverride("line_spacing",
+            Math.Max(0, (int)Math.Round(ALinePitch * TextScale) - (int)font.GetHeight(size)));
+        _messageText.Scale = new Vector2(condense, 1f);
+        _messageText.Position = new Vector2(_messageText.Position.X, _window.Position.Y + ATextTop);
+        Trace($"## A-series text: condensed {condense:0.00}, longest line {longest:0} px");
+        _messageText.Size = new Vector2(ATextWidth / condense + 2, _messageText.Size.Y);
+
+        _nameText.HorizontalAlignment = HorizontalAlignment.Left;
+        _nameText.Position = new Vector2(_messageText.Position.X, _nameText.Position.Y);
+        _nameText.Size = new Vector2(ATextWidth, _nameText.Size.Y);
+
+        ApplyALook(_messageText, (int)ALinePitch);
+        ApplyALook(_nameText, (int)_nameText.Size.Y);
+    }
+
+    // A-series config menu (A-4), rows taken from the trace; the stored value is the button id.
+    // Gradient 191-194 (Disable, Light, Medium, Heavy), Bold 195-197 (Disable, Light, Heavy),
+    // Outline 198-200 (Disable, Light, Heavy), Shadow 201-203 (Disable, Light, Heavy). Defaults:
+    // Medium / Disable / Light / Light.
+    private const int AConfigFirst = 191, AConfigLast = 203;
+    private const int AGradientRow = 191, ABoldRow = 195, AOutlineRow = 198, AShadowRow = 201;
+
+    // The original engine draws a thicker stroke than FreeType with the same font; this base
+    // emboldening matches its "Bold: Disable".
+    private const float ABaseEmbolden = 0.6f;
+    private static readonly (float Top, float Bottom)[] AGradients = { (0f, 0f), (0.1f, 0.08f), (0.2f, 0.15f), (0.32f, 0.25f) };
+    private static readonly float[] ABold = { 0f, 0.45f, 0.9f };
+    private static readonly int[] AOutlines = { 0, 4, 7 };
+    private static readonly int[] AShadows = { 0, 2, 3 };
+    private static readonly Color AEdge = new(0.1f, 0.08f, 0.06f);
+
+    private readonly System.Collections.Generic.Dictionary<int, Font> _aFonts = new();
+
+    private int AOption(int row, int count, int fallback) =>
+        Math.Clamp(ConfigValue(row, row + fallback) - row, 0, count - 1);
+
+    private Font AFont
+    {
+        get
+        {
+            int bold = AOption(ABoldRow, 3, 0);
+            if (_aFonts.TryGetValue(bold, out Font? cached))
+            {
+                return cached;
+            }
+
+            Font baseFont = MessageFont;
+            Font font = new FontVariation { BaseFont = baseFont, VariationEmbolden = ABaseEmbolden + ABold[bold] };
+            _aFonts[bold] = font;
+            return font;
+        }
+    }
+
+    // Message text colour: in the A series dialogue uses the same colour as the character's name
+    // (configurable per character); narration and free text are white.
+    private Color _aTextColor = Colors.White;
+
+    private void SetATextColor(Color? speaker)
+    {
+        _aTextColor = speaker ?? Colors.White;
+        _messageText.AddThemeColorOverride("font_color", _aTextColor);
+    }
+
+    private void ApplyALook(Label label, int lineHeight)
+    {
+        label.AddThemeFontOverride("font", AFont);
+        label.AddThemeColorOverride("font_color", label == _nameText
+            ? label.GetThemeColor("font_color") : _aTextColor);
+        label.AddThemeColorOverride("font_outline_color", AEdge);
+        label.AddThemeConstantOverride("outline_size", AOutlines[AOption(AOutlineRow, 3, 1)]);
+        int shadow = AShadows[AOption(AShadowRow, 3, 1)];
+        label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, shadow == 0 ? 0f : 0.55f));
+        label.AddThemeConstantOverride("shadow_offset_x", shadow);
+        label.AddThemeConstantOverride("shadow_offset_y", shadow);
+        var (top, bottom) = AGradients[AOption(AGradientRow, 4, 2)];
+        label.Material = GradationMaterial(lineHeight, top, bottom);
+    }
+
+    // When a font option changes in the menu, re-apply it to the visible message.
+    private void RefreshALook()
+    {
+        if (!AStyleText)
+        {
+            return;
+        }
+
+        if (_freeText)
+        {
+            ApplyALook(_messageText, (int)Math.Round(ALinePitch * 1.12f));
+        }
+        else if (_messageText.Text.Length > 0)
+        {
+            FitAStyleLines();
+        }
+    }
+
+    // Font name between the "Font Type" arrows (MESSAGE tab), where the size buttons used to be.
+    private void AddFontNameRowA(Control page)
+    {
+        string name = UseGrisaia && GrisaiaFont != null ? "GrisaiaCustom"
+            : _game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0].Length > 163 &&
+              _game.SystemTable.Rows[0][163] is string own && own.Length > 0 ? own : "MS Gothic";
+        var label = new Label
+        {
+            Text = name,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Position = new Vector2(348, 640 - 12),
+            Size = new Vector2(260, 24),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        label.AddThemeFontOverride("font", MessageFont);
+        label.AddThemeFontSizeOverride("font_size", 16);
+        label.AddThemeColorOverride("font_color", Colors.White);
+        label.AddThemeColorOverride("font_outline_color", AEdge);
+        label.AddThemeConstantOverride("outline_size", 3);
+        page.AddChild(label);
+    }
+
+    private void EnsureARules()
+    {
+        if (_aRules != null)
+        {
+            return;
+        }
+
+        _aRules = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        foreach (float y in ARuleOffsets)
+        {
+            _aRules.AddChild(new ColorRect
+            {
+                Color = ARuleLight, Position = new Vector2(ARuleLeft, y), Size = new Vector2(ARuleRight - ARuleLeft, 1),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            });
+            _aRules.AddChild(new ColorRect
+            {
+                Color = ARuleDark, Position = new Vector2(ARuleLeft, y + 1), Size = new Vector2(ARuleRight - ARuleLeft, 1),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            });
+        }
+
+        _stage.AddChild(_aRules);
+        _stage.MoveChild(_aRules, _messageText.GetIndex());
+    }
+
+    // At the start of ShowMessage, before fitting the text: coming from free text, go back to the
+    // normal box.
+    private void PrepareMessageMode(int mode)
+    {
+        if (_freeText && mode != FreeTextMode)
+        {
+            RestoreMessageLayout();
+            _freeText = false;
+        }
+    }
+
+    // At the end of ShowMessage, after SetWindowVisible(true).
+    private void ApplyMessageMode(int mode, string raw)
+    {
+        if (mode == FreeTextMode && !_originalGame)
+        {
+            ApplyFreeText(raw);
+            _freeText = true;
+        }
+
+        UpdateARules(true);
+    }
+
+    private void UpdateARules(bool windowVisible)
+    {
+        if (AStyleText)
+        {
+            EnsureARules();
+        }
+
+        if (_aRules != null)
+        {
+            _aRules.Position = _window.Position;
+            _aRules.Visible = windowVisible && AStyleText && !_freeText && _window.Visible;
+        }
+    }
+
+    private void ApplyFreeText(string raw)
+    {
+        Match match = FreeTextSize.Match(raw);
+        int size = match.Success ? int.Parse(match.Groups[1].Value) : 34;
+        Font font = MessageFont;
+        _messageText.Scale = Vector2.One;
+        _messageText.Position = Vector2.Zero;
+        _messageText.Size = Screen;
+        _messageText.HorizontalAlignment = HorizontalAlignment.Center;
+        _messageText.VerticalAlignment = VerticalAlignment.Center;
+        _messageText.AddThemeFontSizeOverride("font_size", size);
+        _messageText.AddThemeConstantOverride("line_spacing", Math.Max(0, (int)Math.Round(size * 1.12f) - (int)font.GetHeight(size)));
+        ApplyALook(_messageText, (int)Math.Round(size * 1.12f));
+        _window.Visible = false;
+        _nameText.Visible = false;
+        _clickIcon.Visible = false;
+        Trace($"## free text: size {size}");
+    }
+
+    private void RestoreMessageLayout()
+    {
+        _messageText.HorizontalAlignment = HorizontalAlignment.Left;
+        _messageText.VerticalAlignment = VerticalAlignment.Top;
+        _messageText.Scale = Vector2.One;
+        ApplyTextSize();
+        if (_originalGame)
+        {
+            ApplyOriginalLayout();
+        }
+        else if (_a1Game)
+        {
+            ApplyA1Layout();
+        }
+        else
+        {
+            _messageText.Position = WindowAnchor + new Vector2(170, 40);
+        }
+    }
+}

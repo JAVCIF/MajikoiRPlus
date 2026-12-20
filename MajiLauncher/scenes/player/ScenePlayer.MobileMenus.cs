@@ -496,6 +496,7 @@ public partial class ScenePlayer
                     {
                         _menuClosed = null;
                         RestoreSave(data);
+                        LoadedNotice(slot);
                     });
                 }
             });

@@ -56,6 +56,10 @@ public partial class ScenePlayer
                 _system = JsonSerializer.Deserialize(FileAccess.GetFileAsString(SystemFile), SaveJson.Default.SystemData) ?? new SystemData();
             }
         }
+        catch (Exception exception) when (TryLoadSystemBackup())
+        {
+            Log($"system.json unreadable ({exception.Message}); restored from system.json.bak");
+        }
         catch (Exception exception)
         {
             Log($"system.json unreadable ({exception.Message}); starting fresh");
@@ -105,8 +109,7 @@ public partial class ScenePlayer
         }
 
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(SystemFile.GetBaseDir()));
-        using var file = FileAccess.Open(SystemFile, FileAccess.ModeFlags.Write);
-        file?.StoreString(JsonSerializer.Serialize(_system, SaveJson.Default.SystemData));
+        WriteTextSafely(SystemFile, JsonSerializer.Serialize(_system, SaveJson.Default.SystemData));
         _systemDirty = false;
         AchievementCgCheck();
         if (_originalGame)
@@ -194,8 +197,13 @@ public partial class ScenePlayer
         }
 
         _system.Config[row] = value;
+        Trace($"## config {row} = {value}");
         MarkSystemDirty();
         ApplyConfig();
+        if (row is >= AConfigFirst and <= AConfigLast)
+        {
+            RefreshALook();
+        }
         if (!_originalGame)
         {
             ColorChanged(row);
@@ -375,6 +383,7 @@ public partial class ScenePlayer
             _autoWait += delta;
             if (_autoWait >= Math.Max(0.016, (100 - ConfigValue(RowSkipSpeed, 80)) / 400.0))
             {
+                _skipAdvanced = true;
                 Advance();
             }
 
@@ -383,7 +392,13 @@ public partial class ScenePlayer
 
         if ((_skipMode || _skipToChoice) && !read && (_skipToChoice || (SkipReadOnly && !_skipAll)))
         {
+            bool started = !_skipAdvanced;
+            bool plain = _skipMode && !_skipToChoice;
             SetSkipMode(false);
+            if (plain)
+            {
+                Notice(started ? "未読文はスキップできません" : "未読文で停止しました");
+            }
         }
 
         if (UpdateContinueLine(delta))
@@ -423,8 +438,17 @@ public partial class ScenePlayer
         RefreshModeBars();
     }
 
+    // If skipping stops before advancing any line, the notice is "cannot skip"; if it advanced,
+    // "stopped at unread text".
+    private bool _skipAdvanced;
+
     private void SetSkipMode(bool on)
     {
+        if (on && !_skipMode)
+        {
+            _skipAdvanced = false;
+        }
+
         _skipMode = on;
         if (on)
         {
@@ -442,6 +466,12 @@ public partial class ScenePlayer
     private sealed record LogEntry(string Name, string Text, string Voice)
     {
         public SaveData? Point { get; set; }
+
+        // Character colour at the time of speaking (used by the A-series backlog).
+        public Color? Color { get; set; }
+
+        // Message text size (@sNN); 0 = normal.
+        public int TextSize { get; set; }
     }
 
     private const int BacklogJumpPoints = 200;
@@ -490,7 +520,10 @@ public partial class ScenePlayer
 
     private void RecordMessage(string name, string text, string voice)
     {
-        _backlog.Add(new LogEntry(name, text, voice));
+        _backlog.Add(new LogEntry(name, text, voice)
+        {
+            Color = AStyleText && _speakerKey.Length > 0 ? SpeakerTextColor(_speakerKey) : null,
+        });
         if (_backlog.Count > 500)
         {
             _backlog.RemoveAt(0);
@@ -558,6 +591,16 @@ public partial class ScenePlayer
         public string OgFile { get; set; } = "";
         public int[]? OgRegisters { get; set; }
         public SelectState? OgSelect { get; set; }
+
+        // Looped SEs playing (channel -> file) and whether the message was free text.
+        public Dictionary<string, string>? LoopSe { get; set; }
+        public bool FreeText { get; set; }
+
+        // Voice of the message, played again when loading or jumping to this line.
+        public string Voice { get; set; } = "";
+
+        // Face shown in the message box (-1 = none).
+        public int FaceStand { get; set; } = -1;
     }
 
     private readonly Dictionary<int, (string File, bool Nmv, int Mode)> _layerFiles = new();
@@ -589,6 +632,10 @@ public partial class ScenePlayer
             CameraY = _layers.Position.Y,
             Fade = _fade.Modulate.A,
             Bgm = _bgmNumber,
+            LoopSe = CaptureLoopSe(),
+            FreeText = _freeText,
+            Voice = _lastVoice,
+            FaceStand = _aFaceStand,
             Name = _shownName,
             NameKey = _shownNameKey,
             Text = _shownText,
@@ -735,8 +782,11 @@ public partial class ScenePlayer
         }
         else
         {
+            // The restored point had no music: stop whatever is playing.
             FadeOut(_bgm, 0);
         }
+
+        RestoreLoopSe(data.LoopSe);
 
         if (data.OgSelect is SelectState select)
         {
@@ -753,7 +803,20 @@ public partial class ScenePlayer
         _speaker = data.Name;
         _speakerKey = data.NameKey;
         _restoring = true;
-        ShowMessage(-1, data.OriginalLine.Length > 0 ? data.OriginalLine : data.Text);
+        _messageBegun = !data.FreeText;
+        ShowMessage(data.FaceStand, data.OriginalLine.Length > 0 ? data.OriginalLine : data.Text, data.FreeText ? FreeTextMode : 0);
+        if (data.Voice.Length > 0 && _lastVoice != data.Voice)
+        {
+            _lastVoice = data.Voice;
+            PlayVoice(data.Voice);
+        }
+
+        // Outside the original Majikoi the saved text has no @v tag, so the backlog entry lost its
+        // voice (and showed an empty voice cell). Put the voice back.
+        if (data.Voice.Length > 0 && _backlog.Count > 0 && _backlog[^1].Voice.Length == 0)
+        {
+            _backlog[^1] = _backlog[^1] with { Voice = data.Voice };
+        }
         _restoring = false;
         MarkBacklogPoint(data);
         _lastMessagePoint = data;
@@ -799,14 +862,12 @@ public partial class ScenePlayer
             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "json")));
             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "png")));
             SaveSystemData();
+            SavedNotice(slot);
             return;
         }
 
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(SaveDir));
-        using (var file = FileAccess.Open(SlotPath(slot, "json"), FileAccess.ModeFlags.Write))
-        {
-            file?.StoreString(JsonSerializer.Serialize(CaptureSave(), SaveJson.Default.SaveData));
-        }
+        WriteTextSafely(SlotPath(slot, "json"), JsonSerializer.Serialize(CaptureSave(), SaveJson.Default.SaveData));
 
         if (thumbnail != null)
         {
@@ -814,6 +875,7 @@ public partial class ScenePlayer
         }
 
         SaveSystemData();
+        SavedNotice(slot);
     }
 
     private Image? SlotThumbnail(int slot)
@@ -911,7 +973,7 @@ public partial class ScenePlayer
     {
         TextureRect button = UiPicture(parent, animation, position);
         button.MouseFilter = MouseFilterEnum.Pass;
-        button.TooltipText = tooltip;
+        AttachTip(button, tooltip);
         button.MouseEntered += () => button.SelfModulate = new Color(1.35f, 1.35f, 1.35f);
         button.MouseExited += () => button.SelfModulate = Colors.White;
         button.GuiInput += @event =>
@@ -932,6 +994,17 @@ public partial class ScenePlayer
         var button = UiButton(parent, animation, origin + new Vector2((int)data[0], (int)data[1]), onPress, (string)data[6]);
         if (parent == _controlBar) _padBarRows[button] = row;
         return button;
+    }
+
+    // In the A series the orange image is column 3 and means the panel is locked; it was shown the
+    // other way round.
+    private void UpdateLockButton()
+    {
+        var texture = UiTexture((int)ButtonRow(3)[_barLocked ^ _a1Game ? 4 : 3]);
+        if (_lockButton != null && texture != null)
+        {
+            _lockButton.Texture = texture.Value.Texture;
+        }
     }
 
     private object[] ButtonRow(int row)
@@ -1021,9 +1094,10 @@ public partial class ScenePlayer
 
     private void HideGameUi(bool hide)
     {
+        // SetWindowVisible already keeps the box hidden during free text (the letter, etc.).
         SetWindowVisible(!hide && _waitingClick && !_windowHidden);
         _clickIcon.Visible = _window.Visible;
-        _quickBar.Visible = !hide;
+        _quickBar.Visible = !hide && !_windowHidden;
     }
 
     private void CloseMenu()
@@ -1240,11 +1314,7 @@ public partial class ScenePlayer
         _lockButton = RowButton(_controlBar, 3, Vector2.Zero, () =>
         {
             _barLocked = !_barLocked;
-            var texture = UiTexture((int)ButtonRow(3)[_barLocked ? 4 : 3]);
-            if (_lockButton != null && texture != null)
-            {
-                _lockButton.Texture = texture.Value.Texture;
-            }
+            UpdateLockButton();
         });
         RowButton(_controlBar, 4, Vector2.Zero, () => SetMessageHidden(true));
         RowButton(_controlBar, 5, Vector2.Zero, () =>
@@ -1252,6 +1322,10 @@ public partial class ScenePlayer
             if (_lastVoice.Length > 0)
             {
                 PlayVoice(_lastVoice);
+            }
+            else
+            {
+                NoVoiceNotice();
             }
         });
         RowButton(_controlBar, 6, Vector2.Zero, JumpToPreviousChoice);
@@ -1264,6 +1338,7 @@ public partial class ScenePlayer
         RowButton(_controlBar, 13, Vector2.Zero, () => OpenConfig(null));
 
         BuildQuickBar();
+        BuildQuickConfig();
 
         _modeBar = new Control { Position = new Vector2(430, 570), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         _ui.AddChild(_modeBar);
@@ -1367,7 +1442,12 @@ public partial class ScenePlayer
                     {
                         HideQuickInfo();
                         RestoreSave(data);
+                        LoadedNotice(slot);
                     }, AskQuickLoad);
+                }
+                else if (click.ButtonIndex == MouseButton.Right)
+                {
+                    Notice("%d番にはセーブされていません", NoticeKind.Error, SlotNumber(slot));
                 }
             };
         }
@@ -1468,7 +1548,7 @@ public partial class ScenePlayer
     private void UpdateQuickBar(double delta)
     {
         bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen;
-        _quickBar.Visible = inGame;
+        _quickBar.Visible = inGame && !_windowHidden && QuickSaveBarEnabled;
         if (!inGame)
         {
             return;
@@ -1513,7 +1593,7 @@ public partial class ScenePlayer
     {
         if (_choicePoints.Count == 0)
         {
-            Log("No earlier choice to go back to.");
+            Notice("これ以上戻れません");
             return;
         }
 
@@ -1522,6 +1602,7 @@ public partial class ScenePlayer
         {
             _choicePoints.RemoveAt(_choicePoints.Count - 1);
             RestoreSave(point);
+            Notice("前の選択肢に戻りました");
         });
     }
 
@@ -1555,8 +1636,9 @@ public partial class ScenePlayer
     private void UpdateBars(double delta)
     {
         UpdateQuickBar(delta);
+        UpdateQuickConfig(delta);
         bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen && _choiceBox.Visible == false;
-        _controlBar.Visible = inGame;
+        _controlBar.Visible = inGame && !_windowHidden;
         if (!inGame)
         {
             return;
@@ -1577,6 +1659,11 @@ public partial class ScenePlayer
         {
             SetWindowVisible(false);
             _clickIcon.Visible = false;
+            // Like the original, also hide the portrait, the ruled lines and the button bars.
+            UpdateARules(false);
+            UpdateAFace(false);
+            _controlBar.Visible = false;
+            _quickBar.Visible = false;
         }
         else if (_waitingClick)
         {
@@ -1585,7 +1672,7 @@ public partial class ScenePlayer
         }
     }
 
-    private void Slider(Control parent, int row, Vector2 origin, int configRow, int fallback)
+    private void Slider(Control parent, int row, Vector2 origin, int configRow, int fallback, bool arrows = true)
     {
         object[] data = ButtonRow(row);
         Vector2 start = origin + new Vector2((int)data[0], (int)data[1]);
@@ -1595,9 +1682,9 @@ public partial class ScenePlayer
             Position = start + new Vector2(0, -10),
             Size = new Vector2(width, 20),
             MouseFilter = MouseFilterEnum.Stop,
-            TooltipText = (string)data[6],
         };
         parent.AddChild(track);
+        AttachTip(track, (string)data[6]);
         TextureRect knob = UiPicture(parent, UiAnim(253), start);
         Vector2 knobOrigin = knob.Position - start;
 
@@ -1626,6 +1713,12 @@ public partial class ScenePlayer
                 SetFrom(drag.Position.X);
             }
         };
+        if (!arrows)
+        {
+            Place();
+            return;
+        }
+
         UiButton(parent, UiAnim(254), start + new Vector2(-16, 0), () =>
         {
             SetConfig(configRow, Math.Max(0, ConfigValue(configRow, fallback) - 5));
@@ -1647,7 +1740,15 @@ public partial class ScenePlayer
     {
         if (save && !CanSave)
         {
-            Log("Saving works while a message is waiting for a click.");
+            if (_choiceBox.Visible)
+            {
+                Notice("選択肢では使用できません");
+            }
+            else
+            {
+                Log("Saving works while a message is waiting for a click.");
+            }
+
             return;
         }
 
@@ -1754,6 +1855,7 @@ public partial class ScenePlayer
                 {
                     _menuClosed = null;
                     RestoreSave(data);
+                    LoadedNotice(slot);
                 });
             }
         });
@@ -1870,9 +1972,13 @@ public partial class ScenePlayer
     {
         TextureRect background = UiPicture(page, 84 + _configTab, Vector2.Zero);
         float height = background.Texture?.GetHeight() ?? 525;
-        if (_configTab == 1)
+        if (_configTab == 1 && !_a1Game)
         {
             AddTextSizeRowS(page, () => OpenConfig(onClosed));
+        }
+        else if (_configTab == 1)
+        {
+            AddFontNameRowA(page);
         }
 
         if (_configTab == 0 && !_a1Game)
@@ -2041,6 +2147,7 @@ public partial class ScenePlayer
     {
         if (_backlog.Count == 0)
         {
+            Notice("バックログが存在しません");
             return;
         }
 
@@ -2333,7 +2440,7 @@ public partial class ScenePlayer
             List<int> open = variants.Where(VisualSeen).ToList();
             if (open.Count == 0)
             {
-                UiPicture(menu, UiAnim(256), at);
+                UiButton(menu, UiAnim(256), at, () => Notice("一度も見たことがないＣＧです"));
             }
             else
             {
@@ -2449,6 +2556,10 @@ public partial class ScenePlayer
                 {
                     PlayMusicTrack(index);
                 }
+                else
+                {
+                    Notice("一度も聞いたことがない曲です");
+                }
             });
             if (!open)
             {
@@ -2529,7 +2640,7 @@ public partial class ScenePlayer
             Vector2 at = grid.At(i, columnFirst: false);
             if (!open || visuals.Count == 0)
             {
-                UiPicture(menu, UiAnim(258), at);
+                UiButton(menu, UiAnim(258), at, () => Notice("一度も見たことがないシーンです"));
             }
             else
             {
@@ -2586,6 +2697,10 @@ public partial class ScenePlayer
                 if (open)
                 {
                     StartModeScript("EventMode.bin", chosen, 8);
+                }
+                else
+                {
+                    Notice("一度も見たことがないイベントです");
                 }
             });
             if (!open)
