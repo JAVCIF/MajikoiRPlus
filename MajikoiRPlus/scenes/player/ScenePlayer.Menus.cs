@@ -2357,7 +2357,10 @@ public partial class ScenePlayer
             menu.AddChild(new ColorRect { Size = Screen, Color = new Color(0.02f, 0.1f, 0.09f, 0.32f), MouseFilter = MouseFilterEnum.Ignore });
         }
         int title = mode switch { 1 => 91, 2 => 92, 4 => 93, _ => 94 };
-        UiPicture(menu, UiAnim(title), _originalGame ? Vector2.Zero : new Vector2(10, 5));
+        // Fork: modo música de la serie A con la disposición del original (título arriba a la
+        // izquierda, pestañas arriba a la derecha, barra de sonido abajo y sin EXIT).
+        bool aMusic = mode == 2 && AMusicMode;
+        UiPicture(menu, UiAnim(title), _originalGame || aMusic ? Vector2.Zero : new Vector2(10, 5));
 
         if (TitleGallery && mode is 1 or 4)
         {
@@ -2379,7 +2382,7 @@ public partial class ScenePlayer
 
         var bar = new Control
         {
-            Position = _originalGame ? new Vector2(SystemInt(196, 448), 570) : new Vector2(150, 570),
+            Position = _originalGame ? new Vector2(SystemInt(196, 448), 570) : aMusic ? new Vector2(370, 2) : new Vector2(150, 570),
             MouseFilter = MouseFilterEnum.Ignore,
             Visible = !(_originalGame && mode == 2),
         };
@@ -2417,7 +2420,7 @@ public partial class ScenePlayer
         {
             AddOriginalSystemBar(menu, false);
         }
-        else
+        else if (!aMusic)
         {
             AddSystemBar(menu, allowTitle: false);
         }
@@ -2666,7 +2669,7 @@ public partial class ScenePlayer
 
         var bar = new Control
         {
-            Position = _originalGame ? new Vector2(SystemInt(198, 480), 570) : new Vector2(460, 530),
+            Position = _originalGame ? new Vector2(SystemInt(198, 480), 570) : aList ? new Vector2(485, 570) : new Vector2(460, 530),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         menu.AddChild(bar);

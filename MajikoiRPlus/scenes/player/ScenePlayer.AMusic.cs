@@ -37,16 +37,20 @@ public partial class ScenePlayer
         return grid;
     }
 
+    private const int AMusicColumnX = 770;
+
     private void BuildAMusicList(Control menu, DatTable order, int count)
     {
         DumpUiSpms();
         _aMusicNames.Clear();
         ExtraGrid grid = AMusicGrid();
-        int perPage = grid.PerPage;
-        int pages = (count + perPage - 1) / perPage;
-        for (int i = 0; i < perPage; i++)
+        int totalRows = (count + grid.Columns - 1) / grid.Columns;
+        int maxTop = Math.Max(0, totalRows - grid.Rows);
+        int top = Math.Clamp(_extraPage, 0, maxTop);
+        _extraPage = top;
+        for (int i = 0; i < grid.PerPage; i++)
         {
-            int index = _extraPage * perPage + i;
+            int index = top * grid.Columns + i;
             if (index >= count)
             {
                 break;
@@ -80,7 +84,41 @@ public partial class ScenePlayer
             PlaceAMusicName(name, row, bar);
         }
 
-        PageButtons(menu, pages, ReopenExtra);
+        AddAScrollColumn(menu, top, maxTop, grid.Rows, totalRows, ReopenExtra);
+    }
+
+    // Columna derecha como la del original: flecha arriba (128), carril (42), barra (43-45) y
+    // flecha abajo (129). La rueda y las flechas mueven una fila.
+    private void AddAScrollColumn(Control menu, int top, int maxTop, int visible, int total, Action<int> show)
+    {
+        UiPicture(menu, UiAnim(42), new Vector2(AMusicColumnX, 0));
+        UiButton(menu, UiAnim(128), new Vector2(AMusicColumnX, 0), () => show(Math.Max(0, top - 1)));
+        UiButton(menu, UiAnim(129), new Vector2(AMusicColumnX, 535), () => show(Math.Min(maxTop, top + 1)));
+        if (maxTop > 0)
+        {
+            const float trackTop = 37, trackHeight = 496;
+            float height = Math.Max(30, trackHeight * visible / Math.Max(visible, total));
+            float y = trackTop + (trackHeight - height) * top / maxTop;
+            TextureRect cap = UiPicture(menu, UiAnim(43), new Vector2(AMusicColumnX, y));
+            TextureRect middle = UiPicture(menu, UiAnim(44), new Vector2(AMusicColumnX, y + 10));
+            middle.StretchMode = TextureRect.StretchModeEnum.Scale;
+            middle.Size = new Vector2(middle.Size.X, Math.Max(0, height - 20));
+            UiPicture(menu, UiAnim(45), new Vector2(AMusicColumnX, y + height - 10));
+            _ = cap;
+        }
+
+        menu.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: true } wheel &&
+                wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                int next = Math.Clamp(top + (wheel.ButtonIndex == MouseButton.WheelUp ? -1 : 1), 0, maxTop);
+                if (next != top)
+                {
+                    show(next);
+                }
+            }
+        };
     }
 
     private void PlaceAMusicName(TextureRect name, int row, TextureRect bar)
@@ -97,58 +135,39 @@ public partial class ScenePlayer
         name.Position = bar.Position + ((barSize - name.Size) / 2).Floor();
     }
 
-    // Nombre de la canción de la fila: la animación de BGMName.spm con el número de BGM, y si no
-    // existe, la de la fila. Con "sonando", la segunda imagen de la animación si la hay.
+    // Nombre de la canción de la fila: la animación de BGMName.spm con el número de BGM. La que
+    // suena usa la misma animación de PlayBGMName.spm (la versión con degradado rojo).
     private Image? AMusicNameImage(int row, bool playing)
     {
         DatTable? order = _game?.MusicMode;
-        SpmFile? spm = _game?.LoadSpm(BgmNameSpm);
-        if (order == null || spm == null || row < 0 || row >= order.Rows.Count)
+        if (order == null || row < 0 || row >= order.Rows.Count)
         {
             return null;
         }
 
         int bgm = order.Rows[row][0] is int value ? value : row;
-        int animation = bgm >= 0 && bgm < spm.Animations.Count ? bgm : row < spm.Animations.Count ? row : -1;
-        if (animation < 0 || spm.Animations[animation].Frames.Count == 0)
+        if (playing && SpmImage(PlayBgmNameSpm, bgm) is Image lit)
+        {
+            return lit;
+        }
+
+        return SpmImage(BgmNameSpm, bgm) ?? SpmImage(BgmNameSpm, row);
+    }
+
+    private const string PlayBgmNameSpm = "PlayBGMName.spm";
+
+    private Image? SpmImage(string file, int animation)
+    {
+        SpmFile? spm = _game?.LoadSpm(file);
+        if (spm == null || animation < 0 || animation >= spm.Animations.Count || spm.Animations[animation].Frames.Count == 0)
         {
             return null;
         }
 
-        var patterns = new List<int>();
-        foreach (SpmFile.Frame frame in spm.Animations[animation].Frames)
-        {
-            foreach (int pattern in frame.Patterns)
-            {
-                if (pattern >= 0 && pattern < spm.Patterns.Count && !patterns.Contains(pattern))
-                {
-                    patterns.Add(pattern);
-                }
-            }
-        }
-
-        if (patterns.Count == 0)
-        {
-            return null;
-        }
-
-        int chosen = playing && patterns.Count > 1 ? patterns[1] : patterns[0];
-        Image image = _game!.RenderSpmPattern(spm, chosen);
-        if (playing && patterns.Count == 1)
-        {
-            // Sin imagen propia para "sonando": se tiñe de rojo como en el original.
-            image = (Image)image.Duplicate();
-            for (int y = 0; y < image.GetHeight(); y++)
-            {
-                for (int x = 0; x < image.GetWidth(); x++)
-                {
-                    Color c = image.GetPixel(x, y);
-                    image.SetPixel(x, y, new Color(c.R * 0.85f + 0.15f, c.G * 0.25f, c.B * 0.35f, c.A));
-                }
-            }
-        }
-
-        return image;
+        int[] patterns = spm.Animations[animation].Frames[0].Patterns;
+        return patterns.Length > 0 && patterns[0] >= 0 && patterns[0] < spm.Patterns.Count
+            ? _game!.RenderSpmPattern(spm, patterns[0])
+            : null;
     }
 
     // Al cambiar de pista se repinta la fila que suena.
@@ -181,7 +200,7 @@ public partial class ScenePlayer
         }
 
         _uiSpmsDumped = true;
-        foreach (string file in new[] { "Interface.spm", BgmNameSpm })
+        foreach (string file in new[] { "Interface.spm", BgmNameSpm, PlayBgmNameSpm })
         {
             SpmFile? spm = _game.LoadSpm(file);
             if (spm == null)
@@ -237,6 +256,16 @@ public partial class ScenePlayer
                 }
 
                 Trace($"##   {file} {a}: \"{animation.Name}\" {animation.Frames.Count} fotogramas; {string.Join("; ", line)}");
+            }
+        }
+
+        DatTable? music = _game.MusicMode;
+        if (music != null)
+        {
+            Trace($"## volcado MusicMode.dat: {music.Rows.Count} filas");
+            for (int r = 0; r < music.Rows.Count; r++)
+            {
+                Trace($"##   música {r}: {string.Join(" | ", music.Rows[r])}");
             }
         }
 
