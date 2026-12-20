@@ -225,7 +225,15 @@ void fragment() {
             }
 
             string stem = $"{i:0000}";
-            WriteFile(folder.PathJoin(stem + ".jpg"), frame.Jpeg);
+            if (frame.Jpeg.Length > 0)
+            {
+                WriteFile(folder.PathJoin(stem + ".jpg"), frame.Jpeg);
+            }
+            else
+            {
+                // Fork: fotograma sin JPEG (crudo o solo máscara): se exporta como PNG.
+                frame.Color.SavePng(ProjectSettings.GlobalizePath(folder.PathJoin(stem + ".png")));
+            }
             string alphaName = "";
             if (frame.Alpha != null)
             {

@@ -167,10 +167,10 @@ public sealed class NmvFile
             zlib.CopyTo(output);
             data = output.ToArray();
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            Error = $"frame {index} did not unpack: {exception.Message}";
-            return null;
+            // Fork: algunos fotogramas vienen sin comprimir (zlib no los reconoce).
+            data = _bytes.AsSpan(info.Offset, info.Size).ToArray();
         }
 
         int plane = Width * Height;
@@ -178,8 +178,14 @@ public sealed class NmvFile
         int jpegStart = hasAlpha ? plane : 0;
         if (data.Length < jpegStart + 2 || data[jpegStart] != 0xFF || data[jpegStart + 1] != 0xD8)
         {
-            Error = $"frame {index} holds no JPEG";
-            return null;
+            // Fork: fotogramas sin JPEG. Según el tamaño: píxeles BGRA/BGR crudos o solo máscara.
+            DecodedFrame? raw = RawFrame(data);
+            if (raw == null)
+            {
+                Error = $"frame {index} holds no JPEG ({data.Length} bytes, {Width}x{Height})";
+            }
+
+            return raw;
         }
 
         byte[] jpeg = data[jpegStart..];
@@ -193,10 +199,85 @@ public sealed class NmvFile
         Image? alpha = null;
         if (hasAlpha)
         {
-            alpha = Image.CreateFromData(Width, Height, false, Image.Format.L8, data[..plane]);
+            alpha = Image.CreateFromData(Width, Height, false, Image.Format.L8, NormalizeAlpha(data[..plane]));
             alpha.FlipY();
         }
 
         return new DecodedFrame(color, alpha, jpeg);
+    }
+
+    // Fork: la máscara de algunos efectos usa una escala menor que 0-255 (p. ej. 0-16); se estira.
+    private static byte[] NormalizeAlpha(byte[] alpha)
+    {
+        int max = 0;
+        foreach (byte value in alpha)
+        {
+            if (value > max)
+            {
+                max = value;
+            }
+        }
+
+        if (max == 0 || max >= 200)
+        {
+            return alpha;
+        }
+
+        var scaled = new byte[alpha.Length];
+        for (int i = 0; i < alpha.Length; i++)
+        {
+            scaled[i] = (byte)Math.Min(255, alpha[i] * 255 / max);
+        }
+
+        return scaled;
+    }
+
+    private DecodedFrame? RawFrame(byte[] data)
+    {
+        int plane = Width * Height;
+        if (plane <= 0)
+        {
+            return null;
+        }
+
+        var rgba = new byte[plane * 4];
+        if (data.Length >= plane * 4)
+        {
+            for (int i = 0; i < plane; i++)
+            {
+                rgba[i * 4] = data[i * 4 + 2];
+                rgba[i * 4 + 1] = data[i * 4 + 1];
+                rgba[i * 4 + 2] = data[i * 4];
+                rgba[i * 4 + 3] = data[i * 4 + 3];
+            }
+        }
+        else if (data.Length >= plane * 3)
+        {
+            for (int i = 0; i < plane; i++)
+            {
+                rgba[i * 4] = data[i * 3 + 2];
+                rgba[i * 4 + 1] = data[i * 3 + 1];
+                rgba[i * 4 + 2] = data[i * 3];
+                rgba[i * 4 + 3] = 255;
+            }
+        }
+        else if (data.Length >= plane)
+        {
+            // Solo máscara: blanco con esa transparencia (líneas de velocidad, destellos...).
+            byte[] alpha = NormalizeAlpha(data[..plane]);
+            for (int i = 0; i < plane; i++)
+            {
+                rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = 255;
+                rgba[i * 4 + 3] = alpha[i];
+            }
+        }
+        else
+        {
+            return null;
+        }
+
+        Image image = Image.CreateFromData(Width, Height, false, Image.Format.Rgba8, rgba);
+        image.FlipY();
+        return new DecodedFrame(image, null, Array.Empty<byte>());
     }
 }

@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-19 #3 (nmv-diag, nombres-imagen-v2)";
+    private const string ForkBuild = "2026-12-19 #4 (nmv-formatos, nombres-imagen-v3)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -245,7 +245,8 @@ public partial class ScenePlayer
         for (int i = 0; i + 1 < patchedCode.Length; i += 2)
         {
             int a = patchedCode[i + 1], b = originalCode[i + 1];
-            if (patchedCode[i] != originalCode[i] || a == b ||
+            // Ojo: el índice puede ser el mismo en los dos y apuntar a textos distintos.
+            if (patchedCode[i] != originalCode[i] ||
                 a < 0 || a >= patchedStrings.Count || b < 0 || b >= originalStrings.Count)
             {
                 continue;
