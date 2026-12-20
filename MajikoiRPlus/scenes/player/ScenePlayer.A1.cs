@@ -197,7 +197,9 @@ public partial class ScenePlayer
 
     private void ApplyA1Layout()
     {
-        int d = _a3Game ? -46 : _a2Game ? -59 : 0;
+        // Fork: el system.dat de la Special Edition tiene la disposición de A-3/A-4 en los cinco juegos
+        // (con el desfase de A-1 la caja de A-1 salía arriba, en y=19, y el nombre fuera de pantalla).
+        int d = _seEngine || _a3Game ? -46 : _a2Game ? -59 : 0;
         var window = new Vector2(0, SystemInt(299 + d, 436));
         _window.Position = window;
         _messageText.Position = window + new Vector2(SystemInt(300 + d, 170), SystemInt(301 + d, 34));
@@ -207,8 +209,8 @@ public partial class ScenePlayer
 
     private static int A1Field(int s) => s switch
     {
-        342 => _a3Game ? 308 : _a2Game ? 295 : 354,
-        343 => _a3Game ? 309 : _a2Game ? 296 : 355,
+        342 => _seEngine || _a3Game ? 308 : _a2Game ? 295 : 354,
+        343 => _seEngine || _a3Game ? 309 : _a2Game ? 296 : 355,
         _ => s,
     };
 

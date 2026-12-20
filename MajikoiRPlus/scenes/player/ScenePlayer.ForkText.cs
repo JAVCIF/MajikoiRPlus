@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #28 (icono del juego correcto en la SE)";
+    private const string ForkBuild = "2026-12-20 #29 (estilo de texto de la serie A en A-1..A-3; caja de la SE)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -467,7 +467,8 @@ public partial class ScenePlayer
     }
 
     // Diseño "A-4" en inglés/español: A-4, A-5 (no A-Plus, que tiene su propio ajuste).
-    private bool AStyleText => !_originalGame && _a4Game && !_plusGame && UseGrisaia;
+    // Fork: toda la serie A (A-1 a A-5) usa la misma caja que A-4 (mismas medidas en system.dat).
+    private bool AStyleText => !_originalGame && _a1Game && !_plusGame && UseGrisaia;
 
     private static string HangingIndentFull(string text)
     {

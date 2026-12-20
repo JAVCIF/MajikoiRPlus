@@ -850,7 +850,7 @@ public partial class ScenePlayer : Control, INexasHost
                 // Fork: en A-4/A-5 el primer argumento arrastra valores del script (112 aparece también en
                 // diálogo normal); el texto en pantalla es el mensaje sin BeginMessage previo. Con el estilo
                 // serie A lo dibuja el modo de texto libre; si no, la pantalla de texto de upstream.
-                _messageKind = AStyleText ? 0 : _a4Game ? (!_messageBegun ? 112 : 0) : Int(a, 0);
+                _messageKind = AStyleText ? 0 : _a4Game || _seEngine ? (!_messageBegun ? 112 : 0) : Int(a, 0);
                 ShowMessage(Int(a, 1), Str(a, 3), AStyleText && !_messageBegun ? FreeTextMode : 0);
                 _messageKind = 0;
                 _waitingClick = true;
