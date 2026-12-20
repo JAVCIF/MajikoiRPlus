@@ -644,7 +644,7 @@ public partial class ScenePlayer
             Name = _shownName,
             NameKey = _shownNameKey,
             Text = _shownText,
-            Date = DateTime.Now.ToString("yyyy/MM/dd HH:mm"),
+            Date = DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss"),
             ReadKey = _currentReadKey,
             Edition = _game?.Edition ?? OriginalEdition.Unknown,
             OriginalLine = _originalGame && !OgSelecting ? _ogLineText : "",
@@ -1869,8 +1869,34 @@ public partial class ScenePlayer
                     LoadedNotice(slot);
                 });
             }
+            else if (slot >= 100)
+            {
+                // Fork: como el original, cargar un espacio vacío avisa en vez de no hacer nada.
+                Notice("AUTO %d番にはセーブされていません", NoticeKind.Error, SlotNumber(slot));
+            }
+            else
+            {
+                Notice("%d番にはセーブされていません", NoticeKind.Error, SlotNumber(slot));
+            }
         });
 
+        if (_a1Game)
+        {
+            DrawASlot(menu, slot, data, position);
+        }
+        else
+        {
+            DrawSlotDefault(menu, slot, data, position);
+        }
+
+        if (_deleteMode)
+        {
+            row.Modulate = new Color(1, 0.8f, 0.8f);
+        }
+    }
+
+    private void DrawSlotDefault(Control menu, int slot, SaveData? data, Vector2 position)
+    {
         string number = slot >= 100 ? $"AUTO {slot - 99:00}" : $"No.{slot + 1:000}";
         UiLabel(menu, number, position + new Vector2(14, 16), 14);
         Image? thumbnail = data != null ? SlotThumbnail(slot) : null;
@@ -1897,11 +1923,52 @@ public partial class ScenePlayer
         {
             UiLabel(menu, "NO DATA", position + new Vector2(175, 14), 14);
         }
+    }
 
-        if (_deleteMode)
+    // Fork: espacio de guardado de la serie A como el original (SE): número en la pestaña, miniatura
+    // pegada, la línea en grande con la fuente de mensajes y la fecha a la derecha en amarillo;
+    // los vacíos, « NO DATA » centrado en rojo.
+    private void DrawASlot(Control menu, int slot, SaveData? data, Vector2 position)
+    {
+        Label number = SlotText(menu, slot >= 100 ? $"A{slot - 99}" : $"{slot + 1}", position + new Vector2(4, 9), 15,
+            Colors.White, new Color(0.25f, 0.2f, 0.1f), new Vector2(26, 28));
+        number.HorizontalAlignment = HorizontalAlignment.Center;
+        if (data == null)
         {
-            row.Modulate = new Color(1, 0.8f, 0.8f);
+            Label empty = SlotText(menu, "«  NO  DATA  »", position + new Vector2(36, 9), 19,
+                new Color(0.78f, 0.06f, 0.06f), new Color(1f, 0.97f, 0.9f), new Vector2(700, 28));
+            empty.HorizontalAlignment = HorizontalAlignment.Center;
+            return;
         }
+
+        if (SlotThumbnail(slot) is Image thumbnail)
+        {
+            thumbnail.Resize(50, 38, Image.Interpolation.Bilinear);
+            menu.AddChild(new ColorRect { Color = new Color(0.2f, 0.17f, 0.1f), Position = position + new Vector2(35, 5), Size = new Vector2(52, 40), MouseFilter = MouseFilterEnum.Ignore });
+            menu.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(thumbnail), Position = position + new Vector2(36, 6), MouseFilter = MouseFilterEnum.Ignore });
+        }
+
+        string line = data.Text.Replace("\n", " ").Replace("\u3000", " ").Trim();
+        SlotText(menu, line, position + new Vector2(97, 9), 21, Colors.White, new Color(0.12f, 0.1f, 0.06f), new Vector2(455, 30), MessageFont);
+        Label date = SlotText(menu, data.Date, position + new Vector2(556, 11), 17,
+            new Color(1f, 0.9f, 0.25f), new Color(0.3f, 0.18f, 0f), new Vector2(175, 26), MessageFont);
+        date.HorizontalAlignment = HorizontalAlignment.Right;
+    }
+
+    private Label SlotText(Control parent, string text, Vector2 position, int size, Color color, Color outline, Vector2 box, Font? font = null)
+    {
+        Label label = UiLabel(parent, text, position, size, box);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        if (font != null)
+        {
+            label.AddThemeFontOverride("font", font);
+        }
+
+        label.AddThemeColorOverride("font_color", color);
+        label.AddThemeColorOverride("font_outline_color", outline);
+        label.AddThemeConstantOverride("outline_size", 4);
+        label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0));
+        return label;
     }
 
     private int _configTab;
