@@ -872,7 +872,7 @@ public partial class ScenePlayer
     {
         TextureRect button = UiPicture(parent, animation, position);
         button.MouseFilter = MouseFilterEnum.Pass;
-        button.TooltipText = tooltip;
+        AttachTip(button, tooltip);
         button.MouseEntered += () => button.SelfModulate = new Color(1.35f, 1.35f, 1.35f);
         button.MouseExited += () => button.SelfModulate = Colors.White;
         button.GuiInput += @event =>

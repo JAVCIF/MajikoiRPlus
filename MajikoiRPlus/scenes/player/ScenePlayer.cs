@@ -510,6 +510,7 @@ public partial class ScenePlayer : Control, INexasHost
         UpdateSystemSave(delta);
         UpdateMovie();
         UpdateBars(delta);
+        UpdateTip(delta);
         UpdateOriginalWave(delta);
         UpdateMobile();
         UpdateTextAndModes(delta);
