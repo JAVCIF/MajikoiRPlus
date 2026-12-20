@@ -112,6 +112,16 @@ public partial class ScenePlayer
         }
     }
 
+    // Para menús donde el original no lo muestra (el backlog): se quita al instante.
+    private void HideBgmTitle()
+    {
+        _bgmTitleTween?.Kill();
+        if (_bgmTitle != null && IsInstanceValid(_bgmTitle))
+        {
+            _bgmTitle.Visible = false;
+        }
+    }
+
     // Con un menú abierto, el título queda fijo; al cerrarlo se desvanece.
     private void PinBgmTitle(bool pinned)
     {

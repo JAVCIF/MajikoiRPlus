@@ -95,6 +95,8 @@ public partial class ScenePlayer
     {
         var layout = ABacklogLayout();
         Control menu = OpenMenu(null);
+        // Fork: en el backlog el original no muestra el título de la canción.
+        HideBgmTitle();
         float textWidth = UiTexture(layout.TextTop)?.Texture.GetWidth() ?? 635;
         float rowWidth = layout.X + textWidth;
         var scroll = new ScrollContainer
