@@ -249,10 +249,17 @@ public sealed class NmvFile
 
             if (Variant == 0)
             {
-                int stride = (Width + 3) & ~3;
-                if (raw.Length != stride * Height * 4 && Height > 0 && raw.Length % (Height * 4) == 0)
+                // Lo que se alinea a 4 es el alto, no la fila: 驚き11.nmv (150×150) trae 152 filas de
+                // 150 píxeles. Con 150×150 las dos lecturas miden lo mismo; la de filas de 152 salía
+                // inclinada. Las filas sobrantes quedan al final (arriba de la imagen).
+                int stride = Width;
+                if (raw.Length < Width * Height * 4 || raw.Length % (Width * 4) != 0)
                 {
-                    stride = raw.Length / (Height * 4);
+                    stride = (Width + 3) & ~3;
+                    if (raw.Length != stride * Height * 4 && Height > 0 && raw.Length % (Height * 4) == 0)
+                    {
+                        stride = raw.Length / (Height * 4);
+                    }
                 }
 
                 if (stride < Width || raw.Length < stride * Height * 4)
