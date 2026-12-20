@@ -13,7 +13,7 @@ public partial class ScenePlayer
     private const int RowQuickSaveBar = 93;
     private const int RowQuickConfigBar = 95;
     private const int RowVoiceSpeed = 220;
-    private const int QuickConfigAnimation = 54;
+    private int _quickConfigAnimation = -2;
 
     private Control? _quickConfig;
     private Rect2 _quickConfigRect;
@@ -51,7 +51,19 @@ public partial class ScenePlayer
             child.QueueFree();
         }
 
-        TextureRect back = UiPicture(_quickConfig, UiAnim(QuickConfigAnimation), Vector2.Zero);
+        if (_quickConfigAnimation == -2)
+        {
+            _quickConfigAnimation = FindQuickConfigBackground();
+        }
+
+        if (_quickConfigAnimation < 0)
+        {
+            // Sin fondo reconocible no se muestra nada (mejor que un panel roto).
+            _quickConfigRect = new Rect2();
+            return;
+        }
+
+        TextureRect back = UiPicture(_quickConfig, _quickConfigAnimation, Vector2.Zero);
         back.MouseFilter = MouseFilterEnum.Stop;
         _quickConfigRect = new Rect2(back.Position, back.Size);
 
@@ -64,7 +76,7 @@ public partial class ScenePlayer
         {
             _quickConfigTraced = true;
             var label = UiTexture(294);
-            Trace($"## panel de opciones rápidas: anim {UiAnim(QuickConfigAnimation)} {back.Position}+{back.Size}, " +
+            Trace($"## panel de opciones rápidas: anim {_quickConfigAnimation} {back.Position}+{back.Size}, " +
                   $"pieza 294 {(label == null ? "no existe" : label.Value.Texture.GetSize().ToString())}");
         }
 
@@ -107,6 +119,60 @@ public partial class ScenePlayer
         }, (string)check[6]);
     }
 
+    // El fondo del panel no tiene número fijo conocido: se busca la animación de Interface.spm
+    // del tamaño del panel del original (unos 215×270), la más cercana a sus piezas (288-294).
+    // Con --trace se vuelca la lista completa a debug_run/interface_anims.txt.
+    private int FindQuickConfigBackground()
+    {
+        if (_game?.Interface is not { } spm)
+        {
+            return -1;
+        }
+
+        var dump = _trace != null ? new System.Text.StringBuilder() : null;
+        int best = -1;
+        int bestDistance = int.MaxValue;
+        for (int i = 0; i < spm.Animations.Count; i++)
+        {
+            var frames = _game.InterfaceAnimation(i);
+            int pattern = frames.Count > 0 ? frames[0].Pattern : -1;
+            if (pattern < 0 || pattern >= spm.Patterns.Count)
+            {
+                dump?.AppendLine($"{i}\t{spm.Animations[i].Name}\t-");
+                continue;
+            }
+
+            Rect2I bounds = spm.Patterns[pattern].Bounds;
+            dump?.AppendLine($"{i}\t{spm.Animations[i].Name}\tpatrón {pattern}\t{bounds.Size.X}x{bounds.Size.Y}\ten {bounds.Position.X},{bounds.Position.Y}\t{frames.Count} fotogramas");
+            if (bounds.Size.X is >= 190 and <= 260 && bounds.Size.Y is >= 230 and <= 320)
+            {
+                int distance = Math.Abs(i - 291);
+                if (distance < bestDistance)
+                {
+                    best = i;
+                    bestDistance = distance;
+                }
+            }
+        }
+
+        if (dump != null)
+        {
+            try
+            {
+                string dir = ProjectSettings.GlobalizePath(DebugDir);
+                System.IO.Directory.CreateDirectory(dir);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "interface_anims.txt"), dump.ToString());
+            }
+            catch (Exception exception)
+            {
+                Trace($"## interface_anims.txt: no se pudo escribir ({exception.Message})");
+            }
+        }
+
+        Trace($"## panel de opciones rápidas: fondo candidato {best}");
+        return best;
+    }
+
     private void UpdateQuickConfig(double delta)
     {
         if (_quickConfig == null || !IsInstanceValid(_quickConfig))
@@ -115,7 +181,7 @@ public partial class ScenePlayer
         }
 
         bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen && !_mobile;
-        bool show = inGame && !_windowHidden && QuickConfigEnabled;
+        bool show = inGame && !_windowHidden && QuickConfigEnabled && _quickConfigRect.Size.X > 0;
         if (!show)
         {
             _quickConfig.Visible = false;

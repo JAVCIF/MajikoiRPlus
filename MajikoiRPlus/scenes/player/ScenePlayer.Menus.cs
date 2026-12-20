@@ -999,12 +999,14 @@ public partial class ScenePlayer
 
     private void HideGameUi(bool hide)
     {
-        _window.Visible = !hide && _waitingClick && !_windowHidden;
-        _messageText.Visible = _window.Visible;
-        _nameText.Visible = _window.Visible && _nameText.Text.Length > 0;
-        _clickIcon.Visible = _window.Visible;
-        UpdateARules(_window.Visible);
-        UpdateAFace(_window.Visible);
+        // Fork: en texto libre (la carta, etc.) la caja sigue oculta al cerrar un menú.
+        bool shown = !hide && _waitingClick && !_windowHidden;
+        _window.Visible = shown && !_freeText;
+        _messageText.Visible = shown;
+        _nameText.Visible = shown && !_freeText && _nameText.Text.Length > 0;
+        _clickIcon.Visible = shown && !_freeText;
+        UpdateARules(shown);
+        UpdateAFace(shown);
         _quickBar.Visible = !hide && !_windowHidden;
     }
 
