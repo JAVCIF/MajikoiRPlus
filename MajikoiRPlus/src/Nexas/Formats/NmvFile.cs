@@ -155,83 +155,135 @@ public sealed class NmvFile
         return low;
     }
 
+    // Fork: formato según Majikoi Project Studio (media.py). Cabecera: u16 variante, "GraF",
+    // ancho, alto, códec (byte 14, aquí BytesPerPixel).
+    //   códec 3              zlib(JPEG) opaco; fondo negro = vacío.
+    //   códec 4, variante 4  sin zlib: u32 tamaño + JPEG máscara (0 opaco, 255 transparente) + JPEG color.
+    //   códec 4, variante 3  zlib: plano L ancho×alto (contorno, invertido en vertical) + JPEG color con R/B
+    //                        intercambiados; alfa = rampa del canal más brillante combinada con el plano.
+    //   códec 4, variante 0  zlib: RGBA crudo, filas alineadas a 4 píxeles.
+    public int Variant => _bytes.Length >= 2 ? BinaryPrimitives.ReadUInt16LittleEndian(_bytes) : 0;
+
     public DecodedFrame? DecodeFrame(int index)
     {
         FrameInfo info = Frames[index];
-        byte[] data;
+        byte[] payload = _bytes.AsSpan(info.Offset, info.Size).ToArray();
         try
         {
-            using var input = new MemoryStream(_bytes, info.Offset, info.Size, writable: false);
-            using var zlib = new ZLibStream(input, CompressionMode.Decompress);
-            using var output = new MemoryStream();
-            zlib.CopyTo(output);
-            data = output.ToArray();
-        }
-        catch (Exception)
-        {
-            // Fork: algunos fotogramas vienen sin comprimir (zlib no los reconoce).
-            data = _bytes.AsSpan(info.Offset, info.Size).ToArray();
-        }
-
-        int plane = Width * Height;
-        bool hasAlpha = data.Length > plane + 2 && data[plane] == 0xFF && data[plane + 1] == 0xD8;
-        int jpegStart = hasAlpha ? plane : 0;
-        if (!hasAlpha && (data.Length < 2 || data[0] != 0xFF || data[1] != 0xD8))
-        {
-            // Fork: JPEG precedido de una máscara comprimida (o de bytes de cabecera).
-            int start = IndexOfJpeg(data);
-            if (start > 0)
+            if (BytesPerPixel == 3)
             {
-                byte[]? mask = MaskFrom(data[..start], plane);
-                var embedded = new Image();
-                byte[] tail = data[start..];
-                if (embedded.LoadJpgFromBuffer(tail) == Godot.Error.Ok)
+                byte[] jpeg = Inflate(payload);
+                Image color = Jpeg(jpeg, "JPEG");
+                return new DecodedFrame(color, null, jpeg);
+            }
+
+            if (Variant == 4)
+            {
+                int maskSize = BinaryPrimitives.ReadInt32LittleEndian(payload);
+                if (maskSize < 2 || 4 + maskSize >= payload.Length)
                 {
-                    Image? maskImage = null;
-                    if (mask != null)
-                    {
-                        maskImage = Image.CreateFromData(Width, Height, false, Image.Format.L8, NormalizeAlpha(mask));
-                        maskImage.FlipY();
-                    }
-
-                    if (mask == null)
-                    {
-                        Error = $"frame {index}: JPEG en {start}, prefijo de {start} bytes sin máscara reconocible";
-                    }
-
-                    return new DecodedFrame(embedded, maskImage, tail);
+                    throw new InvalidDataException($"tamaño de máscara {maskSize} inválido");
                 }
-            }
-        }
 
-        if (data.Length < jpegStart + 2 || data[jpegStart] != 0xFF || data[jpegStart + 1] != 0xD8)
-        {
-            // Fork: fotogramas sin JPEG. Según el tamaño: píxeles BGRA/BGR crudos o solo máscara.
-            DecodedFrame? raw = RawFrame(data);
-            if (raw == null)
+                Image mask = Jpeg(payload[4..(4 + maskSize)], "máscara");
+                mask.Convert(Image.Format.L8);
+                byte[] a = mask.GetData();
+                for (int i = 0; i < a.Length; i++)
+                {
+                    a[i] = (byte)(255 - a[i]);
+                }
+
+                byte[] colorJpeg = payload[(4 + maskSize)..];
+                Image color = Jpeg(colorJpeg, "color");
+                return new DecodedFrame(color, Image.CreateFromData(mask.GetWidth(), mask.GetHeight(), false, Image.Format.L8, a), colorJpeg);
+            }
+
+            byte[] raw = Inflate(payload);
+            if (Variant == 3)
             {
-                Error = $"frame {index} holds no JPEG ({data.Length} bytes, {Width}x{Height})";
+                int plane = Width * Height;
+                if (raw.Length <= plane + 2 || raw[plane] != 0xFF || raw[plane + 1] != 0xD8)
+                {
+                    throw new InvalidDataException("no hay JPEG tras la máscara");
+                }
+
+                Image color = Jpeg(raw[plane..], "color");
+                color.Convert(Image.Format.Rgb8);
+                byte[] rgb = color.GetData();
+                var alpha = new byte[plane];
+                int count = Math.Min(plane, rgb.Length / 3);
+                for (int y = 0; y < Height; y++)
+                {
+                    int auxRow = (Height - 1 - y) * Width;
+                    for (int x = 0; x < Width; x++)
+                    {
+                        int i = y * Width + x;
+                        if (i >= count)
+                        {
+                            break;
+                        }
+
+                        int o = i * 3;
+                        (rgb[o], rgb[o + 2]) = (rgb[o + 2], rgb[o]);
+                        int strength = Math.Max(rgb[o], Math.Max(rgb[o + 1], rgb[o + 2]));
+                        int ramp = strength <= 4 ? 0 : strength >= 32 ? 255 : (strength - 4) * 255 / 28;
+                        alpha[i] = (byte)Math.Max(ramp, raw[auxRow + x]);
+                    }
+                }
+
+                Image fixedColor = Image.CreateFromData(Width, Height, false, Image.Format.Rgb8, rgb);
+                return new DecodedFrame(fixedColor, Image.CreateFromData(Width, Height, false, Image.Format.L8, alpha), raw[plane..]);
             }
 
-            return raw;
-        }
+            if (Variant == 0)
+            {
+                int stride = (Width + 3) & ~3;
+                if (raw.Length != stride * Height * 4 && Height > 0 && raw.Length % (Height * 4) == 0)
+                {
+                    stride = raw.Length / (Height * 4);
+                }
 
-        byte[] jpeg = data[jpegStart..];
-        var color = new Image();
-        if (color.LoadJpgFromBuffer(jpeg) != Godot.Error.Ok)
+                if (stride < Width || raw.Length < stride * Height * 4)
+                {
+                    throw new InvalidDataException($"RGBA mide {raw.Length}, esperaba {stride * Height * 4}");
+                }
+
+                var packed = new byte[Width * Height * 4];
+                for (int y = 0; y < Height; y++)
+                {
+                    Buffer.BlockCopy(raw, y * stride * 4, packed, y * Width * 4, Width * 4);
+                }
+
+                return new DecodedFrame(Image.CreateFromData(Width, Height, false, Image.Format.Rgba8, packed), null, Array.Empty<byte>());
+            }
+
+            throw new InvalidDataException($"variante {Variant} no soportada");
+        }
+        catch (Exception exception)
         {
-            Error = $"frame {index}: JPEG did not decode";
+            Error = $"frame {index} (códec {BytesPerPixel}, variante {Variant}): {exception.Message}";
             return null;
         }
+    }
 
-        Image? alpha = null;
-        if (hasAlpha)
+    private static byte[] Inflate(byte[] data)
+    {
+        using var input = new MemoryStream(data, writable: false);
+        using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        zlib.CopyTo(output);
+        return output.ToArray();
+    }
+
+    private static Image Jpeg(byte[] data, string what)
+    {
+        var image = new Image();
+        if (image.LoadJpgFromBuffer(data) != Godot.Error.Ok)
         {
-            alpha = Image.CreateFromData(Width, Height, false, Image.Format.L8, NormalizeAlpha(data[..plane]));
-            alpha.FlipY();
+            throw new InvalidDataException($"{what} JPEG no decodifica");
         }
 
-        return new DecodedFrame(color, alpha, jpeg);
+        return image;
     }
 
     private static int IndexOfJpeg(byte[] data)

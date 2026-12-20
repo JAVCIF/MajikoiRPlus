@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-19 #8 (color-nombre-japones, volcado-nmv)";
+    private const string ForkBuild = "2026-12-19 #9 (nmv-formato-mps, color-nombre-japones)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -398,7 +398,7 @@ public partial class ScenePlayer
             alpha = $"alfa visible {(a.Length == 0 ? 0 : visible * 100 / a.Length)}%";
         }
 
-        Trace($"## nmv {file}: {nmv.Width}x{nmv.Height}, {nmv.Frames.Count} fotogramas, {nmv.DurationMs} ms, " +
+        Trace($"## nmv {file}: códec {nmv.BytesPerPixel}, variante {nmv.Variant}, {nmv.Width}x{nmv.Height}, {nmv.Frames.Count} fotogramas, {nmv.DurationMs} ms, " +
               $"flags 0x{flags:X}, z {sprite.ZIndex}, pos {sprite.Position}, textura {(sprite.Texture == null ? "NINGUNA" : "ok")}, " +
               $"fotograma 0 {decode}, {alpha}{(frame != null ? $", jpeg {frame.Color.GetWidth()}x{frame.Color.GetHeight()}" : "")}");
     }
