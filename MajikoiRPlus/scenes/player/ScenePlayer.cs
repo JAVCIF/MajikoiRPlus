@@ -1103,6 +1103,8 @@ public partial class ScenePlayer : Control, INexasHost
                 return BuiltinResult.Continue;
             case 77:
                 return BuiltinResult.Return(SystemFlag(Int(a, 0)));
+            case 319:
+                return LayerGlow(Int(a, 0), Int(a, 1));
             case Builtins.PreloadImage:
                 // Fork: el script lo usa para comprobar si un archivo existe (p. ej. las voces de
                 // Minato Soft y del título en A-4); sin respuesta las daba por inexistentes.
@@ -2086,6 +2088,7 @@ public partial class ScenePlayer : Control, INexasHost
         _clickFrame = 0;
         _clickTime = 0;
         ApplyMessageMode(mode, raw);
+        ShowAFace(faceStand);
         _speaker = "";
         _speakerKey = "";
         SaveData? previousPoint = _lastMessagePoint;
@@ -2203,6 +2206,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         UpdateARules(visible);
+        UpdateAFace(visible);
         if (!visible)
         {
             _clickIcon.Visible = false;

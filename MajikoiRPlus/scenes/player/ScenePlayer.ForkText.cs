@@ -2,6 +2,7 @@ using System;
 using System.Text.RegularExpressions;
 using Godot;
 using MajikoiRPlus.Game;
+using Nexas.Runtime;
 
 namespace MajikoiRPlus.Player;
 
@@ -29,6 +30,111 @@ public partial class ScenePlayer
     private static readonly Color ARuleLight = new(1f, 0.988f, 0.808f);
     private static readonly Color ARuleDark = new(0.475f, 0.459f, 0.416f);
     private static readonly Regex FreeTextSize = new(@"^@s(\d{2})", RegexOptions.Compiled);
+
+    // ── Escritura segura (fork) ──────────────────────────────────────────────────────────
+    // Se escribe a un .tmp y se reemplaza el original dejando una copia .bak, para que un
+    // cierre a mitad de escritura no deje system.json o un slot corruptos.
+    private static void WriteTextSafely(string godotPath, string content)
+    {
+        string path = ProjectSettings.GlobalizePath(godotPath);
+        string temp = path + ".tmp";
+        System.IO.File.WriteAllText(temp, content);
+        if (System.IO.File.Exists(path))
+        {
+            System.IO.File.Replace(temp, path, path + ".bak", ignoreMetadataErrors: true);
+        }
+        else
+        {
+            System.IO.File.Move(temp, path);
+        }
+    }
+
+    private bool TryLoadSystemBackup()
+    {
+        string backup = ProjectSettings.GlobalizePath(SystemFile) + ".bak";
+        try
+        {
+            if (!System.IO.File.Exists(backup))
+            {
+                return false;
+            }
+
+            SystemData? data = System.Text.Json.JsonSerializer.Deserialize(System.IO.File.ReadAllText(backup), SaveJson.Default.SystemData);
+            if (data == null)
+            {
+                return false;
+            }
+
+            _system = data;
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    // ── Cara en el cuadro de diálogo (fork) ──────────────────────────────────────────────
+    // ShowMessage(modo, cara, ...) trae el id de stand de la cara; -1/-2 = sin cara.
+    // Posición relativa a la ventana: la misma convención que usa el OG (-24, -46).
+    private static readonly Vector2 AFaceOffset = new(-24, -46);
+    private Sprite2D? _aFace;
+    private int _aFaceStand = -1;
+    private readonly System.Collections.Generic.Dictionary<int, ImageTexture?> _aFaceTextures = new();
+
+    private void ShowAFace(int face)
+    {
+        _aFaceStand = face;
+        if (!AStyleText || face < 0 || _game == null)
+        {
+            if (_aFace != null)
+            {
+                _aFace.Visible = false;
+            }
+
+            return;
+        }
+
+        if (!_aFaceTextures.TryGetValue(face, out ImageTexture? texture))
+        {
+            Image? image = _game.LoadFace(face);
+            texture = image != null ? ImageTexture.CreateFromImage(image) : null;
+            _aFaceTextures[face] = texture;
+            Trace(texture != null ? $"## cara {face}: {image!.GetWidth()}x{image.GetHeight()}" : $"## cara {face}: sin imagen");
+        }
+
+        if (_aFace == null)
+        {
+            _aFace = new Sprite2D { Centered = false, ZIndex = 1 };
+            _stage.AddChild(_aFace);
+        }
+
+        _aFace.Texture = texture;
+        _aFace.Position = _window.Position + AFaceOffset;
+        _aFace.Visible = texture != null && _window.Visible && !_freeText;
+    }
+
+    private void UpdateAFace(bool windowVisible)
+    {
+        if (_aFace != null)
+        {
+            _aFace.Visible = windowVisible && _aFaceStand >= 0 && _aFace.Texture != null && AStyleText && !_freeText && _window.Visible;
+        }
+    }
+
+    // ── fn_319: brillo de una capa (fork) ────────────────────────────────────────────────
+    // En los menús del título y de la selección de personaje: fn_319(capa, 100, 0, 50, 0) al
+    // pasar el ratón y fn_319(capa, 0, 0, 0, 0) al salir. Se interpreta como realce de brillo.
+    private BuiltinResult LayerGlow(int layer, int amount)
+    {
+        if (_layerSprites.TryGetValue(layer, out Sprite2D? sprite))
+        {
+            float k = 1f + Math.Clamp(amount, 0, 100) / 100f * 0.35f;
+            sprite.SelfModulate = new Color(k, k, k, 1f);
+        }
+
+        return BuiltinResult.Continue;
+    }
 
     private bool _freeText;
     private bool _messageBegun;

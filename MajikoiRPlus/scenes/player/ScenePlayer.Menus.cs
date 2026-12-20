@@ -53,6 +53,10 @@ public partial class ScenePlayer
                 _system = JsonSerializer.Deserialize(FileAccess.GetFileAsString(SystemFile), SaveJson.Default.SystemData) ?? new SystemData();
             }
         }
+        catch (Exception exception) when (TryLoadSystemBackup())
+        {
+            Log($"system.json unreadable ({exception.Message}); restored from system.json.bak");
+        }
         catch (Exception exception)
         {
             Log($"system.json unreadable ({exception.Message}); starting fresh");
@@ -82,8 +86,7 @@ public partial class ScenePlayer
         }
 
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(SystemFile.GetBaseDir()));
-        using var file = FileAccess.Open(SystemFile, FileAccess.ModeFlags.Write);
-        file?.StoreString(JsonSerializer.Serialize(_system, SaveJson.Default.SystemData));
+        WriteTextSafely(SystemFile, JsonSerializer.Serialize(_system, SaveJson.Default.SystemData));
         _systemDirty = false;
         AchievementCgCheck();
         if (_originalGame)
@@ -505,6 +508,9 @@ public partial class ScenePlayer
 
         // Fork: voz del mensaje, para volver a oírla al cargar o saltar a esta línea.
         public string Voice { get; set; } = "";
+
+        // Fork: cara mostrada en el cuadro de diálogo (-1 = ninguna).
+        public int FaceStand { get; set; } = -1;
     }
 
     private readonly Dictionary<int, (string File, bool Nmv, int Mode)> _layerFiles = new();
@@ -539,6 +545,7 @@ public partial class ScenePlayer
             LoopSe = CaptureLoopSe(),
             FreeText = _freeText,
             Voice = _lastVoice,
+            FaceStand = _aFaceStand,
             Name = _shownName,
             NameKey = _shownNameKey,
             Text = _shownText,
@@ -695,7 +702,8 @@ public partial class ScenePlayer
         _speaker = data.Name;
         _speakerKey = data.NameKey;
         _restoring = true;
-        ShowMessage(-1, data.Text, data.FreeText ? FreeTextMode : 0);
+        _messageBegun = !data.FreeText;
+        ShowMessage(data.FaceStand, data.Text, data.FreeText ? FreeTextMode : 0);
         if (data.Voice.Length > 0)
         {
             _lastVoice = data.Voice;
@@ -750,10 +758,7 @@ public partial class ScenePlayer
         }
 
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(SaveDir));
-        using (var file = FileAccess.Open(SlotPath(slot, "json"), FileAccess.ModeFlags.Write))
-        {
-            file?.StoreString(JsonSerializer.Serialize(CaptureSave(), SaveJson.Default.SaveData));
-        }
+        WriteTextSafely(SlotPath(slot, "json"), JsonSerializer.Serialize(CaptureSave(), SaveJson.Default.SaveData));
 
         if (thumbnail != null)
         {
