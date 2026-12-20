@@ -1978,6 +1978,7 @@ public partial class ScenePlayer
     }
 
     private int _configTab;
+    private static readonly Vector2 AConfigTabs = new(2, 536);
     private float _configScroll;
 
     private static readonly (int First, int Last)[][] ConfigRows =
@@ -2004,7 +2005,9 @@ public partial class ScenePlayer
 
         Control menu = OpenMenu(onClosed);
         UiPicture(menu, 90, new Vector2(10, 5));
-        var tabs = new Control { Position = new Vector2(390, 5), MouseFilter = MouseFilterEnum.Ignore };
+        // Fork: en la serie A la barra va abajo como en el original: pestañas a la izquierda y
+        // RESTAURAR (fila 68) a la derecha. Arriba, en x=390, ese botón quedaba fuera de la pantalla.
+        var tabs = new Control { Position = _a1Game ? AConfigTabs : new Vector2(390, 5), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(tabs);
         UiPicture(tabs, 52, Vector2.Zero);
         for (int i = 0; i < 4; i++)
@@ -2026,7 +2029,8 @@ public partial class ScenePlayer
             OpenConfig(onClosed);
         }));
 
-        var view = new Control { Position = new Vector2(15, 40), Size = new Vector2(770, 525), ClipContents = true, MouseFilter = MouseFilterEnum.Pass };
+        float viewHeight = _a1Game ? AConfigTabs.Y - 42 : 525;
+        var view = new Control { Position = new Vector2(15, 40), Size = new Vector2(770, viewHeight), ClipContents = true, MouseFilter = MouseFilterEnum.Pass };
         menu.AddChild(view);
         var page = new Control { MouseFilter = MouseFilterEnum.Ignore };
         view.AddChild(page);
@@ -2036,7 +2040,7 @@ public partial class ScenePlayer
             height = BuildConfigPage(page, onClosed);
         }
 
-        _configScroll = Mathf.Clamp(_configScroll, 0, Math.Max(0, height - 525));
+        _configScroll = Mathf.Clamp(_configScroll, 0, Math.Max(0, height - viewHeight));
         page.Position = new Vector2(0, -_configScroll);
         view.GuiInput += @event =>
         {
@@ -2045,7 +2049,7 @@ public partial class ScenePlayer
             {
                 view.AcceptEvent();
                 float step = wheel.ButtonIndex == MouseButton.WheelUp ? -60 : 60;
-                _configScroll = Mathf.Clamp(_configScroll + step, 0, Math.Max(0, height - 525));
+                _configScroll = Mathf.Clamp(_configScroll + step, 0, Math.Max(0, height - viewHeight));
                 page.Position = new Vector2(0, -_configScroll);
             }
         };

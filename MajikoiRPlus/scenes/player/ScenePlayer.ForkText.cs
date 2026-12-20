@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #42 (fn_084 de la SE como pista del modo música, a comprobar)";
+    private const string ForkBuild = "2026-12-20 #43 (config de la serie A con pestañas abajo y botón Restaurar)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;

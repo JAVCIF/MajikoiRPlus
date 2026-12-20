@@ -45,7 +45,7 @@ public partial class ScenePlayer
                 ZIndex = 600,
                 Visible = false,
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Position = new Vector2(Screen.X - 412, 4),
+                Position = new Vector2(Screen.X - 435, 4),
                 Size = new Vector2(400, 30),
             };
             _bgmTitle.AddThemeFontSizeOverride("font_size", 19);
