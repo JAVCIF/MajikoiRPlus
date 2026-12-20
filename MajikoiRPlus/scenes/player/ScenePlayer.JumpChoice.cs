@@ -22,6 +22,14 @@ public partial class ScenePlayer
             return;
         }
 
+        // Como el original: si la línea actual no está leída, el salto no arranca (solo el aviso);
+        // antes avanzaba una línea y recién ahí se detenía.
+        if (_waitingClick && !_system.Read.Contains(_currentReadKey))
+        {
+            Notice("未読文はジャンプできません");
+            return;
+        }
+
         SetAutoMode(false);
         SetSkipMode(false);
         _jumpToChoice = true;
