@@ -2802,6 +2802,7 @@ public partial class ScenePlayer : Control, INexasHost
         _bgm.VolumeDb = 0;
         _bgm.Play();
         Log($"♪ {name}");
+        FlashBgmTitle();
     }
 
     private void SetBgmVolume(int volume, int time)

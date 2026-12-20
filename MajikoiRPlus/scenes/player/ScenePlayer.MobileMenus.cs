@@ -853,7 +853,9 @@ public partial class ScenePlayer
     {
         foreach (Node child in _ui.GetChildren())
         {
-            if (child is Control { ZIndex: 900 } box && !box.IsQueuedForDeletion())
+            // Fork: el panel de avisos del motor también usa ZIndex 900 y queda oculto en _ui; contaba
+            // como cuadro abierto y desde el primer aviso no se podía cerrar el juego.
+            if (child is Control { ZIndex: 900 } box && !box.IsQueuedForDeletion() && box.Visible && box != _notice)
             {
                 return true;
             }

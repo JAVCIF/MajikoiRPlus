@@ -1089,6 +1089,7 @@ public partial class ScenePlayer
         _menuOpen = true;
         _menuClosed = onClosed;
         HideGameUi(true);
+        PinBgmTitle(true);
         return menu;
     }
 
@@ -1101,6 +1102,7 @@ public partial class ScenePlayer
         }
 
         _menu = null;
+        PinBgmTitle(false);
     }
 
     private void HideGameUi(bool hide)
