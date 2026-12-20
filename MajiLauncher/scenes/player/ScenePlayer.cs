@@ -273,13 +273,17 @@ public partial class ScenePlayer : Control, INexasHost
 
         string? launch = LaunchDirectory;
         LaunchDirectory = null;
-        string? last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : null;
+        string[] lastLines = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim().Split('\n') : System.Array.Empty<string>();
+        string? last = lastLines.Length > 0 ? lastLines[0].Trim() : null;
+        // Second line: the Special Edition game (1..5) that was open.
+        int lastSe = lastLines.Length > 1 && int.TryParse(lastLines[1].Trim(), out int se) ? se : 0;
         if (launch != null && !FileAccess.FileExists(ResumeFile))
         {
             BeginGame(launch);
         }
         else if (last != null && games.Exists(game => game.Directory == last))
         {
+            GameData.SeGame = lastSe;
             BeginGame(last);
         }
         else
@@ -314,6 +318,20 @@ public partial class ScenePlayer : Control, INexasHost
     private void BeginGame(string? directory)
     {
         _gameDirectory = directory;
+        // Special Edition: one folder holds A-1..A-5; the launcher sets SeGame before opening it.
+        if (GameData.IsSpecialEdition(directory) && GameData.SeGame == 0)
+        {
+            foreach (int n in GameData.SeGames(directory!))
+            {
+                GameData.SeGame = n;
+                break;
+            }
+        }
+        else if (!GameData.IsSpecialEdition(directory))
+        {
+            GameData.SeGame = 0;
+        }
+
         ApplyGameIcon();
         _originalGame = directory != null && GameData.IsOriginalGame(directory);
         if (!InGameWindow)
@@ -323,6 +341,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         _plusGame = !_originalGame && directory != null && GameData.IsPlusGame(directory);
         _a5Game = !_originalGame && directory != null && (GameData.IsA5Game(directory) || _plusGame);
+        _seEngine = !_originalGame && GameData.SeGame > 0 && GameData.IsSpecialEdition(directory);
         _a4Game = !_originalGame && directory != null && (GameData.IsA4Game(directory) || _a5Game);
         _a3Game = !_originalGame && directory != null && (GameData.IsA3Game(directory) || _a4Game);
         _a2Game = !_originalGame && directory != null && GameData.IsA2Game(directory);
@@ -330,7 +349,7 @@ public partial class ScenePlayer : Control, INexasHost
         if (directory != null)
         {
             using var file = FileAccess.Open(LastGameFile, FileAccess.ModeFlags.Write);
-            file?.StoreString(directory);
+            file?.StoreString(GameData.SeGame > 0 ? $"{directory}\n{GameData.SeGame}" : directory);
         }
 
         LoadSystemData();
@@ -380,6 +399,23 @@ public partial class ScenePlayer : Control, INexasHost
         _game = GameData.Open(_system.Language, _gameDirectory);
         Trace("## mount: " + GameData.LastMount);
         Trace($"## engine messages: {EngineMessages.Count} from {EngineMessages.Source}");
+        if (GameData.SeGame > 0 && _game != null)
+        {
+            // Special Edition: which archive each key file comes from, to check the mount order.
+            foreach (string key in new[] { "System.bin", "system.dat", "Interface.spm", "button.dat", "Start.bin" })
+            {
+                string from = "-";
+                foreach (Nexas.Pac.PacArchive archive in _game.Files.Archives)
+                {
+                    if (archive.TryGetEntry(key, out _))
+                    {
+                        from = from == "-" ? archive.Name : from + ", " + archive.Name;
+                    }
+                }
+
+                Trace($"## SE {key}: {from}");
+            }
+        }
         TraceSystemTable();
         if (_game == null)
         {
@@ -399,7 +435,7 @@ public partial class ScenePlayer : Control, INexasHost
             _barLocked = true;
         }
 
-        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game };
+        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game || _seEngine };
         LoadSystemData();
         if (_originalGame)
         {

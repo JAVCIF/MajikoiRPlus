@@ -21,9 +21,13 @@ public partial class ScenePlayer
 
     private readonly HashSet<int> _a1Unknown = new();
 
+    // The Special Edition exe uses A-5's builtin numbering for all five games (e.g. SetSpeaker
+    // arrives as 427 instead of 425 in A-4), so ids go down the whole A-5 -> A-1 chain.
+    private static bool _seEngine;
+
     private BuiltinResult CallA1(NexasVm vm, int id, IReadOnlyList<ScriptValue> a)
     {
-        if (_a5Game)
+        if (_a5Game || _seEngine)
         {
             if (id >= 11 && id <= 14)
             {
@@ -37,9 +41,9 @@ public partial class ScenePlayer
             }
         }
 
-        if (_a4Game)
+        if (_a4Game || _seEngine)
         {
-            if (!_a5Game && id >= 11 && id <= 14)
+            if (!_a5Game && !_seEngine && id >= 11 && id <= 14)
             {
                 return CallA4CodeCheck(vm, id, a);
             }
@@ -51,7 +55,7 @@ public partial class ScenePlayer
             }
         }
 
-        if (_a3Game)
+        if (_a3Game || _seEngine)
         {
             if (id == 76 || id == 77)
             {
@@ -66,7 +70,7 @@ public partial class ScenePlayer
             }
         }
 
-        if (_a2Game || _a3Game)
+        if (_a2Game || _a3Game || _seEngine)
         {
             if (id == 38)
             {
