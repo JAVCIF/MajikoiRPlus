@@ -71,17 +71,19 @@ public partial class ScenePlayer
         _quickConfigRect = new Rect2(back.Position, back.Size);
         // Margen transparente a la izquierda de la imagen (sombra/borde): se descuenta.
         int clearLeft = 0;
+        int clearBottom = 0;
         if (back.Texture?.GetImage() is Image picture && !picture.IsEmpty())
         {
             Rect2I used = picture.GetUsedRect();
-            clearLeft = (int)Math.Round(used.Position.X * back.Size.X / Math.Max(1, picture.GetWidth()));
+            float scale = back.Size.X / Math.Max(1, picture.GetWidth());
+            clearLeft = (int)Math.Round(used.Position.X * scale);
+            clearBottom = (int)Math.Round((picture.GetHeight() - used.End.Y) * scale);
         }
 
         _quickConfigOpenX = -(back.Position.X + clearLeft);
 
-        // La imagen puede traer su posición absoluta o venir en el origen; en el segundo caso
-        // el panel se apoya justo encima del borde inferior, como en el original.
-        float y = back.Position.Y > 200 ? 0 : 592 - back.Size.Y - back.Position.Y;
+        // Pegado a la esquina inferior izquierda: el borde visible toca el fondo de la ventana.
+        float y = Screen.Y - (back.Position.Y + back.Size.Y) + clearBottom;
         _quickConfig.Position = new Vector2(_quickConfig.Position.X, y);
 
         if (!_quickConfigTraced)
@@ -116,14 +118,10 @@ public partial class ScenePlayer
 
         object[] check = ButtonRow(55);
         var at = new Vector2((int)check[0], (int)check[1]);
-        // La pieza 294 es el rótulo "Disable Quick Options Bar" si es ancha; si fuera un brillo
-        // del tamaño de la casilla, no se dibuja fija.
-        var caption = UiTexture((int)check[5]);
-        if (caption != null && caption.Value.Texture.GetWidth() > 60)
-        {
-            UiPicture(_quickConfig, (int)check[5], at);
-        }
-
+        // Columna 5 (294, "クイック設定・カーソル"): realce de la fila al pasar el ratón; el
+        // rótulo "Disable Quick Options Bar" ya viene dibujado en el fondo.
+        TextureRect cursor = UiPicture(_quickConfig, (int)check[5], at);
+        cursor.Visible = false;
         // Columna 4 = casilla sin marcar (así se ve siempre); marcarla desactiva el panel, que
         // solo vuelve con "Enable" en el menú de configuración.
         UiButton(_quickConfig, (int)check[4], at, () =>
@@ -131,6 +129,11 @@ public partial class ScenePlayer
             SetConfig(RowQuickConfigBar, RowQuickConfigBar + 1);
             _quickConfigOpen = false;
         }, (string)check[6]);
+        if (_quickConfig.GetChild(_quickConfig.GetChildCount() - 1) is TextureRect box)
+        {
+            box.MouseEntered += () => cursor.Visible = true;
+            box.MouseExited += () => cursor.Visible = false;
+        }
     }
 
     // El fondo del panel no tiene número fijo conocido: se busca la animación de Interface.spm
@@ -141,6 +144,15 @@ public partial class ScenePlayer
         if (_game?.Interface is not { } spm)
         {
             return -1;
+        }
+
+        for (int i = 0; i < spm.Animations.Count; i++)
+        {
+            if (spm.Animations[i].Name.Contains("クイック設定パネル"))
+            {
+                Trace($"## panel de opciones rápidas: fondo {i} (por nombre)");
+                return i;
+            }
         }
 
         var dump = _trace != null ? new System.Text.StringBuilder() : null;
