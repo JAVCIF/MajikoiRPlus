@@ -872,8 +872,7 @@ public partial class ScenePlayer : Control, INexasHost
             case Builtins.LayerRotate:
                 return Animate(Layer(Int(a, 0)), "rotation_degrees", (float)Int(a, 2), Int(a, 1), Int(a, 4));
             case Builtins.LayerClear:
-                ClearLayer(Int(a, 0));
-                return BuiltinResult.Continue;
+                return ClearLayerWhenPlayed(Int(a, 0));
 
             case Builtins.StandShow:
                 StandShow(Int(a, 0), Int(a, 1), Int(a, 3));
@@ -1137,7 +1136,7 @@ public partial class ScenePlayer : Control, INexasHost
                 return CameraZoom(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
             case Builtins.LayerLoadNmv:
                 LayerLoadNmv(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4));
-                return WaitForNmv(Int(a, 0), Int(a, 4));
+                return BuiltinResult.Continue;
             case Builtins.StandRotate:
                 return Animate(Stand(Int(a, 0)), "rotation_degrees", (float)Int(a, 2), Int(a, 1), Int(a, 4));
             case Builtins.PlayMovie:
@@ -1586,6 +1585,7 @@ public partial class ScenePlayer : Control, INexasHost
         public readonly Dictionary<int, ImageTexture> Frames = new();
         public double Time;
         public bool Loop;
+        public bool WaitOnClear;
         public int Shown = -1;
         public int Polarity; // 0 sin decidir, 1 claro sobre oscuro, -1 oscuro sobre claro
     }
@@ -1639,22 +1639,37 @@ public partial class ScenePlayer : Control, INexasHost
 
     private readonly Dictionary<int, NmvLayer> _nmvLayers = new();
 
-    // Fork: en la serie A, un NMV con 0x1000000 (p. ej. タイピング1_5.nmv, el apagado de pantalla) se
-    // reproduce una vez y el script espera a que termine; si no, el LayerClear que viene justo después
-    // lo borraba antes de verse.
-    private BuiltinResult WaitForNmv(int id, int flags)
+    // Fork: en la serie A, un NMV con 0x1000000 (タイピング1_5.nmv, el apagado de pantalla; 打撃15_H.nmv,
+    // el mazazo) se reproduce una vez, y el LayerClear(id, 0) que viene después espera a que termine
+    // antes de borrarlo. Antes se esperaba al cargarlo y el LayerScale que lo pone a pantalla completa
+    // llegaba cuando ya había acabado.
+    private BuiltinResult ClearLayerWhenPlayed(int id)
     {
-        if (!_a1Game || (flags & 0x1000000) == 0 || _restoring || Skipping || _jumpToChoice ||
-            !_nmvLayers.TryGetValue(id, out NmvLayer? layer))
+        if (_restoring || Skipping || _jumpToChoice || !_nmvLayers.TryGetValue(id, out NmvLayer? layer) || !layer.WaitOnClear)
         {
+            ClearLayer(id);
+            return BuiltinResult.Continue;
+        }
+
+        double remaining = (Math.Max(layer.File.DurationMs, 1) - Math.Min(layer.Time, layer.File.DurationMs)) / 1000.0;
+        if (remaining <= 0.01)
+        {
+            ClearLayer(id);
             return BuiltinResult.Continue;
         }
 
         Tween tween = layer.Sprite.CreateTween();
-        tween.TweenInterval(Math.Max(layer.File.DurationMs, 1) / 1000.0);
+        tween.TweenInterval(remaining);
+        tween.TweenCallback(Callable.From(() =>
+        {
+            if (_nmvLayers.TryGetValue(id, out NmvLayer? current) && ReferenceEquals(current, layer))
+            {
+                ClearLayer(id);
+            }
+        }));
         _waitTweens.Add(tween);
         _waitingEffects = true;
-        Trace($"## nmv {id}: el script espera {layer.File.DurationMs} ms a que termine");
+        Trace($"## nmv {id}: LayerClear espera {(int)(remaining * 1000)} ms a que termine");
         return BuiltinResult.Wait;
     }
 
@@ -1679,7 +1694,11 @@ public partial class ScenePlayer : Control, INexasHost
         _layerFiles[id] = (file, true, flags);
         // Fork: en la serie A (numeración de A-5 en la SE) "sin bucle" también llega como 0x4000000
         // (p. ej. タイピング1_3.nmv con 0x4000401): se reproduce una vez y se queda en el último fotograma.
-        var layer = new NmvLayer { File = nmv, Sprite = sprite, Loop = (flags & 0x4000) == 0 && (!_a1Game || (flags & 0x5000000) == 0) };
+        var layer = new NmvLayer
+        {
+            File = nmv, Sprite = sprite, Loop = (flags & 0x4000) == 0 && (!_a1Game || (flags & 0x5000000) == 0),
+            WaitOnClear = _a1Game && (flags & 0x1000000) != 0,
+        };
         _nmvLayers[id] = layer;
         _traceNmvPolarity = (polarity, mean) => Trace($"## nmv {file}: brillo medio {mean}, " +
             (polarity > 0 ? "claro sobre oscuro" : "oscuro sobre claro (se dibuja en blanco)") + $", bucle {(layer.Loop ? "sí" : "no")}");

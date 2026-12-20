@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #45 (fn_392 de la SE pone la pista por defecto)";
+    private const string ForkBuild = "2026-12-20 #46 (NMV 0x1000000: la espera pasa a LayerClear)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
