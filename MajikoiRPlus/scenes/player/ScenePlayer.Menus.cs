@@ -1951,7 +1951,11 @@ public partial class ScenePlayer
         }
 
         string line = data.Text.Replace("\n", " ").Replace("\u3000", " ").Trim();
-        SlotText(menu, line, position + new Vector2(97, 9), 21, Colors.White, new Color(0.12f, 0.1f, 0.06f), new Vector2(455, 30), MessageFont);
+        // El texto se corta antes de la fecha, como en el original.
+        var clip = new Control { Position = position + new Vector2(93, 7), Size = new Vector2(446, 34), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+        menu.AddChild(clip);
+        Label text = SlotText(clip, line, new Vector2(4, 2), 21, Colors.White, new Color(0.12f, 0.1f, 0.06f), new Vector2(900, 30), MessageFont);
+        text.ClipText = false;
         Label date = SlotText(menu, data.Date, position + new Vector2(556, 11), 17,
             new Color(1f, 0.9f, 0.25f), new Color(0.3f, 0.18f, 0f), new Vector2(175, 26), MessageFont);
         date.HorizontalAlignment = HorizontalAlignment.Right;
