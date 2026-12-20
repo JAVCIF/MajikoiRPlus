@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-19 #15 (backlog: estrechado, tamaño @s, celda sin voz)";
+    private const string ForkBuild = "2026-12-19 #16 (backlog: scroll alineado, celda vacía sin voz)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;

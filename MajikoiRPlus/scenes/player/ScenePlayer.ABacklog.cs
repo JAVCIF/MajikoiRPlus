@@ -155,8 +155,10 @@ public partial class ScenePlayer
             int height = (int)Math.Ceiling(Math.Max(textHeight + layout.Padding * 2, panelMin));
             var row = new Control { CustomMinimumSize = new Vector2(rowWidth, height), MouseFilter = MouseFilterEnum.Pass };
             list.AddChild(row);
-            // Sin voz: la celda de voz usa la variante oscura, como el original.
-            Control voiceNormal = ABacklogPanel(entry.Voice.Length > 0 ? layout.VoiceTop : layout.VoiceTop + 3, layout.X, height, 0);
+            // Sin voz: la celda de voz queda vacía (se ve el fondo), como el original.
+            Control voiceNormal = entry.Voice.Length > 0
+                ? ABacklogPanel(layout.VoiceTop, layout.X, height, 0)
+                : new Control { Size = new Vector2(layout.X, height), MouseFilter = MouseFilterEnum.Ignore };
             Control textNormal = ABacklogPanel(layout.TextTop, (int)textWidth, height, layout.X);
             row.AddChild(voiceNormal);
             row.AddChild(textNormal);
@@ -231,6 +233,20 @@ public partial class ScenePlayer
         float trackTop = arrowHeight;
         float trackHeight = ABacklogListHeight - arrowHeight * 2;
         var thumb = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        // Centro del riel: el pulgar se centra sobre él (antes quedaba corrido a la izquierda).
+        float ThumbX()
+        {
+            var rail = UiTexture(layout.ScrollBase);
+            var piece = UiTexture(layout.ScrollBase + 1);
+            if (rail == null || piece == null)
+            {
+                return barX;
+            }
+
+            float centre = barX + rail.Value.Origin.X + rail.Value.Texture.GetWidth() / 2f;
+            return Mathf.Round(centre - piece.Value.Texture.GetWidth() / 2f);
+        }
+
         menu.AddChild(thumb);
         void UpdateThumb()
         {
@@ -244,7 +260,8 @@ public partial class ScenePlayer
             float height = (float)Math.Clamp(trackHeight * vbar.Page / total, 20, trackHeight);
             float top = trackTop + (float)((trackHeight - height) * (total - vbar.Page <= 0 ? 1 : vbar.Value / (total - vbar.Page)));
             Control piece = ABacklogPanel(layout.ScrollBase + 1, 30, (int)height, 0);
-            thumb.Position = new Vector2(barX, top);
+            // Fork: alinear con el riel usando el origen de las piezas (antes quedaba corrido).
+            thumb.Position = new Vector2(ThumbX(), top);
             thumb.AddChild(piece);
         }
 
