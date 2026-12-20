@@ -111,10 +111,11 @@ public partial class ScenePlayer
         return BuiltinResult.Continue;
     }
 
-    // Al empezar una pista dentro de una escena (no en el título ni en los menús del sistema).
+    // Al empezar una pista dentro de una escena, y en la pantalla de título (al arrancar o al volver
+    // a ella desde donde sea). En los demás menús del sistema (modo música, extras…) no.
     private void FlashBgmTitle()
     {
-        if (_vm == null || IsSystemScript(_vm.ScriptName) || !PrepareBgmTitle())
+        if (_vm == null || (IsSystemScript(_vm.ScriptName) && !TitleMenuOnScreen()) || !PrepareBgmTitle())
         {
             return;
         }
@@ -127,6 +128,20 @@ public partial class ScenePlayer
             Label shown = _bgmTitle!;
             _bgmTitleTween.TweenCallback(Callable.From(() => shown.Visible = false));
         }
+    }
+
+    // El título carga sus botones (TitleMenu_0..5.png) antes del BgmPlayB de la canción.
+    private bool TitleMenuOnScreen()
+    {
+        foreach (var (_, file) in _layerFiles)
+        {
+            if (!file.Nmv && file.File.StartsWith("TitleMenu_", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Para menús donde el original no lo muestra (el backlog): se quita al instante.
