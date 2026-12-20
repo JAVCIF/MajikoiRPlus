@@ -1527,6 +1527,11 @@ public partial class ScenePlayer : Control, INexasHost
 
             texture = ImageTexture.CreateFromImage(color);
             layer.Frames[index] = texture;
+            if (frame.Alpha == null && frame.Jpeg.Length > 0 && layer.Sprite.Material == null)
+            {
+                // Fork: efecto JPEG sin máscara (fondo negro): se mezcla en modo aditivo.
+                layer.Sprite.Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
+            }
         }
 
         layer.Sprite.Texture = texture;
@@ -1729,7 +1734,7 @@ public partial class ScenePlayer : Control, INexasHost
         if (image == null && _game != null && BaseImageName(file) is string baseName)
         {
             // Fork: nombre traducido por error en el parche; se usa el del script japonés.
-            image = _game.LoadImage(baseName);
+            image = _game.LoadImage(baseName) ?? (LooksLikeImage(baseName) ? null : _game.LoadImage(baseName + ".png"));
             Trace($"## imagen {file} -> {baseName}{(image == null ? " (tampoco existe)" : "")}");
         }
 

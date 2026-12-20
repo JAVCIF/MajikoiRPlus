@@ -176,6 +176,34 @@ public sealed class NmvFile
         int plane = Width * Height;
         bool hasAlpha = data.Length > plane + 2 && data[plane] == 0xFF && data[plane + 1] == 0xD8;
         int jpegStart = hasAlpha ? plane : 0;
+        if (!hasAlpha && (data.Length < 2 || data[0] != 0xFF || data[1] != 0xD8))
+        {
+            // Fork: JPEG precedido de una máscara comprimida (o de bytes de cabecera).
+            int start = IndexOfJpeg(data);
+            if (start > 0)
+            {
+                byte[]? mask = MaskFrom(data[..start], plane);
+                var embedded = new Image();
+                byte[] tail = data[start..];
+                if (embedded.LoadJpgFromBuffer(tail) == Godot.Error.Ok)
+                {
+                    Image? maskImage = null;
+                    if (mask != null)
+                    {
+                        maskImage = Image.CreateFromData(Width, Height, false, Image.Format.L8, NormalizeAlpha(mask));
+                        maskImage.FlipY();
+                    }
+
+                    if (mask == null)
+                    {
+                        Error = $"frame {index}: JPEG en {start}, prefijo de {start} bytes sin máscara reconocible";
+                    }
+
+                    return new DecodedFrame(embedded, maskImage, tail);
+                }
+            }
+        }
+
         if (data.Length < jpegStart + 2 || data[jpegStart] != 0xFF || data[jpegStart + 1] != 0xD8)
         {
             // Fork: fotogramas sin JPEG. Según el tamaño: píxeles BGRA/BGR crudos o solo máscara.
@@ -204,6 +232,57 @@ public sealed class NmvFile
         }
 
         return new DecodedFrame(color, alpha, jpeg);
+    }
+
+    private static int IndexOfJpeg(byte[] data)
+    {
+        for (int i = 0; i + 2 < data.Length; i++)
+        {
+            if (data[i] == 0xFF && data[i + 1] == 0xD8 && data[i + 2] == 0xFF)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // Máscara antes del JPEG: tal cual si mide ancho×alto, o comprimida con zlib/deflate.
+    private static byte[]? MaskFrom(byte[] prefix, int plane)
+    {
+        if (prefix.Length == plane)
+        {
+            return prefix;
+        }
+
+        foreach (int skip in new[] { 0, 4, 8 })
+        {
+            if (prefix.Length <= skip + 2)
+            {
+                continue;
+            }
+
+            foreach (bool raw in new[] { false, true })
+            {
+                try
+                {
+                    using var input = new MemoryStream(prefix, skip, prefix.Length - skip, writable: false);
+                    using Stream inflate = raw ? new DeflateStream(input, CompressionMode.Decompress) : new ZLibStream(input, CompressionMode.Decompress);
+                    using var output = new MemoryStream();
+                    inflate.CopyTo(output);
+                    if (output.Length >= plane)
+                    {
+                        return output.ToArray()[..plane];
+                    }
+                }
+                catch (Exception)
+                {
+                    // probar la siguiente variante
+                }
+            }
+        }
+
+        return null;
     }
 
     // Fork: la máscara de algunos efectos usa una escala menor que 0-255 (p. ej. 0-16); se estira.

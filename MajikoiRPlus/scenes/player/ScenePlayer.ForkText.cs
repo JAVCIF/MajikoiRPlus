@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-19 #4 (nmv-formatos, nombres-imagen-v3)";
+    private const string ForkBuild = "2026-12-19 #5 (nmv-aditivo, nombres-imagen-v4)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -215,7 +215,25 @@ public partial class ScenePlayer
                 original.Functions[i].Code, original.Functions[i].Strings, map) ? 1 : 0;
         }
 
-        Trace($"## nombres de imagen {script}: {map.Count} corregidos desde {bottom.Name} ({pairs} bloques alineados)");
+        Trace($"## nombres de imagen {script}: {map.Count} pares desde {bottom.Name} ({pairs} bloques alineados; " +
+              $"cadenas {patched.Strings.Count}/{original.Strings.Count}, código {patched.Code.Length}/{original.Code.Length})");
+        int shown = 0;
+        foreach (var (from, to) in map)
+        {
+            if (shown++ >= 8)
+            {
+                break;
+            }
+
+            Trace($"##   {from} -> {to}");
+        }
+
+        if (map.Count == 0)
+        {
+            // Para diagnosticar: qué cadenas con nombre de imagen tiene cada lado.
+            Trace("##   imágenes del parche: " + string.Join(" | ", patched.Strings.FindAll(LooksLikeImage).GetRange(0, Math.Min(8, patched.Strings.FindAll(LooksLikeImage).Count))));
+            Trace("##   imágenes del original: " + string.Join(" | ", original.Strings.FindAll(LooksLikeImage).GetRange(0, Math.Min(8, original.Strings.FindAll(LooksLikeImage).Count))));
+        }
         return map;
     }
 
@@ -260,7 +278,9 @@ public partial class ScenePlayer
 
     private static void AddPair(string translated, string source, System.Collections.Generic.Dictionary<string, string> map)
     {
-        if (translated != source && LooksLikeImage(translated) && LooksLikeImage(source))
+        // El original puede no llevar extensión (p. ej. "焦挺"); se prueba al cargar con y sin ".png".
+        if (translated != source && LooksLikeImage(translated) && source.Length is > 0 and < 64 &&
+            source.IndexOf('\n') < 0 && source.IndexOf('@') < 0)
         {
             map.TryAdd(translated, source);
         }
