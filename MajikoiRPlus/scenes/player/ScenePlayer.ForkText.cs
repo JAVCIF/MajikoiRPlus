@@ -17,6 +17,9 @@ namespace MajikoiRPlus.Player;
 // en pantalla, sin ventana ni nombre, con el tamaño indicado por @sNN.
 public partial class ScenePlayer
 {
+    // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
+    private const string ForkBuild = "2026-12-19 #3 (nmv-diag, nombres-imagen-v2)";
+
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
     private const float ALinePitch = 34f;
@@ -216,40 +219,50 @@ public partial class ScenePlayer
         return map;
     }
 
-    // Recorre dos códigos con la misma estructura y empareja las cadenas que se apilan en la
-    // misma posición (instrucción 0 con índice de cadena seguida de 5/1). Devuelve false si
-    // los códigos no tienen la misma longitud (no se pueden alinear con seguridad).
+    // Empareja nombres de imagen entre el script parcheado y el original sin depender de los
+    // códigos de instrucción (A-4 usa los suyos):
+    //  1) si las tablas de cadenas tienen el mismo tamaño, por posición;
+    //  2) además, instrucción por instrucción: mismo código, argumentos distintos que apuntan
+    //     a cadenas con nombre de imagen en ambos scripts.
+    // Devuelve false si el código no tiene la misma longitud (no se alinea con seguridad).
     private static bool AddImagePairs(int[] patchedCode, System.Collections.Generic.List<string> patchedStrings,
         int[] originalCode, System.Collections.Generic.List<string> originalStrings,
         System.Collections.Generic.Dictionary<string, string> map)
     {
+        if (patchedStrings.Count == originalStrings.Count)
+        {
+            for (int i = 0; i < patchedStrings.Count; i++)
+            {
+                AddPair(patchedStrings[i], originalStrings[i], map);
+            }
+        }
+
         if (patchedCode.Length != originalCode.Length)
         {
             return false;
         }
 
-        for (int i = 2; i + 1 < patchedCode.Length; i += 2)
+        for (int i = 0; i + 1 < patchedCode.Length; i += 2)
         {
-            if (patchedCode[i] != 5 || patchedCode[i + 1] != 1 || patchedCode[i - 2] != 0 ||
-                originalCode[i] != 5 || originalCode[i + 1] != 1 || originalCode[i - 2] != 0)
+            int a = patchedCode[i + 1], b = originalCode[i + 1];
+            if (patchedCode[i] != originalCode[i] || a == b ||
+                a < 0 || a >= patchedStrings.Count || b < 0 || b >= originalStrings.Count)
             {
                 continue;
             }
 
-            int a = patchedCode[i - 1], b = originalCode[i - 1];
-            if (a < 0 || a >= patchedStrings.Count || b < 0 || b >= originalStrings.Count)
-            {
-                continue;
-            }
-
-            string translated = patchedStrings[a], source = originalStrings[b];
-            if (translated != source && LooksLikeImage(translated) && LooksLikeImage(source))
-            {
-                map.TryAdd(translated, source);
-            }
+            AddPair(patchedStrings[a], originalStrings[b], map);
         }
 
         return true;
+    }
+
+    private static void AddPair(string translated, string source, System.Collections.Generic.Dictionary<string, string> map)
+    {
+        if (translated != source && LooksLikeImage(translated) && LooksLikeImage(source))
+        {
+            map.TryAdd(translated, source);
+        }
     }
 
     private static bool LooksLikeImage(string name) =>

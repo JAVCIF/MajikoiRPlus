@@ -365,6 +365,7 @@ public partial class ScenePlayer : Control, INexasHost
     private void StartGame()
     {
         _game = GameData.Open(_system.Language, _gameDirectory);
+        Trace("## Majikoi R+ " + ForkBuild);
         Trace("## mount: " + GameData.LastMount);
         TraceSystemTable();
         if (_game == null)
