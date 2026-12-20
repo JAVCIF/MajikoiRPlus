@@ -1227,7 +1227,7 @@ public partial class ScenePlayer : Control, INexasHost
         _speakerKey = at >= 0 ? name[..at] : name;
     }
 
-    // Fork: LayersClear(id, 1) sobre una animación .nmv espera a que termine antes de quitarla
+    // Fork: LayersClear(id, 1) sobre una animación .nmv la quita cuando termina
     // (en bucle, a que acabe la vuelta en curso). Antes se borraba en el acto y "エア・吹上" no llegaba a verse.
     private BuiltinResult LayersClearWhenDone(int id, int wait)
     {
@@ -1245,6 +1245,7 @@ public partial class ScenePlayer : Control, INexasHost
             return BuiltinResult.Continue;
         }
 
+        // No bloquea: en el original el polvo sigue en pantalla mientras el script avanza (destello).
         Tween tween = CreateTween();
         tween.TweenInterval(remaining);
         tween.TweenCallback(Callable.From(() =>
@@ -1254,9 +1255,7 @@ public partial class ScenePlayer : Control, INexasHost
                 ClearLayer(id);
             }
         }));
-        _waitTweens.Add(tween);
-        _waitingEffects = true;
-        return BuiltinResult.Wait;
+        return BuiltinResult.Continue;
     }
 
     private BuiltinResult WaitTime(int time)
@@ -1460,7 +1459,7 @@ public partial class ScenePlayer : Control, INexasHost
         _layers.Scale = Vector2.One;
         _layers.Position = Vector2.Zero;
         _layers.Modulate = Colors.White;
-        _flash.Color = new Color(1, 1, 1, 0);
+        _flash.Color = new Color(0, 0, 0, 1);
         foreach (var shake in _shakes)
         {
             ApplyShake(shake, Vector2.Zero);
@@ -1606,10 +1605,11 @@ public partial class ScenePlayer : Control, INexasHost
                 color = Image.CreateFromData(color.GetWidth(), color.GetHeight(), false, Image.Format.Rgba8, rgba);
             }
 
-            else if (frame.Jpeg.Length > 0)
+            else if (frame.Jpeg.Length > 0 && layer.Sprite.Material == null)
             {
-                // Fork: efecto JPEG sin máscara: la transparencia sale del brillo.
-                color = LuminanceAlpha(layer, color);
+                // Fork: JPEG opaco (códec 3, fondo negro): el motor lo suma a la escena. Así la
+                // llamarada se ve rosa/blanca sobre el cielo azul, como en el original.
+                layer.Sprite.Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
             }
 
             texture = ImageTexture.CreateFromImage(color);

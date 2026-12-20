@@ -29,7 +29,12 @@ public partial class ScenePlayer
         _stage.MoveChild(_shaker, _layers.GetIndex());
         _layers.Reparent(_shaker, false);
 
-        _flash = new ColorRect { Size = Screen, ZIndex = 450, MouseFilter = MouseFilterEnum.Ignore, Color = new Color(1, 1, 1, 0) };
+        // Fork: ScreenTintB suma un color a la pantalla (255,255,255 = destello blanco; 0,0,0 = nada).
+        _flash = new ColorRect
+        {
+            Size = Screen, ZIndex = 450, MouseFilter = MouseFilterEnum.Ignore, Color = new Color(0, 0, 0, 1),
+            Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add },
+        };
         _stage.AddChild(_flash);
     }
 
@@ -48,14 +53,11 @@ public partial class ScenePlayer
         _layers.Modulate = new Color(r / 255f, g / 255f, b / 255f);
     }
 
-    private BuiltinResult Flash(int time, int r, int g, int b, bool on)
+    // Fork: el último argumento es "esperar", no "encender": ScreenTintB(10, 255,255,255, 1) sube a
+    // blanco y espera; ScreenTintB(10, 0,0,0, 0) vuelve. Antes el segundo cortaba al primero al instante.
+    private BuiltinResult Flash(int time, int r, int g, int b, bool wait)
     {
-        var target = new Color(r / 255f, g / 255f, b / 255f, on ? 1 : 0);
-        if (!on)
-        {
-            target = _flash.Color with { A = 0 };
-        }
-
+        var target = new Color(r / 255f, g / 255f, b / 255f, 1);
         Tween? tween = EffectTween(_flash, "color", time);
         if (tween == null)
         {
@@ -63,12 +65,14 @@ public partial class ScenePlayer
             return BuiltinResult.Continue;
         }
 
-        if (on && _flash.Color.A <= 0.001f)
+        tween.TweenProperty(_flash, "color", target, time / 100.0);
+        if (wait)
         {
-            _flash.Color = target with { A = 0 };
+            _waitTweens.Add(tween);
+            _waitingEffects = true;
+            return BuiltinResult.Wait;
         }
 
-        tween.TweenProperty(_flash, "color", target, time / 100.0);
         return BuiltinResult.Continue;
     }
 
