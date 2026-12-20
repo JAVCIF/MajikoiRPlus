@@ -994,7 +994,9 @@ public partial class ScenePlayer
         _messageText.Visible = _window.Visible;
         _nameText.Visible = _window.Visible && _nameText.Text.Length > 0;
         _clickIcon.Visible = _window.Visible;
-        _quickBar.Visible = !hide;
+        UpdateARules(_window.Visible);
+        UpdateAFace(_window.Visible);
+        _quickBar.Visible = !hide && !_windowHidden;
     }
 
     private void CloseMenu()
@@ -1435,7 +1437,7 @@ public partial class ScenePlayer
     private void UpdateQuickBar(double delta)
     {
         bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen;
-        _quickBar.Visible = inGame;
+        _quickBar.Visible = inGame && !_windowHidden;
         if (!inGame)
         {
             return;
@@ -1523,7 +1525,7 @@ public partial class ScenePlayer
     {
         UpdateQuickBar(delta);
         bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen && _choiceBox.Visible == false;
-        _controlBar.Visible = inGame;
+        _controlBar.Visible = inGame && !_windowHidden;
         if (!inGame)
         {
             return;
@@ -1546,6 +1548,11 @@ public partial class ScenePlayer
             _messageText.Visible = false;
             _nameText.Visible = false;
             _clickIcon.Visible = false;
+            // Fork: como el original, ocultar también retrato, renglones y barras de botones.
+            UpdateARules(false);
+            UpdateAFace(false);
+            _controlBar.Visible = false;
+            _quickBar.Visible = false;
         }
         else if (_waitingClick)
         {
