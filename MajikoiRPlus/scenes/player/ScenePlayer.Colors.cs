@@ -91,8 +91,25 @@ public partial class ScenePlayer
             }
         }
 
+        // Fork: Char.dat/FontColor.dat usan los nombres japoneses; el parche inglés cambia el
+        // nombre que llega ("Lin Chong"), así que se busca el original ("林冲") en el script japonés.
+        if (!_colorFromBase && BaseText(key) is string original && original != key)
+        {
+            _colorFromBase = true;
+            try
+            {
+                return SpeakerTextColor(original);
+            }
+            finally
+            {
+                _colorFromBase = false;
+            }
+        }
+
         return GroupColor(other);
     }
+
+    private bool _colorFromBase;
 
     private int? ColorSliderDefault(int row)
     {

@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-19 #7 (color-dialogo-v2, nmv-luminancia, nombres-imagen-v5)";
+    private const string ForkBuild = "2026-12-19 #8 (color-nombre-japones, volcado-nmv)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -147,6 +147,46 @@ public partial class ScenePlayer
     // misma instrucción. El texto sigue en el idioma elegido; lo visual queda como el juego base.
     private readonly System.Collections.Generic.Dictionary<string, System.Collections.Generic.Dictionary<string, string>?> _baseImageNames =
         new(StringComparer.OrdinalIgnoreCase);
+
+    // Texto equivalente del script original (misma posición en la tabla de cadenas).
+    private string? BaseText(string text)
+    {
+        string? script = _vm?.ScriptName;
+        if (_game == null || string.IsNullOrEmpty(script) || text.Length == 0)
+        {
+            return null;
+        }
+
+        if (!_baseImageNames.TryGetValue(script, out var map))
+        {
+            map = BuildBaseImageMap(script);
+            _baseImageNames[script] = map;
+        }
+
+        return map != null && map.TryGetValue(text, out string? original) ? original : null;
+    }
+
+    // Con --trace, copia cada .nmv a debug_run/nmv para poder analizar su formato.
+    private readonly System.Collections.Generic.HashSet<string> _dumpedNmv = new(StringComparer.OrdinalIgnoreCase);
+
+    private void DumpNmv(string file, byte[] bytes)
+    {
+        if (_trace == null || !_dumpedNmv.Add(file))
+        {
+            return;
+        }
+
+        try
+        {
+            string dir = ProjectSettings.GlobalizePath(DebugDir).PathJoin("nmv");
+            System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, file), bytes);
+        }
+        catch (Exception exception)
+        {
+            Trace($"## nmv {file}: no se pudo copiar ({exception.Message})");
+        }
+    }
 
     private string? BaseImageName(string missing)
     {

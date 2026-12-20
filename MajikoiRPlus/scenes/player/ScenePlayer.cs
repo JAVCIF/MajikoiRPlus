@@ -1539,6 +1539,7 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
+        DumpNmv(file, bytes);
         ClearLayer(id);
         var sprite = new Sprite2D { ZIndex = LayerZ(id, flags & 0xFF) };
         if ((flags & 0x10000) != 0 || (flags & 0x6000000) != 0)
