@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #29 (estilo de texto de la serie A en A-1..A-3; caja de la SE)";
+    private const string ForkBuild = "2026-12-20 #30 (posición del rostro desde system.dat)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -81,7 +81,9 @@ public partial class ScenePlayer
     // ── Cara en el cuadro de diálogo (fork) ──────────────────────────────────────────────
     // ShowMessage(modo, cara, ...) trae el id de stand de la cara; -1/-2 = sin cara.
     // Posición relativa a la ventana: la misma convención que usa el OG (-24, -46).
-    private static readonly Vector2 AFaceOffset = new(-24, -46);
+    // Fork: desplazamiento del rostro respecto a la caja; ApplyA1Layout lo lee de system.dat
+    // (en la SE: -10, -35). El -24, -46 fijo de antes era el del Majikoi original.
+    private static Vector2 AFaceOffset = new(-10, -35);
     private Sprite2D? _aFace;
     private int _aFaceStand = -1;
     private readonly System.Collections.Generic.Dictionary<int, ImageTexture?> _aFaceTextures = new();
@@ -104,7 +106,8 @@ public partial class ScenePlayer
             Image? image = _game.LoadFace(face);
             texture = image != null ? ImageTexture.CreateFromImage(image) : null;
             _aFaceTextures[face] = texture;
-            Trace(texture != null ? $"## cara {face}: {image!.GetWidth()}x{image.GetHeight()}" : $"## cara {face}: sin imagen");
+            string faceName = _game.Stands != null && face < _game.Stands.Rows.Count ? _game.Stands.Rows[face][2]?.ToString() ?? "" : "(fila fuera de Stand.dat)";
+            Trace(texture != null ? $"## cara {face}: {image!.GetWidth()}x{image.GetHeight()} ({faceName})" : $"## cara {face}: sin imagen ({faceName})");
         }
 
         if (_aFace == null)

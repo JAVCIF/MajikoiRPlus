@@ -205,6 +205,12 @@ public partial class ScenePlayer
         _messageText.Position = window + new Vector2(SystemInt(300 + d, 170), SystemInt(301 + d, 34));
         _nameText.Position = window + new Vector2(SystemInt(332 + d, 108) - 150, SystemInt(333 + d, 24) - 15);
         _clickIcon.Position = window + new Vector2(SystemInt(307 + d, 760), SystemInt(308 + d, 130));
+        var face = new Vector2(SystemInt(311 + d, -10), SystemInt(314 + d, -35));
+        if (face != AFaceOffset)
+        {
+            AFaceOffset = face;
+            Trace($"## caja serie A: ventana {window}, rostro {face}");
+        }
     }
 
     private static int A1Field(int s) => s switch
