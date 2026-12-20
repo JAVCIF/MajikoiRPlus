@@ -1,4 +1,7 @@
 using Godot;
+using MajikoiRPlus.Game;
+using Nexas.Formats;
+using Nexas.Runtime;
 
 namespace MajikoiRPlus.Player;
 
@@ -92,6 +95,23 @@ public partial class ScenePlayer
 
         _bgmTitleTween.TweenProperty(shown, "modulate:a", 0f, BgmTitleFadeOut);
         _bgmTitleTween.TweenCallback(Callable.From(() => shown.Visible = false));
+    }
+
+    // Fork: en la Special Edition fn_084(n, -1, 1) abre cada escena. Hipótesis: n es la posición en
+    // la lista del modo música (MusicMode.dat), no el número de BGM.dat (64 en BGM.dat es la canción
+    // del título, que el original no pone en D1 de A-2). El trace deja las dos lecturas para comprobarlo.
+    private BuiltinResult SeSceneBgm(int index)
+    {
+        DatTable? order = _game?.MusicMode;
+        int bgm = order != null && index >= 0 && index < order.Rows.Count && order.Rows[index][0] is int value ? value : -1;
+        Trace($"## fn_084({index}): modo música → {(bgm >= 0 ? $"BGM {bgm} \"{_game!.BgmTitle(bgm)}\"" : "sin entrada")}; " +
+            $"BGM.dat {index} = \"{_game?.BgmTitle(index)}\"");
+        if (bgm >= 0 && bgm != _bgmNumber)
+        {
+            PlayBgm(bgm);
+        }
+
+        return BuiltinResult.Continue;
     }
 
     // Al empezar una pista dentro de una escena (no en el título ni en los menús del sistema).
