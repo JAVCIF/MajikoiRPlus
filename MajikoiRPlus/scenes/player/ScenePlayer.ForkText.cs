@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #30 (posición del rostro desde system.dat)";
+    private const string ForkBuild = "2026-12-20 #31 (rostro del que habla en las líneas sin rostro)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -119,6 +119,34 @@ public partial class ScenePlayer
         _aFace.Texture = texture;
         _aFace.Position = _window.Position + AFaceOffset;
         _aFace.Visible = texture != null && _window.Visible && !_freeText;
+    }
+
+    private static readonly Regex VoiceCharacter = new(@"@v(S\d{3})_", RegexOptions.Compiled);
+
+    // Fork: ShowMessage con rostro -1 (p. ej. las líneas con 120, -1 de la SE): el original pone el
+    // rostro del personaje que habla si su stand está en pantalla. El personaje sale del código de la
+    // voz (@vS067_...) y la stand es la que tiene un rostro F_S067_... en Stand.dat.
+    private int SpeakerFace(string raw)
+    {
+        Match voice = VoiceCharacter.Match(raw);
+        if (!voice.Success || _game?.Stands == null)
+        {
+            return -1;
+        }
+
+        string key = "_" + voice.Groups[1].Value + "_";
+        int found = -1;
+        foreach (var (_, standId) in _standIds)
+        {
+            if (standId >= 0 && standId < _game.Stands.Rows.Count &&
+                (_game.Stands.Rows[standId][2]?.ToString() ?? "").Contains(key, StringComparison.OrdinalIgnoreCase))
+            {
+                found = standId;
+            }
+        }
+
+        Trace($"## cara automática {voice.Groups[1].Value}: {(found >= 0 ? found.ToString() : "su stand no está en pantalla")}");
+        return found;
     }
 
     private void UpdateAFace(bool windowVisible)
