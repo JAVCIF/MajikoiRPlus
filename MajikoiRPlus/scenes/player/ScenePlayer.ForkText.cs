@@ -257,6 +257,43 @@ public partial class ScenePlayer
         name.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase) ||
         name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase);
 
+    // ── Diagnóstico de animaciones NMV (fork) ────────────────────────────────────────────
+    // Los efectos .nmv no se ven en A-4. Si un fotograma no se decodifica, la capa queda sin
+    // textura sin ningún aviso; esto lo deja en el trace junto con el alfa del primer fotograma.
+    private void TraceNmv(string file, Nexas.Formats.NmvFile nmv, Sprite2D sprite, int flags)
+    {
+        if (_trace == null)
+        {
+            return;
+        }
+
+        string alpha = "sin plano alfa";
+        string decode = "ok";
+        Nexas.Formats.NmvFile.DecodedFrame? frame = nmv.DecodeFrame(0);
+        if (frame == null)
+        {
+            decode = "FALLÓ: " + nmv.Error;
+        }
+        else if (frame.Alpha != null)
+        {
+            byte[] a = frame.Alpha.GetData();
+            int visible = 0;
+            foreach (byte value in a)
+            {
+                if (value > 8)
+                {
+                    visible++;
+                }
+            }
+
+            alpha = $"alfa visible {(a.Length == 0 ? 0 : visible * 100 / a.Length)}%";
+        }
+
+        Trace($"## nmv {file}: {nmv.Width}x{nmv.Height}, {nmv.Frames.Count} fotogramas, {nmv.DurationMs} ms, " +
+              $"flags 0x{flags:X}, z {sprite.ZIndex}, pos {sprite.Position}, textura {(sprite.Texture == null ? "NINGUNA" : "ok")}, " +
+              $"fotograma 0 {decode}, {alpha}{(frame != null ? $", jpeg {frame.Color.GetWidth()}x{frame.Color.GetHeight()}" : "")}");
+    }
+
     private bool _freeText;
     private bool _messageBegun;
     private Control? _aRules;

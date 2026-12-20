@@ -1473,6 +1473,7 @@ public partial class ScenePlayer : Control, INexasHost
         _nmvLayers[id] = layer;
         ShowNmvFrame(layer, 0);
         sprite.Position = LayerPoint(sprite, x, y);
+        TraceNmv(file, nmv, sprite, flags);
     }
 
     private void UpdateNmvLayers(double delta)
