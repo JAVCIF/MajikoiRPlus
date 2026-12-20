@@ -509,6 +509,11 @@ public partial class ScenePlayer
             }
 
             RestoreSave(point);
+            if (_seEngine)
+            {
+                Notice("クイックジャンプしました", NoticeKind.Save);
+            }
+
             if (voice.Length > 0)
             {
                 Callable.From(() => PlayVoice(voice)).CallDeferred();

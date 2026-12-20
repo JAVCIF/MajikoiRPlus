@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #35 (NMV 0x1000000 espera a terminar; trace de restauración)";
+    private const string ForkBuild = "2026-12-20 #36 (aviso verde de salto rápido desde el backlog)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
