@@ -1542,10 +1542,8 @@ public partial class ScenePlayer : Control, INexasHost
         DumpNmv(file, bytes);
         ClearLayer(id);
         var sprite = new Sprite2D { ZIndex = LayerZ(id, flags & 0xFF) };
-        if ((flags & 0x10000) != 0 || (flags & 0x6000000) != 0)
-        {
-            sprite.Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
-        }
+        // Fork: sin mezcla aditiva por flags; con el decodificador nuevo cada fotograma trae su alfa
+        // (o se saca del brillo en los JPEG opacos de códec 3).
 
         _layers.AddChild(sprite);
         _layerSprites[id] = sprite;

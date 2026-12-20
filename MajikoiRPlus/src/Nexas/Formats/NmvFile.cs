@@ -158,10 +158,12 @@ public sealed class NmvFile
     // Fork: formato según Majikoi Project Studio (media.py). Cabecera: u16 variante, "GraF",
     // ancho, alto, códec (byte 14, aquí BytesPerPixel).
     //   códec 3              zlib(JPEG) opaco; fondo negro = vacío.
-    //   códec 4, variante 4  sin zlib: u32 tamaño + JPEG máscara (0 opaco, 255 transparente) + JPEG color.
-    //   códec 4, variante 3  zlib: plano L ancho×alto (contorno, invertido en vertical) + JPEG color con R/B
-    //                        intercambiados; alfa = rampa del canal más brillante combinada con el plano.
-    //   códec 4, variante 0  zlib: RGBA crudo, filas alineadas a 4 píxeles.
+    //   códec 4, variante 4  sin zlib: u32 tamaño + JPEG máscara (0 transparente, 128 opaco) + JPEG color.
+    //   códec 4, variante 3  zlib: plano alfa ancho×alto (diferencias horizontales por fila, de abajo arriba)
+    //                        + JPEG color con R/B intercambiados.
+    //   códec 4, variante 0  zlib: BGRA de abajo arriba, filas alineadas a 4 píxeles, cada canal como
+    //                        diferencias horizontales por fila.
+    //   Las diferencias se dedujeron de los archivos reales (valores agrupados en 0..3 y 252..255).
     public int Variant => _bytes.Length >= 2 ? BinaryPrimitives.ReadUInt16LittleEndian(_bytes) : 0;
 
     public DecodedFrame? DecodeFrame(int index)
@@ -174,6 +176,11 @@ public sealed class NmvFile
             {
                 byte[] jpeg = Inflate(payload);
                 Image color = Jpeg(jpeg, "JPEG");
+                if (Variant == 3)
+                {
+                    color = SwapRedBlue(color);
+                }
+
                 return new DecodedFrame(color, null, jpeg);
             }
 
@@ -188,9 +195,10 @@ public sealed class NmvFile
                 Image mask = Jpeg(payload[4..(4 + maskSize)], "máscara");
                 mask.Convert(Image.Format.L8);
                 byte[] a = mask.GetData();
+                // Máscara directa en escala 0..128 (comprobado con スピード線1_H.nmv): se lleva a 0..255.
                 for (int i = 0; i < a.Length; i++)
                 {
-                    a[i] = (byte)(255 - a[i]);
+                    a[i] = (byte)Math.Min(255, a[i] * 255 / 128);
                 }
 
                 byte[] colorJpeg = payload[(4 + maskSize)..];
@@ -212,22 +220,24 @@ public sealed class NmvFile
                 byte[] rgb = color.GetData();
                 var alpha = new byte[plane];
                 int count = Math.Min(plane, rgb.Length / 3);
+                // El plano es el alfa real, guardado como diferencias horizontales por fila
+                // (suma acumulada módulo 256) y de abajo arriba.
                 for (int y = 0; y < Height; y++)
                 {
                     int auxRow = (Height - 1 - y) * Width;
+                    int sum = 0;
                     for (int x = 0; x < Width; x++)
                     {
+                        sum = (sum + raw[auxRow + x]) & 255;
                         int i = y * Width + x;
                         if (i >= count)
                         {
-                            break;
+                            continue;
                         }
 
                         int o = i * 3;
                         (rgb[o], rgb[o + 2]) = (rgb[o + 2], rgb[o]);
-                        int strength = Math.Max(rgb[o], Math.Max(rgb[o + 1], rgb[o + 2]));
-                        int ramp = strength <= 4 ? 0 : strength >= 32 ? 255 : (strength - 4) * 255 / 28;
-                        alpha[i] = (byte)Math.Max(ramp, raw[auxRow + x]);
+                        alpha[i] = (byte)sum;
                     }
                 }
 
@@ -248,10 +258,26 @@ public sealed class NmvFile
                     throw new InvalidDataException($"RGBA mide {raw.Length}, esperaba {stride * Height * 4}");
                 }
 
+                // BGRA de abajo arriba, cada canal como diferencias horizontales por fila.
                 var packed = new byte[Width * Height * 4];
                 for (int y = 0; y < Height; y++)
                 {
-                    Buffer.BlockCopy(raw, y * stride * 4, packed, y * Width * 4, Width * 4);
+                    int src = (Height - 1 - y) * stride * 4;
+                    int dst = y * Width * 4;
+                    int b = 0, g = 0, r = 0, a = 0;
+                    for (int x = 0; x < Width; x++)
+                    {
+                        int o = src + x * 4;
+                        b = (b + raw[o]) & 255;
+                        g = (g + raw[o + 1]) & 255;
+                        r = (r + raw[o + 2]) & 255;
+                        a = (a + raw[o + 3]) & 255;
+                        int d = dst + x * 4;
+                        packed[d] = (byte)r;
+                        packed[d + 1] = (byte)g;
+                        packed[d + 2] = (byte)b;
+                        packed[d + 3] = (byte)a;
+                    }
                 }
 
                 return new DecodedFrame(Image.CreateFromData(Width, Height, false, Image.Format.Rgba8, packed), null, Array.Empty<byte>());
@@ -264,6 +290,18 @@ public sealed class NmvFile
             Error = $"frame {index} (códec {BytesPerPixel}, variante {Variant}): {exception.Message}";
             return null;
         }
+    }
+
+    private static Image SwapRedBlue(Image image)
+    {
+        image.Convert(Image.Format.Rgb8);
+        byte[] rgb = image.GetData();
+        for (int o = 0; o + 2 < rgb.Length; o += 3)
+        {
+            (rgb[o], rgb[o + 2]) = (rgb[o + 2], rgb[o]);
+        }
+
+        return Image.CreateFromData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgb8, rgb);
     }
 
     private static byte[] Inflate(byte[] data)

@@ -392,6 +392,9 @@ public partial class ScenePlayer
     private sealed record LogEntry(string Name, string Text, string Voice)
     {
         public SaveData? Point { get; set; }
+
+        // Fork: color del personaje al momento de hablar (el backlog de la serie A lo usa).
+        public Color? Color { get; set; }
     }
 
     private const int BacklogJumpPoints = 200;
@@ -435,7 +438,10 @@ public partial class ScenePlayer
 
     private void RecordMessage(string name, string text, string voice)
     {
-        _backlog.Add(new LogEntry(name, text, voice));
+        _backlog.Add(new LogEntry(name, text, voice)
+        {
+            Color = AStyleText && _speakerKey.Length > 0 ? SpeakerTextColor(_speakerKey) : null,
+        });
         if (_backlog.Count > 500)
         {
             _backlog.RemoveAt(0);

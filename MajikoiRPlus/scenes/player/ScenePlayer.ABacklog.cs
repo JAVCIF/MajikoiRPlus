@@ -87,6 +87,11 @@ public partial class ScenePlayer
                 MouseFilter = MouseFilterEnum.Ignore,
             };
             StyleText(text);
+            if (entry.Color is Color speakerColor)
+            {
+                text.AddThemeColorOverride("font_color", speakerColor);
+            }
+
             float textHeight = text.GetMinimumSize().Y;
             if (textHeight <= 0)
             {
