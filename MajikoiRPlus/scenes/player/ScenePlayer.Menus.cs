@@ -2624,9 +2624,15 @@ public partial class ScenePlayer
     {
         DatTable? order = _game?.MusicMode;
         int count = order?.Rows.Count ?? 0;
+        bool aList = AMusicMode && order != null;
+        if (aList)
+        {
+            BuildAMusicList(menu, order!, count);
+        }
+
         ExtraGrid grid = ListGrid(282);
-        int perPage = grid.PerPage;
-        int pages = (count + perPage - 1) / perPage;
+        int perPage = aList ? 0 : grid.PerPage;
+        int pages = (count + Math.Max(1, perPage) - 1) / Math.Max(1, perPage);
         for (int i = 0; i < perPage; i++)
         {
             int index = _extraPage * perPage + i;
@@ -2668,9 +2674,16 @@ public partial class ScenePlayer
         RowButton(bar, UiRow(70), Vector2.Zero, () => StepMusic(-1));
         RowButton(bar, UiRow(71), Vector2.Zero, () => PlayMusicTrack(Math.Max(0, _musicTrack)));
         RowButton(bar, UiRow(72), Vector2.Zero, () => StepMusic(1));
-        RowButton(bar, UiRow(73), Vector2.Zero, () => _bgm.Stop());
+        RowButton(bar, UiRow(73), Vector2.Zero, () =>
+        {
+            _bgm.Stop();
+            RefreshAMusicNames();
+        });
         RowButton(bar, UiRow(74), Vector2.Zero, CloseMenu);
-        PageButtons(menu, pages, ReopenExtra);
+        if (!aList)
+        {
+            PageButtons(menu, pages, ReopenExtra);
+        }
     }
 
     private void PlayMusicTrack(int index)
@@ -2684,6 +2697,7 @@ public partial class ScenePlayer
         _musicTrack = index;
         int bgm = order.Rows[index][0] is int value ? value : index;
         PlayBgm(bgm);
+        RefreshAMusicNames();
     }
 
     private void StepMusic(int step)
