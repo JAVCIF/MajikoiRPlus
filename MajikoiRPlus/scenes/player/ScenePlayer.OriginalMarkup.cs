@@ -210,6 +210,13 @@ public partial class ScenePlayer
         _autoContinue = markup.Auto;
         _continueLine = markup.Continue;
         _continueWait = markup.ContinueWait;
+        // Fork: el texto estilo serie A (A-4/A-5 con GrisaiaCustom) ya maneja @s, el texto libre y el
+        // estrechado; la etiqueta enriquecida lo taparía sin centrado ni posición (la carta de A-4).
+        if (AStyleText)
+        {
+            return;
+        }
+
         if (!markup.Styled && markup.Stops.Count == 0)
         {
             return;
