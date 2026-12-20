@@ -1113,11 +1113,8 @@ public partial class ScenePlayer : Control, INexasHost
                 return LayerFlip(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
             case 178:
                 return ScreenFadeMode(2, Int(a, 0), Int(a, 1), Int(a, 2));
-            case 84 when _seEngine:
-                return SeSceneBgm(Int(a, 0));
             case 392 when _seEngine:
-                TraceSceneRow("fn_392");
-                return BuiltinResult.Continue;
+                return SeDefaultBgm();
             case 0: case 1: case 9: case 13: case 14: case 15: case 17: case 25: case 31: case 53:
             case 55: case 56: case 74: case 75: case 84: case 85: case 104: case 105: case 106:
             case 110: case 121: case 159: case 160: case 175: case 254: case 353: case 354:
