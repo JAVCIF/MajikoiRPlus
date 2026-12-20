@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #46 (NMV 0x1000000: la espera pasa a LayerClear)";
+    private const string ForkBuild = "2026-12-20 #47 (cara de personajes sin stand en pantalla)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -91,6 +91,7 @@ public partial class ScenePlayer
     private void ShowAFace(int face)
     {
         _aFaceStand = face;
+        RememberFace(face);
         if (!AStyleText || face < 0 || _game == null)
         {
             if (_aFace != null)
@@ -145,8 +146,70 @@ public partial class ScenePlayer
             }
         }
 
-        Trace($"## cara automática {voice.Groups[1].Value}: {(found >= 0 ? found.ToString() : "su stand no está en pantalla")}");
+        string source = "stand en pantalla";
+        if (found < 0 && _lastFaceByVoice.TryGetValue(key, out int last))
+        {
+            // Personajes sin stand en escena (108IS en los avances, etc.): la última cara que usó.
+            found = last;
+            source = "última cara usada";
+        }
+
+        if (found < 0)
+        {
+            found = DefaultFace(key);
+            source = "cara base de Stand.dat";
+        }
+
+        Trace($"## cara automática {voice.Groups[1].Value}: {(found >= 0 ? $"{found} ({source})" : "sin cara en Stand.dat")}");
         return found;
+    }
+
+    // Personaje (_S099_) -> última fila de Stand.dat que se usó como cara para él.
+    private readonly System.Collections.Generic.Dictionary<string, int> _lastFaceByVoice = new(StringComparer.OrdinalIgnoreCase);
+
+    private void RememberFace(int standId)
+    {
+        if (standId < 0 || _game?.Stands == null || standId >= _game.Stands.Rows.Count)
+        {
+            return;
+        }
+
+        Match character = Regex.Match(_game.Stands.Rows[standId][2]?.ToString() ?? "", @"_(S\d{3})_");
+        if (character.Success)
+        {
+            _lastFaceByVoice["_" + character.Groups[1].Value + "_"] = standId;
+        }
+    }
+
+    // Primera fila de Stand.dat con cara de ese personaje; si hay, la de expresión neutra (_000_N).
+    private int DefaultFace(string key)
+    {
+        if (_game?.Stands == null)
+        {
+            return -1;
+        }
+
+        int first = -1;
+        for (int i = 0; i < _game.Stands.Rows.Count; i++)
+        {
+            string face = _game.Stands.Rows[i][2]?.ToString() ?? "";
+            if (!face.Contains(key, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (face.Contains("_000_N", StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+
+            if (first < 0)
+            {
+                first = i;
+            }
+        }
+
+        return first;
     }
 
     private void UpdateAFace(bool windowVisible)
