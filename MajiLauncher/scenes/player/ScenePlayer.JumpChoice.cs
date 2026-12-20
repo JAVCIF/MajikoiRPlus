@@ -22,6 +22,13 @@ public partial class ScenePlayer
             return;
         }
 
+        // Like the original: if the current line is unread, the jump does not start (notice only).
+        if (_waitingClick && !_system.Read.Contains(_currentReadKey))
+        {
+            Notice("未読文はジャンプできません");
+            return;
+        }
+
         SetAutoMode(false);
         SetSkipMode(false);
         _jumpToChoice = true;

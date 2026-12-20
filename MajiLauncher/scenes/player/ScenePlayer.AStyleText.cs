@@ -238,15 +238,18 @@ public partial class ScenePlayer
         {
             if (archive.TryGetEntry(script, out Nexas.Pac.PacEntry entry))
             {
+                // The original is the first base archive (not Update) after the winning one, not the
+                // last in the list, which can belong to another game (A-1's Script for System.bin).
                 if (top == null)
                 {
                     top = archive;
                     topEntry = entry;
                 }
-                else
+                else if (!archive.Name.StartsWith("Update", System.StringComparison.OrdinalIgnoreCase))
                 {
                     bottom = archive;
                     bottomEntry = entry;
+                    break;
                 }
             }
         }
