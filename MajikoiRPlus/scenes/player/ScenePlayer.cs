@@ -23,6 +23,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void RestartPlayer()
     {
+        LaunchDirectory ??= _gameDirectory;
         if (!InGameWindow)
         {
             GetTree().ReloadCurrentScene();
@@ -41,6 +42,7 @@ public partial class ScenePlayer : Control, INexasHost
     private const string BootScript = "System.bin";
     private static readonly Vector2 Screen = new(800, 600);
     private static readonly Regex VoiceTag = new(@"@v([A-Za-z0-9_]+)", RegexOptions.Compiled);
+    private static readonly Regex ContinuationEnd = new(@"(@[wt][0-9]{1,4})*@k\s*$", RegexOptions.Compiled);
 
     private GameData? _game;
     private NexasVm? _vm;
@@ -280,14 +282,10 @@ public partial class ScenePlayer : Control, INexasHost
         {
             BeginGame(launch);
         }
-        else if (FileAccess.FileExists(ResumeFile) && last != null && games.Exists(game => game.Directory == last))
+        else if (last != null && games.Exists(game => game.Directory == last))
         {
             GameData.SeGame = lastSe;
             BeginGame(last);
-        }
-        else if (games.Count > 1 && !FileAccess.FileExists(RunFile) && !FileAccess.FileExists(ResumeFile))
-        {
-            ShowGamePicker(games);
         }
         else
         {
@@ -357,10 +355,25 @@ public partial class ScenePlayer : Control, INexasHost
         string? launchLanguage = LaunchLanguage;
         LaunchLanguage = null;
         bool dramaCd = GameData.DramaCdNumber(_gameDirectory) > 0;
+        if ((!_originalGame || dramaCd) && launchLanguage == LanguagePacks.Spanish && !LanguagePacks.SpanishFor(_gameDirectory))
+        {
+            launchLanguage = LanguagePacks.English;
+        }
+
         if ((!_originalGame || dramaCd) && launchLanguage != null && _system.Language != launchLanguage)
         {
             _system.Language = launchLanguage;
             SaveSystemData();
+        }
+        else if (_originalGame && !dramaCd && launchLanguage != null)
+        {
+            string wanted = launchLanguage == LanguagePacks.Spanish && LanguagePacks.SpanishFor(_gameDirectory) ? LanguagePacks.Spanish
+                : _system.Language == LanguagePacks.Spanish ? LanguagePacks.English : _system.Language;
+            if (wanted != _system.Language)
+            {
+                _system.Language = wanted;
+                SaveSystemData();
+            }
         }
 
         if (dramaCd && _system.Language is not (LanguagePacks.English or LanguagePacks.Japanese))
@@ -369,14 +382,15 @@ public partial class ScenePlayer : Control, INexasHost
             SaveSystemData();
         }
 
-        if (_originalGame || _system.Language is LanguagePacks.English or LanguagePacks.Japanese)
+        if (!_originalGame && _system.Language is not (LanguagePacks.English or LanguagePacks.Japanese or LanguagePacks.Spanish))
         {
-            StartGame();
+            _system.Language = GameIdentity.ChosenLanguage is LanguagePacks.Spanish && LanguagePacks.SpanishFor(_gameDirectory)
+                ? LanguagePacks.Spanish
+                : GameIdentity.PreferredLanguage;
+            SaveSystemData();
         }
-        else
-        {
-            ShowLanguagePicker();
-        }
+
+        StartGame();
     }
 
     private void StartGame()
@@ -531,6 +545,8 @@ public partial class ScenePlayer : Control, INexasHost
             ResetScreen();
         }
 
+        _canSkipOpening = _a5Game && label == 0 && file.Equals(BootScript, StringComparison.OrdinalIgnoreCase);
+        _skippingOpening = false;
         _vm.Load(script, file, label);
     }
 
@@ -574,6 +590,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         UpdateNmvLayers(delta);
         UpdateShakes(delta);
+        UpdateWarps(delta);
         UpdateOriginalLayers(delta);
         bool skipping = Skipping;
         if (_waitingEffects)
@@ -702,7 +719,7 @@ public partial class ScenePlayer : Control, INexasHost
 
             if (mouseButton.ButtonIndex is MouseButton.Left or MouseButton.WheelDown && _waitingClick && _typing)
             {
-                FinishTyping();
+                TypingClick();
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -783,6 +800,14 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
+        if (_typing && _typeStops.Count > 0 && !_skipMode && !_skipToChoice)
+        {
+            TypingClick();
+            return;
+        }
+
+        _messageContinues = _continueLine;
+        _continueLine = false;
         CaptureScreen();
         if (_currentReadKey.Length > 0 && _system.Read.Add(_currentReadKey))
         {
@@ -821,9 +846,12 @@ public partial class ScenePlayer : Control, INexasHost
                     SetSpeakerName(Str(a, 2));
                 }
 
-                // Fork: el primer argumento NO es un modo de ventana (arrastra valores del script).
-                // Un mensaje sin BeginMessage previo se muestra sin ventana: texto libre centrado.
+                // Fork: en A-4/A-5 el primer argumento arrastra valores del script (112 aparece también en
+                // diálogo normal); el texto en pantalla es el mensaje sin BeginMessage previo. Con el estilo
+                // serie A lo dibuja el modo de texto libre; si no, la pantalla de texto de upstream.
+                _messageKind = AStyleText ? 0 : _a4Game ? (!_messageBegun ? 112 : 0) : Int(a, 0);
                 ShowMessage(Int(a, 1), Str(a, 3), AStyleText && !_messageBegun ? FreeTextMode : 0);
+                _messageKind = 0;
                 _waitingClick = true;
                 return BuiltinResult.Wait;
             case Builtins.CloseMessage:
@@ -993,6 +1021,7 @@ public partial class ScenePlayer : Control, INexasHost
 
                 return BuiltinResult.Continue;
             case Builtins.WaitButton:
+                _canSkipOpening = _skippingOpening = false;
                 _waitingButton = true;
                 return BuiltinResult.Wait;
             case Builtins.TransitionB:
@@ -1003,7 +1032,10 @@ public partial class ScenePlayer : Control, INexasHost
                 PlayBgm(Int(a, 0));
                 return BuiltinResult.Continue;
             case Builtins.SystemVoice:
-                PlayVoice(Str(a, 0));
+                if (!_skippingOpening || vm.InstructionPointer >= vm.FindLabel(TitleLabel))
+                {
+                    PlayVoice(Str(a, 0), systemVoice: _a1Game);
+                }
                 return BuiltinResult.Continue;
             case Builtins.SystemVoiceStop:
                 _voice.Stop();
@@ -1141,7 +1173,7 @@ public partial class ScenePlayer : Control, INexasHost
                 return BuiltinResult.Return(SystemFlag(Int(a, 0)));
             case 319:
                 return LayerGlow(Int(a, 0), Int(a, 1));
-            case Builtins.PreloadImage:
+            case Builtins.FileExists:
                 // Fork: el script lo usa para comprobar si un archivo existe (p. ej. las voces de
                 // Minato Soft y del título en A-4); sin respuesta las daba por inexistentes.
                 return BuiltinResult.Return(GameFileExists(Str(a, 0)) ? 1 : 0);
@@ -1218,7 +1250,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private readonly Dictionary<(ulong, string), Tween> _effectTweens = new();
 
-    private bool Skipping => _jumpToChoice || (!SkipBlocked && (HoldSkip || _skipMode || _skipToChoice));
+    private bool Skipping => _skippingOpening || _jumpToChoice || (!SkipBlocked && (HoldSkip || _skipMode || _skipToChoice));
 
     private int _fadeMode;
 
@@ -1296,7 +1328,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private BuiltinResult WaitTime(int time)
     {
-        if (time <= 0)
+        if (time <= 0 || _skippingOpening)
         {
             return BuiltinResult.Continue;
         }
@@ -1494,6 +1526,8 @@ public partial class ScenePlayer : Control, INexasHost
         EndOriginalWait();
         _layers.Scale = Vector2.One;
         _layers.Position = Vector2.Zero;
+        ResetScreenTurn();
+        ResetWarps();
         _layers.Modulate = Colors.White;
         _flash.Color = new Color(0, 0, 0, 1);
         foreach (var shake in _shakes)
@@ -1932,6 +1966,42 @@ public partial class ScenePlayer : Control, INexasHost
         public int Character = -1;
         public readonly Queue<(Vector2 Target, double Seconds, int Mode)> Motions = new();
         public Tween? Motion;
+        public Tween? Fade;
+    }
+
+    private BuiltinResult WaitOriginalStand(int slot)
+    {
+        if (Skipping || Stand(slot) is not { } sprite)
+        {
+            return BuiltinResult.Continue;
+        }
+
+        StandInfo info = Info(sprite);
+        var running = new List<Tween>();
+        foreach (Tween? tween in new[] { info.Motion, info.Fade })
+        {
+            if (tween != null && tween.IsValid() && tween.IsRunning())
+            {
+                running.Add(tween);
+            }
+        }
+
+        foreach (var (key, tween) in _effectTweens)
+        {
+            if (key.Item1 == sprite.GetInstanceId() && tween.IsValid() && tween.IsRunning())
+            {
+                running.Add(tween);
+            }
+        }
+
+        if (running.Count == 0)
+        {
+            return BuiltinResult.Continue;
+        }
+
+        _waitTweens.AddRange(running);
+        _waitingEffects = true;
+        return BuiltinResult.Wait;
     }
 
     private readonly Dictionary<Sprite2D, StandInfo> _standInfo = new();
@@ -1974,6 +2044,25 @@ public partial class ScenePlayer : Control, INexasHost
         _standIds[slot] = standId;
         if (current != null)
         {
+            if (time > 0 && !Skipping && current.Texture != picture.Value.Texture && current.Texture != null)
+            {
+                foreach (Node child in current.GetChildren())
+                {
+                    if (child is Sprite2D old && old.HasMeta("fade"))
+                    {
+                        old.QueueFree();
+                    }
+                }
+
+                var ghost = new Sprite2D { Centered = false, Texture = current.Texture, Offset = current.Offset };
+                ghost.SetMeta("fade", true);
+                current.AddChild(ghost);
+                Tween fade = ghost.CreateTween();
+                fade.TweenProperty(ghost, "modulate:a", 0f, time / 100.0);
+                fade.TweenCallback(Callable.From(ghost.QueueFree));
+                Info(current).Fade = fade;
+            }
+
             current.Texture = picture.Value.Texture;
             current.Offset = -picture.Value.Origin;
             Info(current).Character = character;
@@ -1994,7 +2083,9 @@ public partial class ScenePlayer : Control, INexasHost
         Info(sprite).Character = character;
         if (time > 0)
         {
-            sprite.CreateTween().TweenProperty(sprite, "modulate:a", 1.0f, time / 100.0);
+            Tween fadeIn = sprite.CreateTween();
+            fadeIn.TweenProperty(sprite, "modulate:a", 1.0f, time / 100.0);
+            Info(sprite).Fade = fadeIn;
         }
     }
 
@@ -2172,20 +2263,47 @@ public partial class ScenePlayer : Control, INexasHost
     {
         PrepareMessageMode(mode);
         AchievementMessage(raw);
+        bool append = _messageContinues && _window.Visible && _shownRaw.Length > 0;
+        _messageContinues = false;
+        int shownBefore = append ? TypedTotal : 0;
         Match voice = VoiceTag.Match(raw);
-        _lastVoice = voice.Success ? voice.Groups[1].Value : "";
+        if (!append || voice.Success)
+        {
+            _lastVoice = voice.Success ? voice.Groups[1].Value : "";
+        }
+
         if (voice.Success)
         {
             PlayVoice(_lastVoice);
         }
 
+        if (append)
+        {
+            raw = ContinuationEnd.Replace(_shownRaw, "") + raw;
+            if (_speaker.Length == 0)
+            {
+                _speaker = _shownName;
+                _speakerKey = _shownNameKey;
+            }
+        }
+
+        _shownRaw = raw;
         string text = NexasScript.CleanText(raw);
         _messageText.Text = text;
         _shownText = text;
         _shownName = _speaker;
         _shownNameKey = _speakerKey;
         _currentReadKey = _vm != null ? $"{_vm.ScriptName}:{_vm.InstructionPointer}" : "";
-        RecordMessage(_speaker, text, _lastVoice);
+        if (append && _backlog.Count > 0)
+        {
+            // Fork: se actualiza la entrada (conserva punto, color y tamaño @s).
+            _backlog[^1] = _backlog[^1] with { Name = _speaker, Text = text };
+        }
+        else
+        {
+            RecordMessage(_speaker, text, _lastVoice);
+        }
+
         if (_backlog.Count > 0 && AStyleText && BacklogSizeTag.Match(raw) is { Success: true } sizeTag)
         {
             _backlog[^1].TextSize = int.Parse(sizeTag.Groups[1].Value);
@@ -2202,7 +2320,7 @@ public partial class ScenePlayer : Control, INexasHost
         {
             FitAStyleLines();
         }
-        else if (!_originalGame && _system.Language == LanguagePacks.English)
+        else if (!_originalGame && _system.Language is LanguagePacks.English or LanguagePacks.Spanish)
         {
             // Fork: antes en Windows no se ajustaba nada y Godot volvía a partir las líneas
             // que el parche inglés ya trae cortadas (doble corte y desborde del cuadro).
@@ -2228,8 +2346,16 @@ public partial class ScenePlayer : Control, INexasHost
             StyleOriginalMessage(color);
         }
 
+        ApplyOriginalMarkup(raw);
+        if (shownBefore > 0)
+        {
+            _typed = Math.Min(shownBefore, TypedTotal);
+            SetTypedCharacters((int)_typed);
+        }
+
+        ApplyScreenText(raw);
         SetWindowVisible(true);
-        _clickIcon.Visible = true;
+        _clickIcon.Visible = !_screenTextActive;
         _clickFrame = 0;
         _clickTime = 0;
         ApplyMessageMode(mode, raw);
@@ -2238,7 +2364,7 @@ public partial class ScenePlayer : Control, INexasHost
         _speakerKey = "";
         SaveData? previousPoint = _lastMessagePoint;
         RememberMessagePoint();
-        if (!_restoring && !ReferenceEquals(previousPoint, _lastMessagePoint))
+        if (!append && !_restoring && !ReferenceEquals(previousPoint, _lastMessagePoint))
         {
             MarkBacklogPoint(_lastMessagePoint);
         }
@@ -2335,6 +2461,9 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void CloseMessageWindow()
     {
+        _messageContinues = false;
+        _shownRaw = "";
+        HideScreenText();
         SetWindowVisible(false);
         _messageText.Text = "";
         _nameText.Text = "";
@@ -2342,6 +2471,16 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void SetWindowVisible(bool visible)
     {
+        if (_screenText != null)
+        {
+            _screenText.Visible = visible && _screenTextActive;
+        }
+
+        if (_screenTextActive)
+        {
+            visible = false;
+        }
+
         _window.Visible = visible;
         _messageText.Visible = visible;
         _nameText.Visible = visible && _nameText.Text.Length > 0 && !_freeText;
@@ -2412,6 +2551,24 @@ public partial class ScenePlayer : Control, INexasHost
         return plate;
     }
 
+    private bool KeepPromptWindow()
+    {
+        if (!_originalGame || _vm == null || _window.Visible || _backlog.Count == 0 ||
+            !System.IO.Path.GetFileNameWithoutExtension(_vm.ScriptName).Equals("act_a_op", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        LogEntry last = _backlog[^1];
+        _nameText.Text = last.Name;
+        _messageText.Text = last.Text;
+        SetWindowVisible(true);
+        _clickIcon.Visible = false;
+        return true;
+    }
+
+    private static readonly Color PickedChoiceColor = new(1f, 0.92f, 0.3f);
+
     private BuiltinResult ShowChoices()
     {
         AchievementChoice();
@@ -2423,6 +2580,8 @@ public partial class ScenePlayer : Control, INexasHost
             child.QueueFree();
         }
 
+        string choicePoint = _vm == null ? "" : $"{System.IO.Path.GetFileNameWithoutExtension(_vm.ScriptName)}:{_vm.InstructionPointer}:";
+        bool keptWindow = KeepPromptWindow();
         float width = 560;
         if (_originalGame)
         {
@@ -2490,6 +2649,11 @@ public partial class ScenePlayer : Control, INexasHost
                 label.AddThemeFontSizeOverride("font_size", fitted);
             }
 
+            if (choicePoint.Length > 0 && _system.PickedChoices.Contains(choicePoint + picked))
+            {
+                label.AddThemeColorOverride("font_color", PickedChoiceColor);
+            }
+
             choice.AddChild(label);
             choice.MouseEntered += () => lit.Visible = true;
             choice.MouseExited += () => lit.Visible = false;
@@ -2498,7 +2662,17 @@ public partial class ScenePlayer : Control, INexasHost
                 if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
                 {
                     choice.AcceptEvent();
+                    if (choicePoint.Length > 0 && _system.PickedChoices.Add(choicePoint + picked))
+                    {
+                        MarkSystemDirty();
+                    }
+
                     _choiceBox.Visible = false;
+                    if (keptWindow)
+                    {
+                        CloseMessageWindow();
+                    }
+
                     _vm?.Resume(ScriptValue.Of(picked));
                 }
             };
@@ -2514,9 +2688,9 @@ public partial class ScenePlayer : Control, INexasHost
         return BuiltinResult.Wait;
     }
 
-    private void PlayVoice(string id)
+    private void PlayVoice(string id, bool systemVoice = false)
     {
-        if (!VoiceAllowed(id))
+        if (!systemVoice && !VoiceAllowed(id))
         {
             return;
         }
@@ -2537,6 +2711,7 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
+        _voice.Bus = systemVoice ? "SystemVoice" : "Voice";
         _voice.Stream = stream;
         _voice.Play();
     }
@@ -2606,6 +2781,11 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void FadeOut(AudioStreamPlayer player, int time)
     {
+        if (player == _bgm)
+        {
+            _bgmNumber = -1;
+        }
+
         Tween? tween = EffectTween(player, "volume_db", time);
         if (tween == null)
         {
@@ -2750,6 +2930,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void FitStage()
     {
+        if (!IsInsideTree()) return;
         Vector2 size = GetViewportRect().Size;
         if (_mobile)
         {

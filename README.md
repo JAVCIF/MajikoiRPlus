@@ -23,7 +23,7 @@ Los juegos NO están incluidos: necesitas tu propia copia legítima. Este reposi
 - Controller support.
 - Achievements for every game and the minigames.
 ![Achievements.png](Images/Achievements.png)
-- Rebuilt minigames
+- Mahjong and Kawakami Taisen require Majikoi! R for PS3. Use **Browse** to select a decrypted ISO or a folder containing the PS3 game files. The launcher reads the artwork directly without extracting it.
 ![Minigames.png](Images/Minigames.png)
 
 ## Getting started
@@ -35,3 +35,8 @@ Los juegos NO están incluidos: necesitas tu propia copia legítima. Este reposi
 2. Browse to the folder with your game installations
 ![Installation_3.png](Images/Installation_3.png)
 3. The launcher scans all subfolders and saves the games it finds. Close Settings, select a game and click **Play**.
+
+## Credits
+[Daybreak Translations](https://daybreaktl.wordpress.com/)
+
+[Majitranslations](https://majitranslations.wordpress.com/)

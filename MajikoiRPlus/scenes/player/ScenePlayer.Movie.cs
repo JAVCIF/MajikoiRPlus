@@ -51,6 +51,7 @@ void fragment() {
 
     private BuiltinResult PlayMovie(string file, int volume, bool skippable)
     {
+        if (_skippingOpening) return BuiltinResult.Continue;
         byte[]? data = _game?.ReadMovie(file);
         var probe = new Mpeg1Decoder();
         if (data == null || !probe.Open(data))
@@ -64,7 +65,7 @@ void fragment() {
         _movieHeight = probe.Height;
         _movieFps = probe.Fps > 0 ? probe.Fps : 29.97;
         _movieShown = 0;
-        _movieSkippable = skippable;
+        _movieSkippable = skippable || _canSkipOpening;
         _movieVolume = volume;
         _movieStop = false;
         _movieVideoDone = false;
@@ -250,15 +251,26 @@ void fragment() {
         }
     }
 
+    private bool _canSkipOpening, _skippingOpening;
+
+    private bool SkipOpening()
+    {
+        if (!_canSkipOpening || _menuOpen || _pauseShade != null || _waitingButton) return false;
+        _skippingOpening = true;
+        _voice.Stop();
+        if (_moviePlaying) EndMovie();
+        return true;
+    }
+
     private bool MovieInput(InputEvent @event)
     {
-        if (!_moviePlaying)
-        {
-            return false;
-        }
+        if (!_moviePlaying && !_canSkipOpening) return false;
 
         bool skip = @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } ||
                     @event is InputEventKey { Pressed: true, Keycode: Key.Enter or Key.Escape or Key.Space or Key.Ctrl };
+        if (_canSkipOpening && (skip || IsButtonA(@event) || @event is InputEventScreenTouch { Pressed: true }
+            or InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }) && SkipOpening()) return true;
+        if (!_moviePlaying) return false;
         if (skip && _movieSkippable)
         {
             EndMovie();

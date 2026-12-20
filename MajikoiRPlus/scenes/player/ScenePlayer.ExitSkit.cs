@@ -90,7 +90,7 @@ public partial class ScenePlayer
             }
         }
 
-        return "Play a character skit when exiting the game.";
+        return L("Play a character skit when exiting the game.");
     }
 
     private void AddExitSkitRows(Control page, int tab, Action reopen)

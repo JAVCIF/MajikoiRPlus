@@ -348,6 +348,20 @@ public partial class ScenePlayer
         }
     }
 
+    private readonly Dictionary<string, Dictionary<int, int>> _originalMessagePositions = new(StringComparer.OrdinalIgnoreCase);
+
+    private Dictionary<int, int> OriginalMessagePositions(string name)
+    {
+        if (_originalMessagePositions.TryGetValue(name, out var positions)) return positions;
+        positions = new Dictionary<int, int>();
+        if (_game?.LoadScript(name) is { } script)
+        {
+            foreach (var line in OriginalScripts.Messages(script)) positions[line.Ip] = line.Checkpoint;
+        }
+        _originalMessagePositions[name] = positions;
+        return positions;
+    }
+
     private void ImportOriginalProgress()
     {
         string? folder = OriginalSaveFolder();
@@ -419,12 +433,23 @@ public partial class ScenePlayer
             {
                 foreach (OgScriptEntry entry in scripts)
                 {
-                    for (int i = 0; i < entry.Executed.Length; i++)
+                    int length = entry.Executed.Length;
+                    OriginalEdition source = OriginalScripts.EditionOf(entry.Name, length);
+                    bool convert = source != OriginalEdition.Unknown && source != _game.Edition;
+                    if (_game.Edition != OriginalEdition.Unknown && OriginalScripts.IsCheckpointTable(entry.Name, length))
                     {
-                        if (entry.Executed[i] != 0)
+                        foreach (var (ip, checkpoint) in OriginalMessagePositions(entry.Name))
                         {
-                            _system.Read.Add($"{entry.Name}:{i}");
+                            int index = convert ? OriginalScripts.Translate(entry.Name, checkpoint, source, true) : checkpoint;
+                            if ((uint)index < length && entry.Executed[index] != 0) _system.Read.Add($"{entry.Name}:{ip}");
                         }
+                        continue;
+                    }
+                    for (int i = 0; i < length; i++)
+                    {
+                        if (entry.Executed[i] == 0) continue;
+                        int ip = convert ? OriginalScripts.Translate(entry.Name, i, _game.Edition) : i;
+                        if (ip >= 0) _system.Read.Add($"{entry.Name}:{ip}");
                     }
                 }
             }
@@ -528,7 +553,8 @@ public partial class ScenePlayer
                 {
                     if (!_ogScriptLengths.TryGetValue(name, out int count))
                     {
-                        count = _game.LoadScript(name)?.InstructionCount ?? 0;
+                        count = _game.Edition == OriginalEdition.Unknown ? 0 : OriginalScripts.CheckpointCount(name, _game.Edition);
+                        if (count == 0) count = _game.LoadScript(name)?.InstructionCount ?? 0;
                         _ogScriptLengths[name] = count;
                     }
 
@@ -542,10 +568,14 @@ public partial class ScenePlayer
                     scripts.Add(entry);
                 }
 
-                if (ip < entry.Executed.Length)
+                if (_game.Edition != OriginalEdition.Unknown)
                 {
-                    entry.Executed[ip] = 1;
+                    bool checkpoints = OriginalScripts.IsCheckpointTable(name, entry.Executed.Length);
+                    if (checkpoints && !OriginalMessagePositions(name).TryGetValue(ip, out ip)) continue;
+                    OriginalEdition target = OriginalScripts.EditionOf(name, entry.Executed.Length);
+                    if (target != _game.Edition) ip = OriginalScripts.Translate(name, ip, target, checkpoints);
                 }
+                if ((uint)ip < entry.Executed.Length) entry.Executed[ip] = 1;
             }
 
             WriteOgScripts(scriptPath, scripts);

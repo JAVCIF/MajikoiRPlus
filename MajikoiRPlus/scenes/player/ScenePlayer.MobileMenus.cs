@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Nexas.Formats;
+using MajikoiRPlus.Game;
 
 namespace MajikoiRPlus.Player;
 
@@ -661,9 +662,11 @@ public partial class ScenePlayer
             (MobileText("Scenes", "回想"), 4),
             (MobileText("Events", "イベント"), 8),
         };
-        for (int i = 0; i < modes.Length && !TitleGallery; i++)
+        for (int i = 0; i < modes.Length; i++)
         {
             var (text, target) = modes[i];
+            if (target == 4 && _game?.Edition == OriginalEdition.Unpatched) continue;
+            if (TitleGallery && (_game?.Edition != OriginalEdition.Patched || target is not (1 or 4))) continue;
             Button button = PhoneArtButton(PhoneRowArt(UiRow(80 + i), alternate: target != mode), text, u, target == mode);
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             button.Pressed += () =>
@@ -812,7 +815,7 @@ public partial class ScenePlayer
         for (int index = 0; index < count; index++)
         {
             var visuals = scenes!.Rows[index].OfType<int>().Where(v => v >= 0).ToList();
-            bool open = visuals.Count > 0 && (visuals.Any(VisualSeen) || ScriptArray(80, index) != 0);
+            bool open = visuals.Count > 0 && (visuals.Any(VisualSeen) || ScriptArray(_originalGame ? OgReplays : 80, index) != 0);
             object[]? visual = open ? _game?.VisualRow(visuals[0]) : null;
             PanelContainer tile = PhoneTile(grid, u, visual != null ? Thumbnail((string)visual[8]) : null, $"{index + 1:00}");
             if (open)

@@ -92,7 +92,7 @@ public partial class ScenePlayer
             return _phoneRowSheet;
         }
 
-        if (!_originalGame && _system.Language == LanguagePacks.English && SystemAtlas() is Texture2D clean)
+        if (!_originalGame && (_system.Language == LanguagePacks.English || _system.Language == LanguagePacks.Spanish && LanguagePacks.IsSGame(_gameDirectory)) && SystemAtlas() is Texture2D clean)
         {
             return _phoneRowSheet = clean;
         }

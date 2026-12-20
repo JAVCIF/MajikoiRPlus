@@ -17,9 +17,12 @@ public partial class ScenePlayer
         public Dictionary<uint, int> Globals { get; set; } = new();
         public Dictionary<uint, string> GlobalStrings { get; set; } = new();
         public HashSet<string> Read { get; set; } = new();
+        public HashSet<string> OtherRead { get; set; } = new();
+        public OriginalEdition ReadEdition { get; set; } = OriginalEdition.Unpatched;
         public HashSet<string> SeenImages { get; set; } = new();
         public HashSet<string> PlayedScripts { get; set; } = new();
         public HashSet<int> HeardBgm { get; set; } = new();
+        public HashSet<string> PickedChoices { get; set; } = new();
         public Dictionary<int, int> Config { get; set; } = new();
 
         public Dictionary<int, Dictionary<int, int>> Arrays { get; set; } = new();
@@ -65,6 +68,26 @@ public partial class ScenePlayer
 
         if (_vm != null)
         {
+            if (_game != null && _game.Edition != OriginalEdition.Unknown)
+            {
+                _system.Read = new HashSet<string>(_system.Read, StringComparer.OrdinalIgnoreCase);
+                if (_system.ReadEdition != _game.Edition)
+                {
+                    var next = new HashSet<string>(_system.OtherRead, StringComparer.OrdinalIgnoreCase);
+                    foreach (string key in _system.Read)
+                    {
+                        int colon = key.LastIndexOf(':');
+                        if (colon < 1 || !int.TryParse(key.AsSpan(colon + 1), out int ip)) continue;
+                        string name = key[..colon];
+                        int mapped = OriginalScripts.Translate(name, ip, _game.Edition);
+                        if (mapped >= 0) next.Add($"{name}:{mapped}");
+                    }
+                    _system.OtherRead = _system.Read;
+                    _system.Read = next;
+                    _system.ReadEdition = _game.Edition;
+                }
+            }
+
             foreach (var (key, value) in _system.Globals)
             {
                 _vm.Globals[key] = value;
@@ -303,29 +326,47 @@ public partial class ScenePlayer
     {
         _typing = true;
         _typed = 0;
-        _messageText.VisibleCharacters = 0;
+        SetTypedCharacters(0);
         _autoWait = 0;
     }
 
     private void FinishTyping()
     {
         _typing = false;
-        _messageText.VisibleCharacters = -1;
+        _typeStops.Clear();
+        _stopReached = false;
+        SetTypedCharacters(-1);
     }
 
     private void UpdateTextAndModes(double delta)
     {
         if (_typing)
         {
-            _typed += delta * TypeSpeed;
-            int total = _messageText.GetTotalCharacterCount();
-            if (_typed >= total)
+            UpdateTypeStop(delta);
+            if (!_stopReached)
+            {
+                _typed += delta * TypeSpeed;
+            }
+
+            int limit = TypeLimit;
+            if (_typeStops.Count == 0 && _typed >= limit)
             {
                 FinishTyping();
             }
+            else if (_typeStops.Count > 0 && _typed >= limit)
+            {
+                _typed = limit;
+                SetTypedCharacters(limit);
+                if (!_stopReached)
+                {
+                    _stopReached = true;
+                    _stopWait = 0;
+                    _clickIcon.Visible = _typeStops[0].Wait < 0;
+                }
+            }
             else
             {
-                _messageText.VisibleCharacters = (int)_typed;
+                SetTypedCharacters((int)_typed);
             }
         }
 
@@ -337,6 +378,7 @@ public partial class ScenePlayer
         bool read = _system.Read.Contains(_currentReadKey);
         if ((_skipMode || _skipToChoice) && (read || (!_skipToChoice && (!SkipReadOnly || _skipAll))))
         {
+            _messageContinues = _continueLine;
             FinishTyping();
             _autoWait += delta;
             if (_autoWait >= Math.Max(0.016, (100 - ConfigValue(RowSkipSpeed, 80)) / 400.0))
@@ -357,6 +399,22 @@ public partial class ScenePlayer
             {
                 Notice(started ? "未読文はスキップできません" : "未読文で停止しました");
             }
+        }
+
+        if (UpdateContinueLine(delta))
+        {
+            return;
+        }
+
+        if (_autoContinue && !_typing && !_voice.Playing)
+        {
+            _autoWait += delta;
+            if (_autoWait >= 0.35)
+            {
+                Advance();
+            }
+
+            return;
         }
 
         if (_autoMode && !_typing && !_voice.Playing)
@@ -441,6 +499,7 @@ public partial class ScenePlayer
         }
 
         SaveData point = entry.Point;
+        string voice = entry.Voice;
         Confirm(_originalGame ? 22 : 25, () =>
         {
             int at = _backlog.IndexOf(entry);
@@ -450,6 +509,10 @@ public partial class ScenePlayer
             }
 
             RestoreSave(point);
+            if (voice.Length > 0)
+            {
+                Callable.From(() => PlayVoice(voice)).CallDeferred();
+            }
         }, AskBacklogJump);
     }
 
@@ -523,6 +586,8 @@ public partial class ScenePlayer
         public string Text { get; set; } = "";
         public string Date { get; set; } = "";
         public string ReadKey { get; set; } = "";
+        public OriginalEdition Edition { get; set; }
+        public string OriginalLine { get; set; } = "";
         public string OgFile { get; set; } = "";
         public int[]? OgRegisters { get; set; }
         public SelectState? OgSelect { get; set; }
@@ -576,6 +641,8 @@ public partial class ScenePlayer
             Text = _shownText,
             Date = DateTime.Now.ToString("yyyy/MM/dd HH:mm"),
             ReadKey = _currentReadKey,
+            Edition = _game?.Edition ?? OriginalEdition.Unknown,
+            OriginalLine = _originalGame && !OgSelecting ? _ogLineText : "",
         };
         foreach (var (id, sprite) in _layerSprites)
         {
@@ -633,6 +700,12 @@ public partial class ScenePlayer
         if (data.OgFile.Length > 0)
         {
             RestoreOriginalSlot(data.OgFile);
+            return;
+        }
+
+        if (!PrepareOriginalSave(data))
+        {
+            IncompatibleOriginalSave();
             return;
         }
 
@@ -698,16 +771,19 @@ public partial class ScenePlayer
         _layers.Scale = new Vector2(data.CameraScaleX, data.CameraScaleY);
         _layers.Position = new Vector2(data.CameraX, data.CameraY);
         _fade.Modulate = new Color(1, 1, 1, data.Fade);
-        if (data.Bgm >= 0)
+        if (data.Bgm >= 0 && data.Bgm == _bgmNumber && _bgm.Playing)
+        {
+            EffectTween(_bgm, "volume_db", 0);
+            _bgm.VolumeDb = 0;
+        }
+        else if (data.Bgm >= 0)
         {
             PlayBgm(data.Bgm);
         }
         else
         {
             // Fork: el punto restaurado no tenía música: apagar la que estuviera sonando.
-            EffectTween(_bgm, "volume_db", 0);
-            _bgm.Stop();
-            _bgmNumber = -1;
+            FadeOut(_bgm, 0);
         }
 
         RestoreLoopSe(data.LoopSe);
@@ -728,17 +804,18 @@ public partial class ScenePlayer
         _speakerKey = data.NameKey;
         _restoring = true;
         _messageBegun = !data.FreeText;
-        ShowMessage(data.FaceStand, data.Text, data.FreeText ? FreeTextMode : 0);
-        if (data.Voice.Length > 0)
+        ShowMessage(data.FaceStand, data.OriginalLine.Length > 0 ? data.OriginalLine : data.Text, data.FreeText ? FreeTextMode : 0);
+        if (data.Voice.Length > 0 && _lastVoice != data.Voice)
         {
             _lastVoice = data.Voice;
             PlayVoice(data.Voice);
-            // Fork: el texto guardado ya va sin @v, así que la entrada del backlog quedaba sin
-            // voz (y desde el build #16 eso deja la celda vacía). Se le devuelve la voz.
-            if (_backlog.Count > 0 && _backlog[^1].Voice.Length == 0)
-            {
-                _backlog[^1] = _backlog[^1] with { Voice = data.Voice };
-            }
+        }
+
+        // Fork: el texto guardado (fuera del Majikoi original) va sin @v, así que la entrada del
+        // backlog quedaba sin voz (y la celda de voz vacía). Se le devuelve la voz.
+        if (data.Voice.Length > 0 && _backlog.Count > 0 && _backlog[^1].Voice.Length == 0)
+        {
+            _backlog[^1] = _backlog[^1] with { Voice = data.Voice };
         }
         _restoring = false;
         MarkBacklogPoint(data);
@@ -1017,14 +1094,9 @@ public partial class ScenePlayer
 
     private void HideGameUi(bool hide)
     {
-        // Fork: en texto libre (la carta, etc.) la caja sigue oculta al cerrar un menú.
-        bool shown = !hide && _waitingClick && !_windowHidden;
-        _window.Visible = shown && !_freeText;
-        _messageText.Visible = shown;
-        _nameText.Visible = shown && !_freeText && _nameText.Text.Length > 0;
-        _clickIcon.Visible = shown && !_freeText;
-        UpdateARules(shown);
-        UpdateAFace(shown);
+        // Fork: SetWindowVisible ya deja la caja oculta en texto libre (la carta, etc.).
+        SetWindowVisible(!hide && _waitingClick && !_windowHidden);
+        _clickIcon.Visible = _window.Visible;
         _quickBar.Visible = !hide && !_windowHidden;
     }
 
@@ -1585,9 +1657,7 @@ public partial class ScenePlayer
         _windowHidden = hidden;
         if (hidden)
         {
-            _window.Visible = false;
-            _messageText.Visible = false;
-            _nameText.Visible = false;
+            SetWindowVisible(false);
             _clickIcon.Visible = false;
             // Fork: como el original, ocultar también retrato, renglones y barras de botones.
             UpdateARules(false);
@@ -1598,7 +1668,7 @@ public partial class ScenePlayer
         else if (_waitingClick)
         {
             SetWindowVisible(true);
-            _clickIcon.Visible = true;
+            _clickIcon.Visible = !_screenTextActive;
         }
     }
 
@@ -2201,9 +2271,20 @@ public partial class ScenePlayer
         int title = mode switch { 1 => 91, 2 => 92, 4 => 93, _ => 94 };
         UiPicture(menu, UiAnim(title), _originalGame ? Vector2.Zero : new Vector2(10, 5));
 
-        if (TitleGallery && mode == 1)
+        if (TitleGallery && mode is 1 or 4)
         {
-            BuildCgMode(menu);
+            if (mode == 4) BuildReplayMode(menu);
+            else BuildCgMode(menu);
+            if (_game?.Edition == OriginalEdition.Patched)
+            {
+                int next = mode == 1 ? 4 : 1;
+                int row = UiRow(next == 4 ? 82 : 80);
+                RowButton(menu, row, new Vector2(320 - (int)ButtonRow(row)[0], 568), () =>
+                {
+                    _extraPage = 0;
+                    ShowExtraMode(next);
+                });
+            }
             RowButton(menu, 29, new Vector2(SystemInt(190, 505), 570), CloseMenu);
             return;
         }
@@ -2220,6 +2301,7 @@ public partial class ScenePlayer
         for (int i = 0; i < 4; i++)
         {
             int target = modes[i];
+            if (target == 4 && _game?.Edition == OriginalEdition.Unpatched) continue;
             RowButton(bar, UiRow(80 + i), Vector2.Zero, () =>
             {
                 _extraPage = 0;
@@ -2540,7 +2622,9 @@ public partial class ScenePlayer
     {
         DatTable? scenes = _game?.Scenes;
         int count = scenes?.Rows.Count ?? 0;
-        ExtraGrid grid = ThumbnailGrid(288);
+        ExtraGrid grid = _originalGame
+            ? new ExtraGrid(4, 3, new Vector2(38, 65), new Vector2(183, 164))
+            : ThumbnailGrid(288);
         int perPage = grid.PerPage;
         int pages = (count + perPage - 1) / perPage;
         for (int i = 0; i < perPage; i++)
@@ -2552,7 +2636,7 @@ public partial class ScenePlayer
             }
 
             var visuals = scenes!.Rows[index].OfType<int>().Where(v => v >= 0).ToList();
-            bool open = visuals.Any(VisualSeen) || ScriptArray(80, index) != 0;
+            bool open = visuals.Any(VisualSeen) || ScriptArray(_originalGame ? OgReplays : 80, index) != 0;
             Vector2 at = grid.At(i, columnFirst: false);
             if (!open || visuals.Count == 0)
             {
@@ -2637,6 +2721,14 @@ public partial class ScenePlayer
         CloseAllMenus();
         _extraMode = mode;
         _bgm.Stop();
+        if (_originalGame && mode == 4)
+        {
+            ResetScreen();
+            ResetOriginalScreen();
+            LoadScript(file, entry);
+            return;
+        }
+
         LoadScript(file, 0);
         _vm?.SetInt(297, entry);
     }
@@ -2651,6 +2743,12 @@ public partial class ScenePlayer
         if (IsSystemScript(nextScript))
         {
             return false;
+        }
+
+        if (_originalGame && _extraMode == 4)
+        {
+            Callable.From(() => LoadScript("System.bin", 14)).CallDeferred();
+            return true;
         }
 
         string modeScript = _extraMode == 4 ? "ReplayMode.bin" : "EventMode.bin";

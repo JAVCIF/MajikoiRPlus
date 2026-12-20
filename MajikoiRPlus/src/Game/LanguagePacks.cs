@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using Godot;
@@ -9,6 +10,59 @@ public static class LanguagePacks
 {
     public const string English = "en";
     public const string Japanese = "ja";
+    public const string Spanish = "es";
+
+    private const string SpanishFolder = "original/es";
+
+    private static readonly string[] SpanishArchives = { "Update", "Update2", "Update3", "Update4", "Update5" };
+
+    private static readonly Dictionary<char, char> SpanishLetters = new()
+    {
+        ['ｧ'] = 'á', ['ｨ'] = 'í', ['ｩ'] = 'ú', ['ｪ'] = 'é', ['ｫ'] = 'ó', ['ｯ'] = 'ü',
+        ['ｱ'] = 'Á', ['ｲ'] = 'Í', ['ｳ'] = 'Ú', ['ｴ'] = 'É', ['ｵ'] = 'Ó', ['ﾂ'] = 'Ü',
+        ['ﾃ'] = 'ñ', ['ﾆ'] = 'Ñ', ['ｷ'] = '¡', ['ﾚ'] = '¿',
+    };
+
+    public static void SpanishText(List<string> strings)
+    {
+        for (int i = 0; i < strings.Count; i++)
+        {
+            string text = strings[i];
+            if (text.Any(SpanishLetters.ContainsKey))
+            {
+                strings[i] = string.Concat(text.Select(c => SpanishLetters.TryGetValue(c, out char letter) ? letter : c));
+            }
+        }
+    }
+
+    public static bool IsSGame(string? gameDirectory) =>
+        gameDirectory != null && Folder(gameDirectory) == "en" && !GameData.IsOriginalGame(gameDirectory);
+
+    public static bool SpanishFor(string? gameDirectory) =>
+        gameDirectory != null && GameData.DramaCdNumber(gameDirectory) == 0 &&
+        (GameData.IsOriginalGame(gameDirectory) ? HasSpanish : SpanishResources(gameDirectory).Length > 0);
+
+    private static string[] SpanishResources(string gameDirectory)
+    {
+        if (IsSGame(gameDirectory))
+        {
+            return Godot.FileAccess.FileExists("res://lang/es/Update4.pac") ? new[] { "en/Update2", "es/Update3", "es/Update4" } : System.Array.Empty<string>();
+        }
+
+        string folder = Folder(gameDirectory);
+        if (!folder.EndsWith("/en"))
+        {
+            return System.Array.Empty<string>();
+        }
+
+        string spanish = folder[..^2] + "es";
+        return EnglishArchivesFor(gameDirectory)
+            .Select(name => $"{spanish}/{name}")
+            .Where(resource => Godot.FileAccess.FileExists($"res://lang/{resource}.pac"))
+            .ToArray();
+    }
+
+    public static bool HasSpanish => Godot.FileAccess.FileExists($"res://lang/{SpanishFolder}/Update4.pac");
 
     public static readonly string[] EnglishArchives = { "Update2", "Update3" };
 
@@ -218,9 +272,14 @@ public static class LanguagePacks
 
     public static ICollection<string>? Skipped(string language, string gameDirectory)
     {
-        if (GameData.DramaCdNumber(gameDirectory) > 0)
+        if (GameData.DramaCdNumber(gameDirectory) > 0 || GameData.IsOriginalGame(gameDirectory))
         {
             return null;
+        }
+
+        if (language == Spanish && SpanishFor(gameDirectory))
+        {
+            return EnglishArchivesFor(gameDirectory);
         }
 
         if (GameData.IsPlusGame(gameDirectory))
@@ -259,6 +318,32 @@ public static class LanguagePacks
     {
         string folder = Folder(gameDirectory);
         var paths = new List<string>();
+        if (language == Spanish && gameDirectory != null && GameData.IsOriginalGame(gameDirectory) && GameData.DramaCdNumber(gameDirectory) == 0)
+        {
+            foreach (string name in SpanishArchives)
+            {
+                if (RealPath($"res://lang/{SpanishFolder}/{name}.pac", $"user://lang/{SpanishFolder}/{name}.pac") is string spanish)
+                {
+                    paths.Add(spanish);
+                }
+            }
+
+            return paths;
+        }
+
+        if (language == Spanish && gameDirectory != null && !GameData.IsOriginalGame(gameDirectory))
+        {
+            foreach (string resource in SpanishResources(gameDirectory))
+            {
+                if (RealPath($"res://lang/{resource}.pac", $"user://lang/{resource}.pac") is string spanish)
+                {
+                    paths.Add(spanish);
+                }
+            }
+
+            return paths;
+        }
+
         if (language != English)
         {
             return paths;

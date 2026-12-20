@@ -57,7 +57,8 @@ public partial class ScenePlayer
 
     private bool OriginalVoiceAllowed(string voice)
     {
-        if (voice.Length < 4 || !int.TryParse(voice.AsSpan(0, 4), out int character) ||
+        int start = voice.Length == 9 && char.IsAsciiLetter(voice[0]) ? 1 : 0;
+        if (voice.Length < 4 || !int.TryParse(voice.AsSpan(start, 4), out int character) ||
             _game?.Characters == null || character < 0 || character >= _game.Characters.Rows.Count ||
             _game.Characters.Rows[character][2] is not int group || group < 0)
         {

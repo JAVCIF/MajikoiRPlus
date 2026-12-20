@@ -286,8 +286,15 @@ public partial class ScenePlayer
                 StandHide(Int(a, 0), Int(a, 2));
                 return BuiltinResult.Continue;
             case 316:
-                StandHide(Int(a, 0), 0);
-                return BuiltinResult.Continue;
+            case 320:
+            case 322:
+            case 324:
+                return WaitOriginalStand(Int(a, 0));
+            case 111:
+            case 115:
+            case 116:
+            case 126:
+                return WaitOriginalLayers(Int(a, 0), true);
             case 295:
                 return CallS(vm, Builtins.StandMotion, a);
             case 289:
@@ -306,6 +313,28 @@ public partial class ScenePlayer
                 return CallS(vm, Builtins.StandRotate, a);
             case 245:
                 return CallS(vm, Builtins.ScreenShake, a);
+            case 241:
+                return ScreenFadeMode(1, Int(a, 0), Int(a, 1), Int(a, 2));
+            case 242:
+                return ScreenFadeMode(2, Int(a, 0), Int(a, 1), Int(a, 2));
+            case 257:
+                return ScreenTurn(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3));
+            case 261:
+                return ScreenPan(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 4));
+            case 240:
+                return WaitScreenEffects();
+            case 248:
+                return WaveEffect(ScreenWarp(), _warpScreen!, Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4));
+            case 252:
+                return GhostEffect(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
+            case 92:
+            case 308:
+            {
+                Sprite2D? target = id == 92 ? Layer(Int(a, 0)) : Stand(Int(a, 0));
+                return WaveEffect(SpriteWarp(target), target ?? (Node)this, Int(a, 1), Int(a, 2), Int(a, 4), Int(a, 3), Int(a, 6));
+            }
+            case 304:
+                return Animate(Stand(Int(a, 0)), "rotation_degrees", (float)Int(a, 4), Int(a, 1), Int(a, 6));
             case 246:
                 return OriginalWave(true, Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4) != 0);
             case 247:
@@ -450,7 +479,7 @@ public partial class ScenePlayer
                 return BuiltinResult.Return(_layerSprites.ContainsKey(Int(a, 0)) ? 1 : 0);
 
             case >= 267 and <= 284:
-                return WaitForLayerEffectsOn(_layers);
+                return WaitScreenEffects();
 
             case 255:
                 return CallS(vm, Builtins.CameraZoom, a);
@@ -645,12 +674,10 @@ public partial class ScenePlayer
             case 18:
             case 37:
             case 145:
-            case 240:
             case 402:
             case 105:
             case 106:
             case 107:
-            case 111:
             case 33:
             case 91:
             case 0:
@@ -684,42 +711,6 @@ public partial class ScenePlayer
         }
 
         return BuiltinResult.Continue;
-    }
-
-    private void ShowGamePicker(List<(string Name, string Directory)> games)
-    {
-        var picker = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop, ZIndex = 4000 };
-        _padPicker = picker;
-        _stage.AddChild(picker);
-        picker.AddChild(new ColorRect { Size = Screen, Color = new Color(0.03f, 0.06f, 0.14f), MouseFilter = MouseFilterEnum.Ignore });
-        var title = new Label
-        {
-            Text = "Which game?",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Position = new Vector2(0, 170),
-            Size = new Vector2(800, 50),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        title.AddThemeFontOverride("font", _font);
-        title.AddThemeFontSizeOverride("font_size", 26);
-        picker.AddChild(title);
-        for (int i = 0; i < games.Count; i++)
-        {
-            int row = i / 3;
-            int inRow = Math.Min(3, games.Count - row * 3);
-            float left = (800 - (inRow * 240 + (inRow - 1) * 20)) / 2f;
-            string directory = games[i].Directory;
-            string name = games[i].Name;
-            PickerButton(picker, games[i].Name, new Vector2(left + i % 3 * 260, 250 + row * 100), () =>
-            {
-                picker.QueueFree();
-                // Fork: Special Edition, misma carpeta para A-1..A-5: el número sale del nombre.
-                MajikoiRPlus.Game.GameData.SeGame = MajikoiRPlus.Game.GameData.IsSpecialEdition(directory) && name.Length > 0 && name[^1] is >= '1' and <= '5'
-                    ? name[^1] - '0'
-                    : 0;
-                BeginGame(directory);
-            });
-        }
     }
 
     private void ShowOriginalLauncher()

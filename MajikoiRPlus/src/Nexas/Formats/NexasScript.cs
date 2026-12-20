@@ -411,7 +411,13 @@ public sealed class NexasScript
                     continue;
                 }
 
-                if (code is 's' or 't' or 'w' or 'm')
+                if (code is 'a' or 'e')
+                {
+                    i += 2;
+                    continue;
+                }
+
+                if (code is 's' or 't' or 'w' or 'm' or 'i')
                 {
                     int j = i + 2;
                     while (j < text.Length && j < i + 6 && char.IsAsciiDigit(text[j]))
@@ -421,12 +427,18 @@ public sealed class NexasScript
 
                     if (j > i + 2)
                     {
+                        if (code == 's' && j - i == 6 && text[(i + 2)..j] == "4040" && j < text.Length && text[j] is 'ｲ' or 'ｩ')
+                        {
+                            output.Append(text[j] == 'ｲ' ? '♪' : '♥');
+                            j++;
+                        }
+
                         i = j;
                         continue;
                     }
                 }
 
-                if (code is 'h' or 'v')
+                if (code is 'h' or 'v' or 'H')
                 {
                     int j = i + 2;
                     while (j < text.Length && IsIdChar(text[j]))

@@ -8,6 +8,7 @@ using MajikoiRPlus.Game;
 using MajikoiRPlus.CardBattle;
 using MajikoiRPlus.Mahjong;
 using MajikoiRPlus.Player;
+using MajikoiRPlus.Ryouken;
 using Nexas.Formats;
 using Nexas.Pac;
 
@@ -93,8 +94,11 @@ public partial class GameLauncher : Control
     private AudioStreamPlayer _hoverSound = null!;
     private AudioStreamPlayer _startSound = null!;
     private AudioStreamPlayer _denySound = null!;
-    private Button _english = null!;
-    private Button _japanese = null!;
+    private OptionButton _language = null!;
+    private static readonly (string Code, string Name)[] LauncherLanguages =
+    {
+        (LanguagePacks.English, "English"), (LanguagePacks.Japanese, "日本語"), (LanguagePacks.Spanish, "Español"),
+    };
     private Control? _settings;
     private Button _cog = null!;
     private Button _credits = null!;
@@ -420,7 +424,7 @@ public partial class GameLauncher : Control
         });
         _entries.Add(new Entry
         {
-            Title = "Majikoi! S", TitleJa = "まじこい！Ｓ", Game = GameId.S, Find = GameData.FindSDirectory, ArtArchive = "Stand", ArtFile = "s050_1ba6aa_000_l.png", Subtitle = "真剣で私に恋しなさい！S", Mark = "S",
+            Title = "Majikoi! S", TitleJa = "まじこい！Ｓ", Game = GameId.S, Find = GameData.FindSDirectory, ArtArchive = "Visual", ArtFile = "ev_023_02_00.png", FaceX = 366, Subtitle = "真剣で私に恋しなさい！S", Mark = "S",
             Deep = new Color("#0c1a40"), Light = new Color("#3563c4"),
             Directory = Verified(GameId.S, GameData.FindSDirectory()),
         });
@@ -450,7 +454,7 @@ public partial class GameLauncher : Control
         });
         _entries.Add(new Entry
         {
-            Title = "Majikoi! A-5", TitleJa = "まじこい！Ａ－５", Game = GameId.A5, Find = GameData.FindA5Directory, ArtArchive = "System5", ArtFile = "chara51.png", Subtitle = "真剣で私に恋しなさい！A-5", Mark = "A5",
+            Title = "Majikoi! A-5", TitleJa = "まじこい！Ａ－５", Game = GameId.A5, Find = GameData.FindA5Directory, ArtArchive = "System5", ArtFile = "chara52.png", FaceX = 720, Subtitle = "真剣で私に恋しなさい！A-5", Mark = "A5",
             Deep = new Color("#4a2707"), Light = new Color("#d27b1c"),
             Directory = Verified(GameId.A5, GameData.FindA5Directory()),
         });
@@ -461,6 +465,26 @@ public partial class GameLauncher : Control
             ArtArchive = "System", ArtFile = "chara61.png", FaceX = 690,
             Deep = new Color("#33333f"), Light = new Color("#8b8ba3"),
             Directory = Verified(GameId.Plus, GameData.FindPlusDirectory()),
+        });
+        string? after = GameIdentity.ChosenDirectory(GameId.Ryouken);
+        if (after == null)
+        {
+            foreach (var root in _entries.Select(e => e.Directory?.GetBaseDir()).OfType<string>().Distinct())
+            {
+                string candidate = System.IO.Path.Combine(root, "Maji de Watashi ni Koishinasai! A-Ryouken Route After", RyoukenData.Title);
+                if (Verified(GameId.Ryouken, candidate) is string found)
+                {
+                    after = found;
+                    break;
+                }
+            }
+        }
+        _entries.Add(new Entry
+        {
+            Title = GameIdentity.Name(GameId.Ryouken), TitleJa = "猟犬ルートアフター", Subtitle = RyoukenData.Title, Mark = "猟",
+            Game = GameId.Ryouken, Directory = Verified(GameId.Ryouken, after), Scene = RyoukenPlayer.ScenePath,
+            ArtArchive = "arc0", ArtFile = RyoukenData.Portrait, FaceX = 327,
+            Deep = new Color("#421128"), Light = new Color("#bf354b"),
         });
     }
 
@@ -777,7 +801,7 @@ public partial class GameLauncher : Control
             }
             else
             {
-                Shadowed(panel, _latin, Vector2.Zero, entry.Title.ToUpperInvariant(), HorizontalAlignment.Left, -1, fontSize, color);
+                Shadowed(panel, _latin, Vector2.Zero, entry.Title.ToUpperInvariant(), HorizontalAlignment.Left, -1, entry.Game == GameId.Ryouken ? 21 : fontSize, color);
             }
             panel.DrawSetTransform(Vector2.Zero);
         }
@@ -796,7 +820,7 @@ public partial class GameLauncher : Control
             }
             else
             {
-                Shadowed(panel, _latin, new Vector2(left, 72), entry.Title, HorizontalAlignment.Left, width, 38, white);
+                Shadowed(panel, _latin, new Vector2(left, 72), entry.Title, HorizontalAlignment.Left, width, FitSize(_latin, entry.Title, width, 38), white);
                 if (entry.Subtitle.Length > 0)
                 {
                     Shadowed(panel, _japaneseFont, new Vector2(left, 104), entry.Subtitle, HorizontalAlignment.Left, width, FitSize(_japaneseFont, entry.Subtitle, width, 18), new Color(1, 1, 1, 0.85f * alpha));
@@ -897,6 +921,7 @@ public partial class GameLauncher : Control
                 try
                 {
                     image = LoadArt(job.Directory, job.Archive, job.File);
+                    if (job.Entry.Game == GameId.S && image != null) MaskKoyuki(image);
                 }
                 catch (Exception exception)
                 {
@@ -945,6 +970,7 @@ public partial class GameLauncher : Control
 
     private static Image? LoadArt(string directory, string archiveName, string file)
     {
+        if (archiveName == "arc0") return RyoukenPlayer.Picture(new RyoukenData(directory, true), file);
         if (archiveName is "Mahjong" or "CardBattle") return MajikoiR.Open(directory)?.Picture(file);
         string path = System.IO.Path.Combine(directory, archiveName + ".pac");
         if (!System.IO.File.Exists(path))
@@ -1024,6 +1050,37 @@ public partial class GameLauncher : Control
 
         image.Convert(Image.Format.Rgba8);
         return image;
+    }
+
+    private static void MaskKoyuki(Image image)
+    {
+        const string silhouette = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="800" height="600">
+            <path fill="white" fill-rule="evenodd" d="
+                M304 -2 C259 30 270 94 279 148 L287 211 Q271 219 274 244 L278 327
+                L275 359 Q275 373 290 382 L293 391
+                C285 495 218 573 88 563 Q126 572 173 558 Q151 576 79 578
+                Q136 586 182 558 Q259 550 295 507 L289 539 L287 563 L291 569
+                L282 579 L299 590 Q330 586 347 593 L379 587 L381 601 L491 601
+                L490 587 Q508 587 525 572 L535 569 L535 561 L550 563 L533 523
+                Q553 522 532 492 L526 482 Q538 492 558 493
+                Q648 551 757 521 Q722 529 686 528 Q723 526 767 511 L725 517
+                Q769 510 788 495 Q769 503 753 505
+                C664 518 568 475 532 425 L527 373 L531 343 Q538 340 527 303
+                C510 251 509 217 493 197 L474 185 C466 103 456 24 413 -2 Z
+                M317 421 L308 414 Q304 471 283 501 L307 480 Q309 452 317 421 Z
+                M519 404 L526 390 L532 424 Z
+                M539 457 Q594 500 651 509 Q596 505 539 457 Z
+                M221 545 Q273 512 290 476 Q274 517 221 545 Z"/>
+            </svg>
+            """;
+        using var mask = new Image();
+        if (mask.LoadSvgFromString(silhouette) != Error.Ok) return;
+        if (mask.GetSize() != image.GetSize()) mask.Resize(image.GetWidth(), image.GetHeight(), Image.Interpolation.Bilinear);
+        byte[] rgba = image.GetData(), alpha = mask.GetData();
+        for (int i = 3; i < rgba.Length; i += 4) rgba[i] = alpha[i];
+        image.SetData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, rgba);
+        image.FixAlphaEdges();
     }
 
     private static float FaceFocus(Image image)
@@ -1114,16 +1171,15 @@ public partial class GameLauncher : Control
 
     private void PlaceTopBar()
     {
-        if (_cog == null || _japanese == null || _english == null || _credits == null)
+        if (_cog == null || _language == null || _credits == null)
         {
             return;
         }
 
         float top = BarTop;
         _cog.Position = new Vector2(BandLeft + BandWidth - 46, top);
-        _japanese.Position = new Vector2(_cog.Position.X - 12 - 88, top);
-        _english.Position = new Vector2(_japanese.Position.X - 96, top);
-        _credits.Position = new Vector2(_english.Position.X - 12 - 116, top);
+        _language.Position = new Vector2(_cog.Position.X - 12 - _language.Size.X, top);
+        _credits.Position = new Vector2(_language.Position.X - 12 - 116, top);
         PlaceUpdateButton(top);
     }
 
@@ -1138,21 +1194,12 @@ public partial class GameLauncher : Control
         cog.Pressed += ShowSettings;
         _stage.AddChild(cog);
 
-        var group = new ButtonGroup();
-        _japanese = MakeButton("日本語", new Vector2(88, Height), true);
-        _japanese.ButtonGroup = group;
-        _japanese.Position = new Vector2(cog.Position.X - 12 - 88, Top);
-        _japanese.AddThemeFontOverride("font", _japaneseFont);
-        _english = MakeButton("English", new Vector2(96, Height), true);
-        _english.ButtonGroup = group;
-        _english.Position = new Vector2(_japanese.Position.X - 96, Top);
-        _english.Pressed += () => SetLanguage(LanguagePacks.English);
-        _japanese.Pressed += () => SetLanguage(LanguagePacks.Japanese);
-        _stage.AddChild(_english);
-        _stage.AddChild(_japanese);
+        _language = MakeLanguagePicker();
+        _language.Position = new Vector2(cog.Position.X - 12 - _language.Size.X, Top);
+        _stage.AddChild(_language);
 
         _credits = MakeButton("Credits", new Vector2(116, Height));
-        _credits.Position = new Vector2(_english.Position.X - 12 - 116, Top);
+        _credits.Position = new Vector2(_language.Position.X - 12 - 116, Top);
         _credits.Pressed += () => ShowCredits(quiet: false);
         _stage.AddChild(_credits);
         AddUpdateButton();
@@ -1160,11 +1207,46 @@ public partial class GameLauncher : Control
         UpdateLanguageButtons();
     }
 
+    private OptionButton MakeLanguagePicker()
+    {
+        var size = new Vector2(132, 42);
+        var picker = new OptionButton
+        {
+            CustomMinimumSize = size,
+            Size = size,
+            FocusMode = FocusModeEnum.None,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+            Alignment = HorizontalAlignment.Center,
+            FitToLongestItem = false,
+        };
+        foreach (var (_, name) in LauncherLanguages)
+        {
+            picker.AddItem(name);
+        }
+
+        picker.AddThemeStyleboxOverride("normal", Box(new Color(1, 1, 1, 0.1f), new Color(1, 1, 1, 0.45f)));
+        picker.AddThemeStyleboxOverride("hover", Box(new Color(1, 1, 1, 0.22f), new Color(1, 1, 1, 0.85f)));
+        picker.AddThemeStyleboxOverride("pressed", Box(new Color(1, 1, 1, 0.22f), Colors.White));
+        picker.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        picker.AddThemeColorOverride("font_color", Colors.White);
+        picker.AddThemeColorOverride("font_hover_color", Colors.White);
+        picker.AddThemeColorOverride("font_pressed_color", Colors.White);
+        picker.AddThemeFontOverride("font", _japaneseFont);
+        PopupMenu popup = picker.GetPopup();
+        popup.AddThemeFontOverride("font", _japaneseFont);
+        popup.AddThemeStyleboxOverride("panel", Box(new Color("#0c1a40"), new Color(1, 1, 1, 0.45f)));
+        popup.AddThemeColorOverride("font_color", Colors.White);
+        popup.AddThemeColorOverride("font_hover_color", new Color("#0c1a40"));
+        popup.AddThemeStyleboxOverride("hover", Box(new Color(1, 1, 1, 0.92f), Colors.White, 4));
+        picker.ItemSelected += index => SetLanguage(LauncherLanguages[index].Code);
+        return picker;
+    }
+
     private void SetLanguage(string language)
     {
-        if (GameIdentity.PreferredLanguage != language)
+        if (GameIdentity.ChosenLanguage != language)
         {
-            GameIdentity.PreferredLanguage = language;
+            GameIdentity.ChosenLanguage = language;
             PlaySound(_hoverSound);
         }
 
@@ -1174,8 +1256,8 @@ public partial class GameLauncher : Control
     private void UpdateLanguageButtons()
     {
         bool japanese = GameIdentity.PreferredLanguage == LanguagePacks.Japanese;
-        _japanese.SetPressedNoSignal(japanese);
-        _english.SetPressedNoSignal(!japanese);
+        string chosen = GameIdentity.ChosenLanguage;
+        _language.Select(System.Math.Max(0, System.Array.FindIndex(LauncherLanguages, entry => entry.Code == chosen)));
         bool changed = _jp != japanese;
         _jp = japanese;
         PlaceTabs();
@@ -1329,7 +1411,7 @@ public partial class GameLauncher : Control
         AddLink("https://daybreaktl.wordpress.com/tag/majikoi/");
         Gap(18);
 
-        AddText("Majikoi R+", bold, 20);
+        AddText("MajikoiRPlus", bold, 20);
         Gap(4);
         AddText("Adarec1994 / Matthew W", _latin, 17);
 
@@ -1458,7 +1540,7 @@ public partial class GameLauncher : Control
         heading.VerticalAlignment = VerticalAlignment.Center;
         folderHeader.AddChild(heading);
         Button browse = MakeButton(T("Browse…", "参照…"), new Vector2(120, 36));
-        browse.TooltipText = T("Choose a folder to scan or a Majikoi! R PS3 ISO.", "フォルダーまたはまじこい！ＲのPS3 ISOを選択します。");
+        browse.TooltipText = T("Choose a folder to scan for every Majikoi game and the Majikoi! R PS3 ISO.", "すべてのまじこいゲームとまじこい！ＲのPS3 ISOを探すフォルダーを選択します。");
         browse.Pressed += () => ChooseFolder(browse);
         folderHeader.AddChild(browse);
         column.AddChild(folderHeader);
@@ -1490,8 +1572,22 @@ public partial class GameLauncher : Control
                 ClipText = true,
                 TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
+                MouseFilter = MouseFilterEnum.Stop,
+                MouseDefaultCursorShape = CursorShape.PointingHand,
             };
             path.AddThemeFontSizeOverride("font_size", 14);
+            Entry target = entry;
+            path.MouseEntered += () => path.AddThemeColorOverride("font_color", new Color(0.55f, 0.8f, 1f));
+            path.MouseExited += () => path.RemoveThemeColorOverride("font_color");
+            path.GuiInput += @event =>
+            {
+                if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && !browse.Disabled)
+                {
+                    path.AcceptEvent();
+                    PlaySound(_hoverSound);
+                    ChooseFolder(browse, target);
+                }
+            };
             var status = new Label { CustomMinimumSize = new Vector2(150, 0), VerticalAlignment = VerticalAlignment.Center };
             status.AddThemeFontSizeOverride("font_size", 14);
             grid.AddChild(name);
@@ -1557,11 +1653,22 @@ public partial class GameLauncher : Control
                 : fullPath;
             if (entry == _ps3)
             {
-                status.Text = T("✓ Minigames", "✓ ミニゲーム");
+                status.Text = fullPath.EndsWith(".iso", StringComparison.OrdinalIgnoreCase)
+                    ? T("✓ ISO · Minigames", "✓ ISO・ミニゲーム") : T("✓ Minigames", "✓ ミニゲーム");
                 status.Modulate = new Color(0.6f, 1f, 0.75f);
                 continue;
             }
             GameIdentity.Result found = GameIdentity.Identify(entry.Directory, entry.Game);
+            if (entry.Game == GameId.Original && GameData.DramaCdNumber(entry.Directory) == 0)
+            {
+                OriginalEdition edition = OriginalScripts.Identify(entry.Directory);
+                if (edition != OriginalEdition.Unknown)
+                {
+                    status.Text = edition == OriginalEdition.Patched ? T("✓ Patched", "✓ パッチ適用済み") : T("✓ Unpatched", "✓ パッチ未適用");
+                    status.Modulate = new Color(0.6f, 1f, 0.65f);
+                    continue;
+                }
+            }
             bool chosen = GameIdentity.ChosenDirectory(entry.Game) != null;
             status.Text = (found.ByHash ? T("✓ Verified", "✓ 確認済み") : T("✓ Unknown version", "✓ 不明なバージョン"))
                 + (chosen ? T(" · chosen", "・選択") : T(" · found", "・自動検出"));
@@ -1579,15 +1686,15 @@ public partial class GameLauncher : Control
 
     private const string AllFilesPermission = "android.permission.MANAGE_EXTERNAL_STORAGE";
 
-    private void ChooseFolder(Button browse)
+    private void ChooseFolder(Button browse, Entry? only = null)
     {
         bool android = OS.HasFeature("android");
         if (android && System.Array.IndexOf(OS.GetGrantedPermissions(), AllFilesPermission) < 0)
         {
             OS.RequestPermission(AllFilesPermission);
             SettingsMessage(T(
-                "Allow \"All files access\" for Majikoi R+ in the screen that opened, then come back and tap Browse… again.",
-                "開いた画面でMajikoi R+の「すべてのファイルへのアクセス」を許可してから、もう一度「参照…」をタップしてください。"));
+                "Allow \"All files access\" for MajikoiRPlus in the screen that opened, then come back and tap Browse… again.",
+                "開いた画面でMajikoiRPlusの「すべてのファイルへのアクセス」を許可してから、もう一度「参照…」をタップしてください。"));
             return;
         }
 
@@ -1595,19 +1702,18 @@ public partial class GameLauncher : Control
         if (ios)
         {
             SettingsMessage(T(
-                "On iPhone/iPad, copy each game's folder into Files › On My iPhone › Majikoi R+ first (or with Finder on a Mac), then choose it here.",
-                "iPhone／iPadでは、先に各ゲームのフォルダーを「ファイル」アプリの「このiPhone内 › Majikoi R+」に（またはMacのFinderで）コピーしてから、ここで選んでください。"));
+                "On iPhone/iPad, copy each game's folder into Files › On My iPhone › MajikoiRPlus first (or with Finder on a Mac), then choose it here.",
+                "iPhone／iPadでは、先に各ゲームのフォルダーを「ファイル」アプリの「このiPhone内 › MajikoiRPlus」に（またはMacのFinderで）コピーしてから、ここで選んでください。"));
         }
 
         var dialog = new FileDialog
         {
-            FileMode = FileDialog.FileModeEnum.OpenAny,
-            Filters = new[] { "*.iso ; PS3 ISO" },
+            FileMode = FileDialog.FileModeEnum.OpenDir,
             Access = FileDialog.AccessEnum.Filesystem,
-            UseNativeDialog = false,
-            Title = T("Choose a folder or Majikoi! R ISO", "フォルダーまたはまじこい！ＲのISOを選択"),
+            UseNativeDialog = OperatingSystem.IsWindows(),
+            Title = only != null ? T($"Select the folder for {only.Title}", $"{only.TitleJa}のフォルダーを選択") : T("Select your Majikoi folder", "まじこいのフォルダーを選択"),
         };
-        string? initial = _lastBrowseFolder ?? GameSources.FirstOrDefault(e => e.Directory != null)?.Directory?.GetBaseDir();
+        string? initial = only?.Directory?.Replace('\\', '/').TrimEnd('/').GetBaseDir() ?? _lastBrowseFolder ?? GameSources.FirstOrDefault(e => e.Directory != null)?.Directory?.GetBaseDir();
         if (initial != null && DirAccess.DirExistsAbsolute(initial))
         {
             dialog.CurrentDir = initial;
@@ -1621,13 +1727,12 @@ public partial class GameLauncher : Control
             dialog.CurrentDir = OS.GetUserDataDir();
         }
 
-        async void Choose(string path)
+        dialog.DirSelected += async path =>
         {
+            if (dialog.IsQueuedForDeletion() || browse.Disabled) return;
             dialog.QueueFree();
-            await FolderChosen(path, browse);
-        }
-        dialog.DirSelected += Choose;
-        dialog.FileSelected += Choose;
+            await FolderChosen(path, browse, only);
+        };
         dialog.Canceled += () => dialog.QueueFree();
         AddChild(dialog);
         dialog.PopupCentered(new Vector2I(900, 600));
@@ -1635,11 +1740,13 @@ public partial class GameLauncher : Control
 
     private void OpenSaveFolder(Entry entry)
     {
-        string folder = ScenePlayer.SaveFolderFor(entry.Game, entry.Directory);
+        string folder = entry.Game == GameId.Ryouken ? ProjectSettings.GlobalizePath(RyoukenPlayer.SaveDirectory)
+            : ScenePlayer.SaveFolderFor(entry.Game, entry.Directory);
         DirAccess.MakeDirRecursiveAbsolute(folder);
         if (OS.HasFeature("mobile"))
         {
-            ChooseSaveFolder(entry, folder);
+            if (entry.Game == GameId.Ryouken) SettingsMessage(folder);
+            else ChooseSaveFolder(entry, folder);
             return;
         }
 
@@ -1657,8 +1764,8 @@ public partial class GameLauncher : Control
         {
             OS.RequestPermission(AllFilesPermission);
             SettingsMessage(T(
-                "Allow \"All files access\" for Majikoi R+ in the screen that opened, then come back and tap Saves… again.",
-                "開いた画面でMajikoi R+の「すべてのファイルへのアクセス」を許可してから、もう一度「セーブ…」をタップしてください。"));
+                "Allow \"All files access\" for MajikoiRPlus in the screen that opened, then come back and tap Saves… again.",
+                "開いた画面でMajikoiRPlusの「すべてのファイルへのアクセス」を許可してから、もう一度「セーブ…」をタップしてください。"));
             return;
         }
 
@@ -1682,12 +1789,14 @@ public partial class GameLauncher : Control
         dialog.PopupCentered(new Vector2I(900, 600));
     }
 
-    private async Task FolderChosen(string path, Button browse)
+    private async Task FolderChosen(string path, Button browse, Entry? only = null)
     {
         using var scan = new CancellationTokenSource();
         _folderScan = scan;
         browse.Disabled = true;
-        SettingsMessage(T("Searching this folder and all subfolders…", "サブフォルダーを含めてゲームを検索中…"));
+        SettingsMessage(only != null
+            ? T($"Searching this folder and all subfolders for {only.Title}…", $"サブフォルダーを含めて{only.TitleJa}を検索中…")
+            : T("Searching this folder and all subfolders…", "サブフォルダーを含めてゲームを検索中…"));
         ILookup<GameId, GameIdentity.Result> matches;
         try
         {
@@ -1705,21 +1814,37 @@ public partial class GameLauncher : Control
 
         if (scan.IsCancellationRequested || !IsInsideTree()) return;
         var updated = new List<Entry>();
+        var paths = new Dictionary<GameId, string>();
         var changed = new List<Entry>();
         bool duplicates = false;
         foreach (Entry entry in GameSources)
         {
+            if (only != null && entry != only) continue;
             var candidates = matches[entry.Game].Where(result => result.Problem == null).ToList();
             if (candidates.Count == 0) continue;
+            if (entry == _ps3 && candidates.Any(result => result.Directory.EndsWith(".iso", StringComparison.OrdinalIgnoreCase)))
+                candidates.RemoveAll(result => !result.Directory.EndsWith(".iso", StringComparison.OrdinalIgnoreCase));
             duplicates |= candidates.Count > 1;
             string directory = candidates
-                .OrderByDescending(result => result.Directory.Replace('\\', '/') == path.Replace('\\', '/'))
-                .ThenByDescending(result => result.Directory.Replace('\\', '/') == entry.Directory?.Replace('\\', '/'))
+                .OrderByDescending(result => result.Directory.Replace('\\', '/') == path.Replace('\\', '/').TrimEnd('/'))
                 .ThenByDescending(result => result.ByHash)
+                .ThenByDescending(result => result.Directory.Replace('\\', '/') == entry.Directory?.Replace('\\', '/'))
+                .ThenByDescending(result => entry.Game == GameId.Original && candidates.Count > 1 &&
+                    OriginalScripts.Identify(result.Directory) == OriginalEdition.Patched)
                 .ThenBy(result => result.Directory, StringComparer.Ordinal)
                 .First().Directory.Replace('\\', '/');
-            GameIdentity.SetChosenDirectory(entry.Game, directory);
+            paths[entry.Game] = directory;
             updated.Add(entry);
+        }
+
+        if (paths.Count > 0 && GameIdentity.SetChosenDirectories(paths) != Error.Ok)
+        {
+            SettingsMessage(T("Could not save the selected game paths.", "ゲームのパスを保存できませんでした。"));
+            return;
+        }
+        foreach (Entry entry in updated)
+        {
+            string directory = paths[entry.Game];
             if (entry == _ps3)
             {
                 entry.Directory = directory;
@@ -1752,17 +1877,22 @@ public partial class GameLauncher : Control
         }
 
         PlaySound(updated.Count > 0 ? _startSound : _denySound);
+        bool foundIso = paths.TryGetValue(GameId.MajikoiR, out var rPath) && rPath.EndsWith(".iso", StringComparison.OrdinalIgnoreCase);
         string message = updated.Count switch
         {
             0 => T("No game folders added.", "ゲームフォルダーは追加されませんでした。"),
+            1 when foundIso => T("Majikoi! R ISO loaded.", "まじこい！ＲのISOを読み込みました。"),
             1 => T($"Folder set for {updated[0].Title}.", $"{updated[0].TitleJa}のフォルダーを設定しました。"),
+            _ when foundIso => T($"Loaded {updated.Count - 1} game folders and the Majikoi! R ISO.", $"ゲームフォルダー{updated.Count - 1}件とまじこい！ＲのISOを読み込みました。"),
             _ => T($"Set {updated.Count} game folders.", $"{updated.Count}件のゲームフォルダーを設定しました。"),
         };
-        if (matches[GameId.S].Any(result => result.Problem != null))
+        if ((only == null || only.Game == GameId.S) && matches[GameId.S].Any(result => result.Problem != null))
             message += T(" Majikoi! S skipped. Check its Script.pac.", " まじこい！ＳのScript.pacを確認してください。");
         if (duplicates)
             message += T(" Multiple copies found. Browse directly to a game to change its folder.", " 複数のコピーがあります。使用するフォルダーを直接選択してください。");
-        if (matches.Count == 0)
+        if (only != null && updated.Count == 0)
+            message = T($"{only.Title} wasn't found in that folder.", $"そのフォルダーに{only.TitleJa}が見つかりませんでした。");
+        else if (matches.Count == 0)
             message = T("No Majikoi game found. Select a game folder or its parent.", "ゲームが見つかりません。ゲームフォルダーまたは親フォルダーを選択してください。");
         if (matches.Count == 0 && path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase))
             message = T("Select a readable, decrypted Majikoi! R PS3 ISO.", "復号済みのまじこい！ＲのPS3 ISOを選択してください。");
@@ -1800,8 +1930,8 @@ public partial class GameLauncher : Control
 
             string executable = OS.GetExecutablePath();
             string folder = System.IO.Path.GetDirectoryName(executable) ?? "";
-            string entry = "[Desktop Entry]\nType=Application\nName=Majikoi R+\n" +
-                           $"Exec=\"{executable}\"\nPath={folder}\nIcon=MajikoiRPlus\nTerminal=false\nCategories=Game;\nStartupWMClass=Majikoi R+\n";
+            string entry = "[Desktop Entry]\nType=Application\nName=MajikoiRPlus\n" +
+                           $"Exec=\"{executable}\"\nPath={folder}\nIcon=MajikoiRPlus\nTerminal=false\nCategories=Game;\nStartupWMClass=MajikoiRPlus\n";
             string desktop = System.IO.Path.Combine(apps, "MajikoiRPlus.desktop");
             if (!System.IO.File.Exists(desktop) || System.IO.File.ReadAllText(desktop) != entry)
             {
@@ -1868,6 +1998,7 @@ public partial class GameLauncher : Control
 
         if (entry.Scene != null)
         {
+            if (entry.Game == GameId.Ryouken) RyoukenPlayer.Directory = entry.Directory;
             StartExtra(entry, entry.Scene);
             return;
         }
@@ -1877,7 +2008,7 @@ public partial class GameLauncher : Control
             ? entry.Game - GameId.A1 + 1
             : 0;
         ScenePlayer.LaunchDirectory = entry.Directory;
-        ScenePlayer.LaunchLanguage = GameIdentity.PreferredLanguage;
+        ScenePlayer.LaunchLanguage = GameIdentity.ChosenLanguage;
         if (OS.HasFeature("mobile"))
         {
             GetTree().ChangeSceneToFile(ScenePlayer.ScenePath);

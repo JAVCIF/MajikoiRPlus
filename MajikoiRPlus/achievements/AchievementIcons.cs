@@ -31,6 +31,7 @@ internal sealed class AchievementIcons
         greys.Clear();
         archives.Clear();
         minigames = null;
+        ryoukenFolder = null;
     }
 
     public Texture2D? Get(IconLayer[]? layers, bool grey = false)
@@ -70,6 +71,20 @@ internal sealed class AchievementIcons
         return greys[layers] = ImageTexture.CreateFromImage(copy);
     }
 
+    const string RyoukenPrefix = "Ryouken/";
+
+    string? ryoukenFolder;
+
+    string? RyoukenFolder()
+    {
+        if (ryoukenFolder != null) return ryoukenFolder;
+        var candidates = new List<string?> { directory(GameId.Ryouken) };
+        foreach (GameId game in new[] { GameId.Original, GameId.S, GameId.A1, GameId.A2, GameId.A3, GameId.A4, GameId.A5, GameId.Plus })
+            if (directory(game) is string folder && Path.GetDirectoryName(folder.TrimEnd('/', '\\')) is string root)
+                candidates.Add(Path.Combine(root, "Maji de Watashi ni Koishinasai! A-Ryouken Route After", MajikoiRPlus.Ryouken.RyoukenData.Title));
+        return ryoukenFolder = candidates.FirstOrDefault(c => c != null && File.Exists(Path.Combine(c, "arc0.dat")));
+    }
+
     public bool Loaded(IconLayer[] layers) => textures.ContainsKey(layers);
 
     FileInfo? Resolve(string key)
@@ -98,6 +113,17 @@ internal sealed class AchievementIcons
         string key = "v1" + JsonSerializer.Serialize(layers);
         foreach (var layer in layers)
         {
+            if (layer.Source.StartsWith(RyoukenPrefix))
+            {
+                if (RyoukenFolder() is not string ryouken) return null;
+                sources.Add((layer, RyoukenPrefix, layer.Source[RyoukenPrefix.Length..]));
+                foreach (string arc in new[] { "arc0.dat", "arc1.dat", "arc2.dat" })
+                {
+                    var info = new FileInfo(Path.Combine(ryouken, arc));
+                    key += $"|{info.FullName}|{(info.Exists ? info.Length : 0)}";
+                }
+                continue;
+            }
             int split = layer.Source.LastIndexOf('/');
             if (split < 1 || Resolve(layer.Source[..split]) is not { Exists: true } file) return null;
             sources.Add((layer, file.FullName, layer.Source[(split + 1)..]));
@@ -116,6 +142,16 @@ internal sealed class AchievementIcons
         canvas.Fill(new Color("efe6d5"));
         foreach (var group in sources.GroupBy(s => s.Archive))
         {
+            if (group.Key == RyoukenPrefix)
+            {
+                var data = new MajikoiRPlus.Ryouken.RyoukenData(RyoukenFolder()!);
+                foreach (var (layer, _, name) in group)
+                {
+                    using var picture = MajikoiRPlus.Ryouken.RyoukenPlayer.Picture(data, name);
+                    if (picture == null || !Draw(canvas, picture, layer)) return null;
+                }
+                continue;
+            }
             if (minigames != null && group.Key == Path.GetFullPath(minigames.ArtPath))
             {
                 foreach (var (layer, _, name) in group)

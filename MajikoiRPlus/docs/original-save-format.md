@@ -154,3 +154,34 @@ The tail is 1000 × `u32 0` (empty vectors, `sub_40E5A0`), `u32 0` (empty backlo
 A slot falls back to the remake's JSON when the line has no checkpoint or a nested script call is active (`0x632270` call frames of 82 ints at `0x62DFB8` are not written yet).
 
 Not written yet: `0x632164` (entry label), sound-effect channels, `0x61EA68` effect layers, `0x6322E8` transition parameters, choice strings at `0x6308B8`.
+
+## Original Steam editions
+
+The two English installs share the executable and native slot layout. The small
+`ReplaySeen.bin` placeholder has 11,187 bytes and the full script has 1,508,059.
+The launcher checks the script archive and the player checks the mounted entry.
+
+The embedded `src/Game/OriginalPositions.json` maps script names to three arrays.
+The first contains the unpatched and patched instruction counts followed by
+the unpatched and patched checkpoint counts. The next two arrays describe
+checkpoint and instruction ranges respectively. Each triple gives the
+unpatched start, patched start and run length. Equal instruction counts mark
+unchanged scripts. A gap in a changed script has no established equivalent.
+
+The mapping was built from these SHA-256 hashes of `Script.pac`.
+
+| Edition | SHA-256 |
+| --- | --- |
+| Unpatched | `D6753F289927C15732602A15A09A5EF722F3C80B69BD5169E1BCF5FB9F64492C` |
+| Patched | `A2C36F6CD761E53CB2D4A1A006748B4506CCE50A5C337D5D809F62A7B5F7854E` |
+
+Dialogue was aligned in script order by voice ID or raw text. Between matching
+lines, checkpoint blocks were compared using their instructions and resolved
+strings, ignoring source line numbers. Instruction offsets carry across only
+for blocks of equal length. Native dialogue slots have no edition marker, so
+the saved message is checked against the active script before resuming.
+A position without a match requires the installation it came from.
+
+Native `Script.dat` can mix checkpoint and instruction arrays. Array length
+identifies the indexing scheme per script. The launcher keeps the existing
+length on write and stores separate read histories for the two editions.

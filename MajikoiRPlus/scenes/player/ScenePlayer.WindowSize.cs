@@ -52,7 +52,7 @@ public partial class ScenePlayer
         }
     }
 
-    private static string AspectName(Vector2I size)
+    internal static string AspectName(Vector2I size)
     {
         float ratio = (float)size.X / size.Y;
         foreach (var (w, h) in new[] { (4, 3), (16, 9), (16, 10), (21, 9), (32, 9) })
@@ -104,15 +104,16 @@ public partial class ScenePlayer
         }
     }
 
-    private static Vector2I[] WindowSizeChoices(Window host)
+    internal static Vector2I[] WindowSizeChoices(Window host, bool widescreen = false)
     {
         int monitor = host.CurrentScreen;
         Vector2I screen = DisplayServer.ScreenGetSize(monitor);
         if (screen.X <= 0 || screen.Y <= 0) screen = DefaultWindowSize;
         var choices = new HashSet<Vector2I>(WindowSizes) { screen };
+        if (widescreen) choices.UnionWith(new Vector2I[] { new(640, 360), new(960, 540) });
         if (OperatingSystem.IsWindows())
             choices.UnionWith(WindowsModes.ForScreen(DisplayServer.ScreenGetPosition(monitor) + screen / 2));
-        choices.RemoveWhere(size => size.X > screen.X || size.Y > screen.Y || size.X < 640 || size.Y < 480);
+        choices.RemoveWhere(size => size.X > screen.X || size.Y > screen.Y || size.X < 640 || size.Y < (widescreen ? 360 : 480));
         if (choices.Count == 0) choices.Add(screen);
         var sorted = new List<Vector2I>(choices);
         sorted.Sort((a, b) => a.X != b.X ? a.X.CompareTo(b.X) : a.Y.CompareTo(b.Y));
@@ -144,7 +145,7 @@ public partial class ScenePlayer
     }
 
     private static float InsertConfigBand(Control parent, TextureRect picture, float pictureTop,
-        int at = WindowSizeBandAt, int rowHeight = WindowSizeRowHeight, int rows = 1)
+        int at = WindowSizeBandAt, int rowHeight = WindowSizeRowHeight, int rows = 1, int labelLeft = 60)
     {
         if (picture.Texture is not Texture2D atlas || at > atlas.GetHeight() || at < rowHeight || atlas.GetWidth() < 610)
         {
@@ -164,9 +165,9 @@ public partial class ScenePlayer
             Slice(0, 0, width, at, 0, 0);
             for (int y = at; y < at + added; y += rowHeight)
             {
-                Slice(0, at - rowHeight, 60, rowHeight, 0, y);
-                Slice(360, at - rowHeight, 250, rowHeight - 1, 60, y);
-                Slice(60, at - 1, 250, 1, 60, y + rowHeight - 1);
+                Slice(0, at - rowHeight, labelLeft, rowHeight, 0, y);
+                Slice(labelLeft + 300, at - rowHeight, 310 - labelLeft, rowHeight - 1, labelLeft, y);
+                Slice(labelLeft, at - 1, 310 - labelLeft, 1, labelLeft, y + rowHeight - 1);
                 Slice(310, at - rowHeight, width - 310, rowHeight, 310, y);
             }
             Slice(0, at, width, height - at, 0, at + added);
