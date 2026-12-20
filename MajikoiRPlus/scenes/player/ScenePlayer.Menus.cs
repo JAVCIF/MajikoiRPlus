@@ -771,6 +771,12 @@ public partial class ScenePlayer
         _layers.Scale = new Vector2(data.CameraScaleX, data.CameraScaleY);
         _layers.Position = new Vector2(data.CameraX, data.CameraY);
         _fade.Modulate = new Color(1, 1, 1, data.Fade);
+        // Fork: diagnóstico del salto desde el backlog / carga: qué capas y velo se restauran.
+        Trace($"## restaurado: velo {data.Fade:0.00}, cámara ({data.CameraX}, {data.CameraY}) x{data.CameraScaleX:0.00}, texto libre {(data.FreeText ? "sí" : "no")}");
+        foreach (var (id, sprite) in _layerSprites)
+        {
+            Trace($"##   capa {id}: {(_layerFiles.TryGetValue(id, out var f) ? f.File : "?")} alfa {sprite.Modulate.A:0.00} z {sprite.ZIndex} visible {(sprite.Visible ? "sí" : "no")} pos {sprite.Position}");
+        }
         if (data.Bgm >= 0 && data.Bgm == _bgmNumber && _bgm.Playing)
         {
             EffectTween(_bgm, "volume_db", 0);

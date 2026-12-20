@@ -1135,7 +1135,7 @@ public partial class ScenePlayer : Control, INexasHost
                 return CameraZoom(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
             case Builtins.LayerLoadNmv:
                 LayerLoadNmv(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4));
-                return BuiltinResult.Continue;
+                return WaitForNmv(Int(a, 0), Int(a, 4));
             case Builtins.StandRotate:
                 return Animate(Stand(Int(a, 0)), "rotation_degrees", (float)Int(a, 2), Int(a, 1), Int(a, 4));
             case Builtins.PlayMovie:
@@ -1637,6 +1637,25 @@ public partial class ScenePlayer : Control, INexasHost
 
     private readonly Dictionary<int, NmvLayer> _nmvLayers = new();
 
+    // Fork: en la serie A, un NMV con 0x1000000 (p. ej. タイピング1_5.nmv, el apagado de pantalla) se
+    // reproduce una vez y el script espera a que termine; si no, el LayerClear que viene justo después
+    // lo borraba antes de verse.
+    private BuiltinResult WaitForNmv(int id, int flags)
+    {
+        if (!_a1Game || (flags & 0x1000000) == 0 || _restoring || Skipping || _jumpToChoice ||
+            !_nmvLayers.TryGetValue(id, out NmvLayer? layer))
+        {
+            return BuiltinResult.Continue;
+        }
+
+        Tween tween = layer.Sprite.CreateTween();
+        tween.TweenInterval(Math.Max(layer.File.DurationMs, 1) / 1000.0);
+        _waitTweens.Add(tween);
+        _waitingEffects = true;
+        Trace($"## nmv {id}: el script espera {layer.File.DurationMs} ms a que termine");
+        return BuiltinResult.Wait;
+    }
+
     private void LayerLoadNmv(int id, string file, int x, int y, int flags)
     {
         byte[]? bytes = _game?.Read(file);
@@ -1658,7 +1677,7 @@ public partial class ScenePlayer : Control, INexasHost
         _layerFiles[id] = (file, true, flags);
         // Fork: en la serie A (numeración de A-5 en la SE) "sin bucle" también llega como 0x4000000
         // (p. ej. タイピング1_3.nmv con 0x4000401): se reproduce una vez y se queda en el último fotograma.
-        var layer = new NmvLayer { File = nmv, Sprite = sprite, Loop = (flags & 0x4000) == 0 && (!_a1Game || (flags & 0x4000000) == 0) };
+        var layer = new NmvLayer { File = nmv, Sprite = sprite, Loop = (flags & 0x4000) == 0 && (!_a1Game || (flags & 0x5000000) == 0) };
         _nmvLayers[id] = layer;
         _traceNmvPolarity = (polarity, mean) => Trace($"## nmv {file}: brillo medio {mean}, " +
             (polarity > 0 ? "claro sobre oscuro" : "oscuro sobre claro (se dibuja en blanco)") + $", bucle {(layer.Loop ? "sí" : "no")}");
