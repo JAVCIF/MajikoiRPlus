@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #31 (rostro del que habla en las líneas sin rostro)";
+    private const string ForkBuild = "2026-12-20 #32 (rostro centrado; un renglón por línea)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -86,6 +86,7 @@ public partial class ScenePlayer
     private static Vector2 AFaceOffset = new(-10, -35);
     private Sprite2D? _aFace;
     private int _aFaceStand = -1;
+    private const float AFaceSlot = 180f;
     private readonly System.Collections.Generic.Dictionary<int, ImageTexture?> _aFaceTextures = new();
 
     private void ShowAFace(int face)
@@ -117,7 +118,10 @@ public partial class ScenePlayer
         }
 
         _aFace.Texture = texture;
-        _aFace.Position = _window.Position + AFaceOffset;
+        // Fork: el original centra el rostro en horizontal (medido con Yoichi, 179 px, y Marple, 145 px:
+        // mismo centro). AFaceOffset.X es el borde de un rostro de 180 px; Y es el borde superior.
+        float faceWidth = texture?.GetWidth() ?? AFaceSlot;
+        _aFace.Position = _window.Position + AFaceOffset + new Vector2(MathF.Round((AFaceSlot - faceWidth) / 2f), 0);
         _aFace.Visible = texture != null && _window.Visible && !_freeText;
     }
 
@@ -713,6 +717,12 @@ public partial class ScenePlayer
         {
             _aRules.Position = _window.Position;
             _aRules.Visible = windowVisible && AStyleText && !_freeText && _window.Visible;
+            // Fork: un renglón por cada línea del mensaje, como el original (antes siempre tres).
+            int lines = Math.Clamp(_messageText.Text.TrimEnd('\n').Split('\n').Length, 1, ARuleOffsets.Length);
+            for (int i = 0; i < _aRules.GetChildCount(); i++)
+            {
+                ((CanvasItem)_aRules.GetChild(i)).Visible = i / 2 < lines;
+            }
         }
     }
 
