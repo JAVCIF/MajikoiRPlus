@@ -580,17 +580,17 @@ public partial class ScenePlayer
     }
 
     // The message's @sWWHH tag: WW = glyph width and HH = height (22 is normal). Measured against the
-    // original (A-2 @s1823 and @s5050 screenshots): glyphs are HH tall and squeezed to WW wide, the line
-    // pitch follows the width (≈27 px at 18), tagged text starts 12 px higher than normal text and the
-    // first ruled line sits 24.6 × HH/22 px below it (27 for normal text).
+    // original (A-2 @s1823 and @s5050 screenshots): glyphs are HH tall and squeezed to WW wide, and the
+    // line pitch follows the width (≈27 px at 18).
     private int _aTagW, _aTagH;
-    private const float ATaggedRaise = 12f;
-    private const float ATaggedFirstRule = 24.6f;
     private bool ATagged => _aTagW > 0 && _aTagH > 0;
     private float AWidthScale => ATagged ? _aTagW / 22f : 1f;
     private float AHeightScale => ATagged ? _aTagH / 22f : 1f;
     private float APitch => ALinePitch * AWidthScale;
-    private float ATop => ATagged ? ATextTop - ATaggedRaise : ATextTop;
+    // Raise of tagged text and first ruled line, measured against the original: 12 px at 23 tall
+    // (@s1823) and none at 50 (@s5050); the ruled line sits right under the glyphs.
+    private float ATop => ATagged ? ATextTop - Math.Clamp(12f * (50 - _aTagH) / 27f, 0f, 16f) : ATextTop;
+    private float AFirstRule => ATagged ? 0.85f * 22 * AHeightScale + 5 : ALineFirstRule;
 
     private void FitAStyleLines()
     {
@@ -879,7 +879,7 @@ public partial class ScenePlayer
             // One ruled line per message line, like the original (it used to be always three).
             // With @s the ruled lines follow the message's line pitch (and there can be more than three).
             int lines = Math.Clamp(_messageText.Text.TrimEnd('\n').Split('\n').Length, 1, APitch < ALinePitch ? ARuleMax : ARuleOffsets.Length);
-            float first = ATop + (ATagged ? ATaggedFirstRule : ALineFirstRule) * AHeightScale;
+            float first = ATop + AFirstRule;
             for (int i = 0; i < _aRules.GetChildCount(); i++)
             {
                 var rule = (Control)_aRules.GetChild(i);
