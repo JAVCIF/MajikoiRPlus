@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-21 #119 (trace: caras de Stand.dat del personaje cuando la cara automática no viene de una stand)";
+    private const string ForkBuild = "2026-12-21 #120 (A-2: cara del tablero de Zhui-Zhui con su animación de atrás)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -154,6 +154,15 @@ public partial class ScenePlayer
         }
 
         string source = "stand en pantalla";
+        if (found < 0 && NmvPoseFace(key) is int pose and >= 0)
+        {
+            // Fork: Zhui-Zhui (A-2) habla sin stand y con su animación encima de la cara: con la de atrás
+            // (特殊・スイスイ号背面2.nmv, las luces del tablero) el juego pone la cara del tablero (pose 1AA2AA);
+            // con la de frente (正面), la de frente (1AA1AA).
+            found = pose;
+            source = "pose de la animación en pantalla";
+        }
+
         if (found < 0 && _lastFaceByVoice.TryGetValue(key, out int last))
         {
             // Personajes sin stand en escena (108IS en los avances, etc.): la última cara que usó.
@@ -184,6 +193,64 @@ public partial class ScenePlayer
 
         Trace($"## cara automática {voice.Groups[1].Value}: {(found >= 0 ? $"{found} ({source})" : "sin cara en Stand.dat")}");
         return found;
+    }
+
+    private int NmvPoseFace(string key)
+    {
+        if (_game?.Stands == null)
+        {
+            return -1;
+        }
+
+        // Solo si la animación es del propio personaje (Char.dat: S074 -> スイスイ号).
+        string name = int.TryParse(key.Trim('_').TrimStart('S', 's'), out int character) &&
+            _game.Characters != null && character < _game.Characters.Rows.Count
+            ? _game.Characters.Rows[character][0]?.ToString() ?? ""
+            : "";
+        if (name.Length == 0)
+        {
+            return -1;
+        }
+
+        string pose = "";
+        foreach (var (id, _) in _nmvLayers)
+        {
+            if (_leavingLayers.Contains(id) || !_layerFiles.TryGetValue(id, out var file))
+            {
+                continue;
+            }
+
+            if (!file.File.Contains(name))
+            {
+                continue;
+            }
+
+            if (file.File.Contains("背面"))
+            {
+                pose = "_1AA2AA_000_N";
+            }
+            else if (file.File.Contains("正面"))
+            {
+                pose = "_1AA1AA_000_N";
+            }
+        }
+
+        if (pose.Length == 0)
+        {
+            return -1;
+        }
+
+        string wanted = "F" + key.TrimEnd('_') + pose;
+        for (int i = 0; i < _game.Stands.Rows.Count; i++)
+        {
+            string face = _game.Stands.Rows[i].Length > 2 ? _game.Stands.Rows[i][2]?.ToString() ?? "" : "";
+            if (System.IO.Path.GetFileNameWithoutExtension(face).Equals(wanted, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private readonly System.Collections.Generic.HashSet<string> _tracedFaceLists = new(StringComparer.OrdinalIgnoreCase);
