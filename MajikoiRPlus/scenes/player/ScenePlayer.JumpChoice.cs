@@ -26,7 +26,9 @@ public partial class ScenePlayer
 
         // Como el original: con "saltar solo lo leído", si la línea actual no está leída el salto no
         // arranca (solo el aviso). Con "saltar todo" pide confirmación y salta también lo no leído.
-        if (!JumpSkipsUnread && _waitingClick && !_system.Read.Contains(_currentReadKey))
+        // Con "saltar solo lo leído" tampoco arranca entre líneas (transiciones, efectos): no se sabe si lo
+        // que sigue está leído y el salto movería la escena antes de detenerse.
+        if (!JumpSkipsUnread && (!_waitingClick || !_system.Read.Contains(_currentReadKey)))
         {
             Notice("未読文はジャンプできません");
             return;
