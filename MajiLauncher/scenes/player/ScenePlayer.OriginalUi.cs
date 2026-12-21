@@ -569,7 +569,8 @@ public partial class ScenePlayer
 
     private void AddOriginalSystemBar(Control menu, bool allowTitle = true)
     {
-        var bar = new Control { Position = new Vector2(SystemInt(190, 505), 600), MouseFilter = MouseFilterEnum.Ignore, ZIndex = 10 };
+        // In Classic the bar stays put like on Steam; in Modern it slides in on hover (upstream).
+        var bar = new Control { Position = new Vector2(SystemInt(190, 505), OgClassic ? 570 : 600), MouseFilter = MouseFilterEnum.Ignore, ZIndex = 10 };
         menu.AddChild(bar);
         UiPicture(bar, SystemInt(189, 34), Vector2.Zero);
         if (allowTitle)
@@ -590,7 +591,7 @@ public partial class ScenePlayer
 
             Vector2 mouse = menu.GetLocalMousePosition();
             bool near = mouse.Y >= 600 - 30 && mouse.X >= bar.Position.X - 10;
-            float target = _pad.Active || near ? 570 : 600;
+            float target = OgClassic || _pad.Active || near ? 570 : 600;
             bar.Position = new Vector2(bar.Position.X, Mathf.MoveToward(bar.Position.Y, target, 8));
         }
 
@@ -1091,7 +1092,8 @@ public partial class ScenePlayer
             UiPicture(list, 65, at + new Vector2(770, 26));
         }
 
-        if (save && auto && UiTexture(SystemInt(204, 43)) is { } protectedStrip)
+        // AUTO slots are always red (save and load), like on Steam, to tell them from the normal ones.
+        if (auto && UiTexture(SystemInt(204, 43)) is { } protectedStrip)
         {
             strip.Texture = protectedStrip.Texture;
         }
