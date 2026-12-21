@@ -1894,21 +1894,21 @@ public partial class ScenePlayer
         }
 
         // Move, delete and rename, when saving and loading, as in the original (rows 61-63).
-        RowButton(tabs, 61, Vector2.Zero, () =>
+        RowButton(tabs, 61, SlotToolOrigin, () =>
         {
             bool on = !_moveMode;
             ResetSlotModes();
             _moveMode = on;
             OpenSaveLoad(save, onClosed);
         }, alternate: !_moveMode);
-        RowButton(tabs, 62, Vector2.Zero, () =>
+        RowButton(tabs, 62, SlotToolOrigin, () =>
         {
             bool on = !_deleteMode;
             ResetSlotModes();
             _deleteMode = on;
             OpenSaveLoad(save, onClosed);
         }, alternate: !_deleteMode);
-        RowButton(tabs, 63, Vector2.Zero, () =>
+        RowButton(tabs, 63, SlotToolOrigin, () =>
         {
             bool on = !_renameMode;
             ResetSlotModes();
@@ -1941,6 +1941,9 @@ public partial class ScenePlayer
 
     // Slots in the save/load list: 100 normal ones, then the AUTO slots (slots 100+).
     private int SaveListTotal => 100 + AAutoSlots;
+
+    // Move/delete/rename sit right above TITLE/EXIT/BACK (x 530/610/690), as in the original; the tab bar is at x 10.
+    private static readonly Vector2 SlotToolOrigin = new(-10, 0);
 
     // Rows sit further left, as in the original, leaving a gap before the scroll column.
     private float SaveRowX => _a1Game || SStyleGame ? 4 : 15;
