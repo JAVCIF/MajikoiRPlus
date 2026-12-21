@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-21 #138 (original: vista previa solo imagen en Clásico, completa en Moderno, también en la barra rápida)";
+    private const string ForkBuild = "2026-12-21 #139 (vista previa: el diálogo se parte en hasta 3 líneas dentro del marco)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
