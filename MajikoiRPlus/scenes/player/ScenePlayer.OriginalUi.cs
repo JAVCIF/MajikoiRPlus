@@ -929,7 +929,7 @@ public partial class ScenePlayer
 
     private void OgMonoText(Control parent, string text, Vector2 baseline, Color? colour = null)
     {
-        Font font = _originalFont ?? _font;
+        Font font = OriginalTextFont;
         float half = Math.Max(1, font.GetStringSize("0", HorizontalAlignment.Left, -1, OgSlotFontSize).X);
         float scale = OgSlotCell / half;
         int cells = 0;

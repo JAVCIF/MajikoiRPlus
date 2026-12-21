@@ -1436,7 +1436,7 @@ public partial class ScenePlayer
         {
             _quickLocked = !_quickLocked;
             RefreshQuickBar();
-        }, alternate: _quickLocked ^ _a1Game); // Fork: como el panel de botones, naranja = fijado en la serie A
+        }, alternate: _quickLocked ^ (_a1Game || _originalGame)); // Fork: como el panel de botones, naranja = fijado en la serie A
         int newest = NewestSlot(200, 240);
         for (int i = 0; i < 10; i++)
         {
