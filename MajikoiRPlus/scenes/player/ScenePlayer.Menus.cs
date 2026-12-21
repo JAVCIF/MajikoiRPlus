@@ -1308,6 +1308,9 @@ public partial class ScenePlayer
         SetSkipMode(false);
         _extraMode = 0;
         SaveSystemData();
+        // Fork: el motor limpia la pantalla al volver al título; el script del título del Majikoi original
+        // no borra las capas y el calendario de Effect.bin (EF_07_A.spm, "March 3") se quedaba encima.
+        ResetScreen();
         Callable.From(() => LoadScript("System.bin", TitleLabel)).CallDeferred();
     }
 
