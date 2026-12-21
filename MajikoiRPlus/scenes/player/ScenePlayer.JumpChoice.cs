@@ -104,7 +104,7 @@ public partial class ScenePlayer
         }
 
         // La pantalla está tapada con una foto fija: se puede gastar más tiempo por fotograma y terminar antes.
-        ulong end = Time.GetTicksMsec() + 120;
+        ulong end = Time.GetTicksMsec() + 250;
         while (_jumpToChoice && Time.GetTicksMsec() < end)
         {
             // También para en una pantalla de selección (mapa, elegir con quién salir): espera un botón del script.
@@ -171,6 +171,7 @@ public partial class ScenePlayer
         _jumpToChoice = false;
         _jumpFirstClick = false;
         _stage.Visible = true;
+        BuildPendingStands();
         RenderPendingJumpMessage();
         FinishTyping();
         AudioServer.SetBusMute(0, false);

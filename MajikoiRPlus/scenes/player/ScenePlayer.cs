@@ -940,7 +940,13 @@ public partial class ScenePlayer : Control, INexasHost
                 FadeOut(_bgm, Int(a, 0));
                 return BuiltinResult.Continue;
             case Builtins.SePlay:
-                PlaySe(Int(a, 0), Str(a, 1), Int(a, 2) != 0);
+                // Durante el salto (audio silenciado) no se cargan los efectos que suenan una vez; los de bucle sí,
+                // porque pueden seguir sonando al parar.
+                if (!_jumpToChoice || Int(a, 2) != 0)
+                {
+                    PlaySe(Int(a, 0), Str(a, 1), Int(a, 2) != 0);
+                }
+
                 TrackLoopSe(Int(a, 0), Str(a, 1), Int(a, 2) != 0);
                 return BuiltinResult.Continue;
             case Builtins.SeStop:
@@ -2127,6 +2133,65 @@ public partial class ScenePlayer : Control, INexasHost
 
         // La stand está apareciendo (va hacia opaca): un guardado en ese momento la guarda opaca.
         public bool FadingIn;
+
+        // Stand pedida durante el salto a la siguiente decisión: su imagen se arma al parar.
+        public int PendingStand = -1;
+    }
+
+    // Durante el salto no se arma la imagen de cada stand (en Android era lo que más tardaba después de
+    // los mensajes): se crea la stand sin imagen y solo se arman las que quedan en pantalla al parar.
+    private void StandShowDeferred(int slot, int standId)
+    {
+        int character = _game?.StandCharacter(standId) ?? -1;
+        foreach (var (otherSlot, other) in new List<KeyValuePair<int, Sprite2D>>(_stands))
+        {
+            if (otherSlot != slot && character >= 0 && Info(other).Character == character)
+            {
+                StandHide(otherSlot, 0);
+            }
+        }
+
+        if (_stands.TryGetValue(slot, out Sprite2D? current) && Info(current).Character != character)
+        {
+            StandHide(slot, 0);
+            current = null;
+        }
+
+        _standIds[slot] = standId;
+        if (current == null)
+        {
+            current = new Sprite2D
+            {
+                Centered = false,
+                ZIndex = -2000 + slot,
+                Position = StandHome(slot),
+            };
+            _layers.AddChild(current);
+            _stands[slot] = current;
+        }
+
+        Info(current).Character = character;
+        Info(current).PendingStand = standId;
+    }
+
+    private void BuildPendingStands()
+    {
+        foreach (Sprite2D sprite in _stands.Values)
+        {
+            StandInfo info = Info(sprite);
+            if (info.PendingStand < 0)
+            {
+                continue;
+            }
+
+            if (_game?.StandTexture(info.PendingStand) is { } picture)
+            {
+                sprite.Texture = picture.Texture;
+                sprite.Offset = -picture.Origin;
+            }
+
+            info.PendingStand = -1;
+        }
     }
 
     private BuiltinResult WaitOriginalStand(int slot)
@@ -2179,6 +2244,12 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void StandShow(int slot, int standId, int time)
     {
+        if (_jumpToChoice)
+        {
+            StandShowDeferred(slot, standId);
+            return;
+        }
+
         var picture = _game?.StandTexture(standId);
         if (picture == null)
         {
