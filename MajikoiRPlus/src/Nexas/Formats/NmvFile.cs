@@ -164,6 +164,49 @@ public sealed class NmvFile
     //   códec 4, variante 0  zlib: BGRA de abajo arriba, filas alineadas a 4 píxeles, cada canal como
     //                        diferencias horizontales por fila.
     //   Las diferencias se dedujeron de los archivos reales (valores agrupados en 0..3 y 252..255).
+    private bool? _fullRangeMask;
+
+    // Fork: true si la máscara de todos los fotogramas (variante 4) llega a 250 o más; se mira una
+    // vez por archivo para que todos los fotogramas se traten igual y no parpadee.
+    private bool FullRangeMask()
+    {
+        if (_fullRangeMask is bool known)
+        {
+            return known;
+        }
+
+        bool full = Frames.Count > 0;
+        foreach (FrameInfo info in Frames)
+        {
+            try
+            {
+                byte[] payload = _bytes.AsSpan(info.Offset, info.Size).ToArray();
+                int size = BinaryPrimitives.ReadInt32LittleEndian(payload);
+                Image mask = Jpeg(payload[4..(4 + size)], "mask");
+                mask.Convert(Image.Format.L8);
+                byte peak = 0;
+                foreach (byte value in mask.GetData())
+                {
+                    peak = Math.Max(peak, value);
+                }
+
+                if (peak < 250)
+                {
+                    full = false;
+                    break;
+                }
+            }
+            catch (Exception)
+            {
+                full = false;
+                break;
+            }
+        }
+
+        _fullRangeMask = full;
+        return full;
+    }
+
     public int Variant => _bytes.Length >= 2 ? BinaryPrimitives.ReadUInt16LittleEndian(_bytes) : 0;
 
     public DecodedFrame? DecodeFrame(int index)
@@ -195,10 +238,15 @@ public sealed class NmvFile
                 Image mask = Jpeg(payload[4..(4 + maskSize)], "máscara");
                 mask.Convert(Image.Format.L8);
                 byte[] a = mask.GetData();
-                // Máscara directa en escala 0..128 (comprobado con スピード線1_H.nmv): se lleva a 0..255.
-                for (int i = 0; i < a.Length; i++)
+                // Fork: la máscara se duplica (スピード線1_H.nmv, 打撃15_H.nmv), salvo en los archivos que
+                // llegan a 255 en todos los fotogramas (la luz 日差し1左上_H.nmv de S): duplicarla lo
+                // saturaba todo y la luz salía mucho más fuerte que en el original.
+                if (!FullRangeMask())
                 {
-                    a[i] = (byte)Math.Min(255, a[i] * 255 / 128);
+                    for (int i = 0; i < a.Length; i++)
+                    {
+                        a[i] = (byte)Math.Min(255, a[i] * 255 / 128);
+                    }
                 }
 
                 byte[] colorJpeg = payload[(4 + maskSize)..];

@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #80 (selector de fuente en inglés y español; texto de prueba en S; S sin tamaño de texto)";
+    private const string ForkBuild = "2026-12-20 #81 (luz de S con su alfa real; selector de fuente también en japonés; carpeta fonts)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -840,9 +840,7 @@ public partial class ScenePlayer
     // launcher original ponía los botones de tamaño.
     private void AddFontNameRowA(Control page, Action refresh)
     {
-        string name = UseGrisaia ? ChosenFontName
-            : _game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0].Length > 163 &&
-              _game.SystemTable.Rows[0][163] is string own && own.Length > 0 ? own : "MS Gothic";
+        string name = CanPickFont ? ChosenFontName : UseGrisaia ? GrisaiaName : JapaneseDefaultName;
         var label = new Label
         {
             Text = name,

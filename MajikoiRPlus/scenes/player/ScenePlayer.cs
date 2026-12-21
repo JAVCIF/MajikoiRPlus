@@ -60,7 +60,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private bool PlusEnglish => _plusGame && _system.Language == LanguagePacks.English;
 
-    private Font MessageFont => UseGrisaia && UserFont is Font chosen ? chosen
+    private Font MessageFont => UserFont is Font chosen ? chosen
         : UseGrisaia && GrisaiaFont is Font grisaia ? grisaia
         : PlusEnglish ? _proportionalFont ??= LoadProportionalFont() : _font;
 
