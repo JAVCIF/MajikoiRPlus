@@ -52,9 +52,18 @@ void fragment() {
     private BuiltinResult PlayMovie(string file, int volume, bool skippable)
     {
         if (_skippingOpening) return BuiltinResult.Continue;
-        // Como el original: el salto a la siguiente decisión se detiene en el video (el OP) y este se ve;
-        // se puede saltar con clic y volver a saltar después.
-        if (_jumpToChoice) EndJump(false);
+        // Como el original: el salto a la siguiente decisión se detiene en el opening (OP.mpg en S y los A,
+        // Opening en el original) y este se ve; los demás videos se saltan sin verse.
+        if (_jumpToChoice)
+        {
+            string stem = System.IO.Path.GetFileNameWithoutExtension(file);
+            if (!stem.Equals("OP", StringComparison.OrdinalIgnoreCase) && !stem.Equals("Opening", StringComparison.OrdinalIgnoreCase))
+            {
+                return BuiltinResult.Continue;
+            }
+
+            EndJump(false);
+        }
         byte[]? data = _game?.ReadMovie(file);
         var probe = new Mpeg1Decoder();
         if (data == null || !probe.Open(data))
