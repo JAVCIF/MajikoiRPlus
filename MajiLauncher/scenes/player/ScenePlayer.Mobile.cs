@@ -493,25 +493,7 @@ public partial class ScenePlayer
             return;
         }
 
-        int slot = -1;
-        ulong oldest = ulong.MaxValue;
-        for (int s = 200; s < 240; s++)
-        {
-            string path = SlotPath(s, "json");
-            if (!FileAccess.FileExists(path))
-            {
-                slot = s;
-                break;
-            }
-
-            ulong modified = FileAccess.GetModifiedTime(path);
-            if (modified < oldest)
-            {
-                oldest = modified;
-                slot = s;
-            }
-        }
-
+        int slot = FirstFreeSlot();
         Image? thumbnail = TakeThumbnail();
         Confirm(18, () =>
         {
@@ -522,7 +504,7 @@ public partial class ScenePlayer
 
     private void MobileQuickLoad()
     {
-        int newest = NewestSlot(200, 240);
+        int newest = NewestSlot();
         if (newest < 0 || ReadSlot(newest) is not SaveData data)
         {
             return;

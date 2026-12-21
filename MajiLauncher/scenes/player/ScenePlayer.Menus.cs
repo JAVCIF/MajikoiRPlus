@@ -1371,6 +1371,7 @@ public partial class ScenePlayer
     private Control _quickBar = null!;
     private int _quickScroll;
     private bool _quickLocked;
+    private bool _quickStale = true;
 
     private void BuildQuickBar()
     {
@@ -1387,28 +1388,21 @@ public partial class ScenePlayer
         }
 
         UiPicture(_quickBar, UiAnim(47), Vector2.Zero);
-        RowButton(_quickBar, 14, Vector2.Zero, () =>
-        {
-            _quickScroll = Math.Max(0, _quickScroll - 10);
-            RefreshQuickBar();
-        });
-        RowButton(_quickBar, UiRow(35), Vector2.Zero, () =>
-        {
-            _quickScroll = Math.Min(30, _quickScroll + 10);
-            RefreshQuickBar();
-        });
+        RowButton(_quickBar, 14, Vector2.Zero, () => ScrollQuickBar(-1));
+        RowButton(_quickBar, UiRow(35), Vector2.Zero, () => ScrollQuickBar(1));
         RowButton(_quickBar, UiRow(36), Vector2.Zero, () =>
         {
             _quickLocked = !_quickLocked;
             RefreshQuickBar();
         }, alternate: _quickLocked ^ _a1Game); // like the button bar, orange = pinned in the A series
-        int newest = NewestSlot(200, 240);
+        int newest = NewestSlot();
+        string? folder = OriginalSaveFolder();
         for (int i = 0; i < 10; i++)
         {
-            int slot = 200 + _quickScroll + i;
+            int slot = ManualSlot(_quickScroll + i);
             object[] row = ButtonRow(15 + i);
             var at = new Vector2((int)row[0], (int)row[1]);
-            bool used = FileAccess.FileExists(SlotPath(slot, "json"));
+            bool used = SlotUsed(slot, folder);
             var cell = new Control { Position = at, Size = new Vector2(30, 50), MouseFilter = MouseFilterEnum.Stop };
             _quickBar.AddChild(cell);
 
@@ -1416,7 +1410,7 @@ public partial class ScenePlayer
 
             var number = new Control { MouseFilter = MouseFilterEnum.Ignore };
             cell.AddChild(number);
-            string digits = (slot - 199).ToString();
+            string digits = SlotNumber(slot).ToString();
             float x = 15 - (digits.Length - 1) * 4.5f;
             foreach (char digit in digits)
             {
@@ -1528,7 +1522,7 @@ public partial class ScenePlayer
         }
 
         UiPicture(info, UiAnim(83), Vector2.Zero);
-        UiLabel(info, $"QUICK {slot - 199:00}", new Vector2(0, 112), 12);
+        UiLabel(info, $"No.{SlotNumber(slot):000}", new Vector2(0, 112), 12);
         if (data != null)
         {
             UiLabel(info, data.Date, new Vector2(0, 128), 12, new Vector2(144, 16));
@@ -1548,34 +1542,21 @@ public partial class ScenePlayer
         _quickInfo = null;
     }
 
-    private static int NewestSlot(int first, int end)
-    {
-        int newest = -1;
-        ulong time = 0;
-        for (int slot = first; slot < end; slot++)
-        {
-            string path = SlotPath(slot, "json");
-            if (FileAccess.FileExists(path))
-            {
-                ulong modified = FileAccess.GetModifiedTime(path);
-                if (modified >= time)
-                {
-                    time = modified;
-                    newest = slot;
-                }
-            }
-        }
-
-        return newest;
-    }
-
     private void UpdateQuickBar(double delta)
     {
         bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen;
         _quickBar.Visible = inGame && !_windowHidden && QuickSaveBarEnabled;
         if (!inGame)
         {
+            _quickStale = true;
             return;
+        }
+
+        if (_quickStale)
+        {
+            _quickStale = false;
+            HideQuickInfo();
+            RefreshQuickBar();
         }
 
         Vector2 mouse = _stage.GetLocalMousePosition();
@@ -1815,7 +1796,9 @@ public partial class ScenePlayer
         }
 
         int first = _saveTab < 4 ? _saveTab * 25 : 100;
-        int count = _saveTab < 4 ? 25 : AAutoSlots;
+        int count = _saveTab < 3 ? 25 : _saveTab == 3 ? ManualSlotCount() - first : AAutoSlots;
+        int step = count > 25 ? 10 : 5;
+        _saveScroll = Math.Clamp(_saveScroll, 0, Math.Max(0, count - 10));
         for (int row = 0; row < 10; row++)
         {
             int index = _saveScroll + row;
@@ -1824,27 +1807,37 @@ public partial class ScenePlayer
                 break;
             }
 
-            int slot = first + index;
+            int slot = _saveTab < 4 ? ManualSlot(first + index) : first + index;
             AddSaveRow(menu, save, slot, new Vector2(15, 45 + row * 49), onClosed);
         }
 
-        UiButton(menu, 128, new Vector2(770, 45), () =>
+        void Scroll(int by)
         {
-            _saveScroll = Math.Max(0, _saveScroll - 5);
-            OpenSaveLoad(save, onClosed);
-        });
-        UiButton(menu, 129, new Vector2(770, 490), () =>
+            int to = Math.Clamp(_saveScroll + by, 0, Math.Max(0, count - 10));
+            if (to != _saveScroll)
+            {
+                _saveScroll = to;
+                OpenSaveLoad(save, onClosed);
+            }
+        }
+
+        UiButton(menu, 128, new Vector2(770, 45), () => Scroll(-step));
+        UiButton(menu, 129, new Vector2(770, 490), () => Scroll(step));
+        menu.GuiInput += @event =>
         {
-            _saveScroll = Math.Min(Math.Max(0, count - 10), _saveScroll + 5);
-            OpenSaveLoad(save, onClosed);
-        });
+            if (@event is InputEventMouseButton { Pressed: true } wheel &&
+                wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                menu.AcceptEvent();
+                Scroll(wheel.ButtonIndex == MouseButton.WheelUp ? -3 : 3);
+            }
+        };
         AddSystemBar(menu);
     }
 
     // A-series AUTO slots like the original: 20 of them, filled only by autosave (in rotation);
     // they can't be saved over or deleted, and they show red in the save menu.
     private int AAutoSlots => _a1Game ? 20 : 10;
-    private static bool IsAutoSlot(int slot) => slot >= 100 && slot < 200;
 
     private void AddSaveRow(Control menu, bool save, int slot, Vector2 position, Action? onClosed)
     {
@@ -1893,7 +1886,7 @@ public partial class ScenePlayer
                     LoadedNotice(slot);
                 });
             }
-            else if (slot >= 100)
+            else if (IsAutoSlot(slot))
             {
                 // Like the original, loading an empty slot shows a notice instead of doing nothing.
                 Notice("AUTO %d番にはセーブされていません", NoticeKind.Error, SlotNumber(slot));
@@ -1921,7 +1914,7 @@ public partial class ScenePlayer
 
     private void DrawSlotDefault(Control menu, int slot, SaveData? data, Vector2 position)
     {
-        string number = slot >= 100 ? $"AUTO {slot - 99:00}" : $"No.{slot + 1:000}";
+        string number = IsAutoSlot(slot) ? $"AUTO {SlotNumber(slot):00}" : $"No.{SlotNumber(slot):000}";
         UiLabel(menu, number, position + new Vector2(14, 16), 14);
         Image? thumbnail = data != null ? SlotThumbnail(slot) : null;
         Vector2 thumbAt = position + new Vector2(110, 7);
@@ -1954,7 +1947,7 @@ public partial class ScenePlayer
     // empty ones show « NO DATA » centred in red.
     private void DrawASlot(Control menu, int slot, SaveData? data, Vector2 position)
     {
-        Label number = SlotText(menu, slot >= 100 ? $"A{slot - 99}" : $"{slot + 1}", position + new Vector2(4, 9), 15,
+        Label number = SlotText(menu, IsAutoSlot(slot) ? $"A{SlotNumber(slot)}" : $"{SlotNumber(slot)}", position + new Vector2(4, 9), 15,
             Colors.White, new Color(0.25f, 0.2f, 0.1f), new Vector2(26, 28));
         number.HorizontalAlignment = HorizontalAlignment.Center;
         if (data == null)
