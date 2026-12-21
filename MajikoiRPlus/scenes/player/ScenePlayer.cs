@@ -2417,16 +2417,6 @@ public partial class ScenePlayer : Control, INexasHost
                 Trace($"## color de texto {_speakerKey}: {(color is Color c ? c.ToHtml(false) : "ninguno (blanco)")}");
             }
         }
-        else if (_a1Game && !_originalGame)
-        {
-            // Fork: serie A sin el estilo inglés (versión japonesa, A Plus): el texto también lleva
-            // el color del personaje, como el original; antes solo se pintaba el nombre.
-            _messageText.AddThemeColorOverride("font_color", _freeText ? Colors.White : color ?? Colors.White);
-            if (_speakerKey.Length > 0)
-            {
-                Trace($"## color de texto {_speakerKey}: {(color is Color c2 ? c2.ToHtml(false) : "ninguno (blanco)")}");
-            }
-        }
 
         if (_originalGame)
         {

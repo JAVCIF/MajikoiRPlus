@@ -868,6 +868,7 @@ public partial class ScenePlayer
             return;
         }
 
+        AutosaveBeforeOverwrite(slot);
         if (!OgSelecting && WriteOriginalSlot(slot, thumbnail))
         {
             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "json")));
@@ -1454,6 +1455,7 @@ public partial class ScenePlayer
                     Confirm(19, () =>
                     {
                         HideQuickInfo();
+                        AutosaveBeforeLoad();
                         RestoreSave(data);
                         LoadedNotice(slot);
                     }, AskQuickLoad);
@@ -1596,6 +1598,7 @@ public partial class ScenePlayer
         }
 
         _choicePoints.Add(_lastMessagePoint);
+        AutosaveAtChoice();
         if (_choicePoints.Count > 20)
         {
             _choicePoints.RemoveAt(0);
@@ -1876,6 +1879,7 @@ public partial class ScenePlayer
                 Confirm(19, () =>
                 {
                     _menuClosed = null;
+                    AutosaveBeforeLoad();
                     RestoreSave(data);
                     LoadedNotice(slot);
                 });

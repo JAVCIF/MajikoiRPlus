@@ -499,6 +499,7 @@ public partial class ScenePlayer
                     Confirm(19, () =>
                     {
                         _menuClosed = null;
+                        AutosaveBeforeLoad();
                         RestoreSave(data);
                         LoadedNotice(slot);
                     });

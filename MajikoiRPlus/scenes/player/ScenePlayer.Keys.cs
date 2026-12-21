@@ -35,6 +35,9 @@ public partial class ScenePlayer
     {
         [FuncCtrl] = FuncCtrl + 3,
         [FuncShift] = FuncShift + 2,
+        // Autoguardado: antes de cargar y antes de sobrescribir vienen desactivados en el original.
+        [163] = 164,
+        [165] = 166,
     };
 
     private int RadioValue(int first) => ConfigValue(first, RadioDefaults.GetValueOrDefault(first, first));

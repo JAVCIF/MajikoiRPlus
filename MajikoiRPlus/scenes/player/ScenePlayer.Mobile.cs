@@ -530,6 +530,7 @@ public partial class ScenePlayer
 
         Confirm(19, () =>
         {
+            AutosaveBeforeLoad();
             RestoreSave(data);
             LoadedNotice(newest);
         }, AskQuickLoad);
