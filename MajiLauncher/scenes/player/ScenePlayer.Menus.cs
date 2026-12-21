@@ -1879,7 +1879,7 @@ public partial class ScenePlayer
             RowButton(tabs, 56 + i, Vector2.Zero, () =>
             {
                 _saveTab = tab;
-                _saveScroll = 0;
+                _saveScroll = Math.Min(tab < 4 ? tab * 25 : 100, SaveListTotal - 10);
                 OpenSaveLoad(save, onClosed);
             }, alternate: false);
         }
@@ -1893,28 +1893,20 @@ public partial class ScenePlayer
             }, alternate: !_deleteMode);
         }
 
-        int first = _saveTab < 4 ? _saveTab * 25 : 100;
-        int count = _saveTab < 4 ? 25 : AAutoSlots;
+        // One list like the original (1-100, then the AUTO slots) scrolled row by row with the wheel, the
+        // arrows or by dragging the bar; the tabs only jump to the start of each block.
+        int maxTop = SaveListTotal - 10;
+        _saveScroll = Math.Clamp(_saveScroll, 0, maxTop);
+        _saveTab = _saveScroll >= 100 ? 4 : _saveScroll / 25;
         for (int row = 0; row < 10; row++)
         {
-            int index = _saveScroll + row;
-            if (index >= count)
-            {
-                break;
-            }
-
-            int slot = first + index;
+            int slot = _saveScroll + row;
             AddSaveRow(menu, save, slot, new Vector2(15, 45 + row * 49), onClosed);
         }
 
-        UiButton(menu, 128, new Vector2(770, 45), () =>
+        AddAScrollColumn(menu, _saveScroll, maxTop, 10, SaveListTotal, to =>
         {
-            _saveScroll = Math.Max(0, _saveScroll - 5);
-            OpenSaveLoad(save, onClosed);
-        });
-        UiButton(menu, 129, new Vector2(770, 490), () =>
-        {
-            _saveScroll = Math.Min(Math.Max(0, count - 10), _saveScroll + 5);
+            _saveScroll = to;
             OpenSaveLoad(save, onClosed);
         });
         AddSystemBar(menu);
@@ -1923,6 +1915,9 @@ public partial class ScenePlayer
     // A-series AUTO slots like the original: 20 of them, filled only by autosave (in rotation);
     // they can't be saved over or deleted, and they show red in the save menu.
     private int AAutoSlots => _a1Game ? 20 : 10;
+
+    // Slots in the save/load list: 100 normal ones, then the AUTO slots (slots 100+).
+    private int SaveListTotal => 100 + AAutoSlots;
     private static bool IsAutoSlot(int slot) => slot >= 100 && slot < 200;
 
     private void AddSaveRow(Control menu, bool save, int slot, Vector2 position, Action? onClosed)
