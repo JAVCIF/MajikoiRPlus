@@ -594,6 +594,9 @@ public partial class ScenePlayer
         public OriginalEdition Edition { get; set; }
         public string OriginalLine { get; set; } = "";
         public string OgFile { get; set; } = "";
+
+        // Fork: tamaño @sNN del mensaje (0 = normal); el texto guardado ya va sin la etiqueta.
+        public int TextSize { get; set; }
         public int[]? OgRegisters { get; set; }
         public SelectState? OgSelect { get; set; }
 
@@ -648,6 +651,7 @@ public partial class ScenePlayer
             ReadKey = _currentReadKey,
             Edition = _game?.Edition ?? OriginalEdition.Unknown,
             OriginalLine = _originalGame && !OgSelecting ? _ogLineText : "",
+            TextSize = _aSizeScale != 1f ? (int)Math.Round(_aSizeScale * 22) : 0,
         };
         foreach (var (id, sprite) in _layerSprites)
         {
@@ -815,7 +819,10 @@ public partial class ScenePlayer
         _speakerKey = data.NameKey;
         _restoring = true;
         _messageBegun = !data.FreeText;
-        ShowMessage(data.FaceStand, data.OriginalLine.Length > 0 ? data.OriginalLine : data.Text, data.FreeText ? FreeTextMode : 0);
+        // Fork: se vuelve a poner la etiqueta @sNN para que el mensaje restaurado salga a su tamaño.
+        string restored = data.OriginalLine.Length > 0 ? data.OriginalLine
+            : data.TextSize > 0 && !data.FreeText ? $"@s{data.TextSize:00}00" + data.Text : data.Text;
+        ShowMessage(data.FaceStand, restored, data.FreeText ? FreeTextMode : 0);
         if (data.Voice.Length > 0 && _lastVoice != data.Voice)
         {
             _lastVoice = data.Voice;
