@@ -1894,21 +1894,21 @@ public partial class ScenePlayer
         }
 
         // Fork: mover, borrar y renombrar, al guardar y al cargar, como en el original (filas 61-63).
-        RowButton(tabs, 61, Vector2.Zero, () =>
+        RowButton(tabs, 61, SlotToolOrigin, () =>
         {
             bool on = !_moveMode;
             ResetSlotModes();
             _moveMode = on;
             OpenSaveLoad(save, onClosed);
         }, alternate: !_moveMode);
-        RowButton(tabs, 62, Vector2.Zero, () =>
+        RowButton(tabs, 62, SlotToolOrigin, () =>
         {
             bool on = !_deleteMode;
             ResetSlotModes();
             _deleteMode = on;
             OpenSaveLoad(save, onClosed);
         }, alternate: !_deleteMode);
-        RowButton(tabs, 63, Vector2.Zero, () =>
+        RowButton(tabs, 63, SlotToolOrigin, () =>
         {
             bool on = !_renameMode;
             ResetSlotModes();
@@ -1941,6 +1941,9 @@ public partial class ScenePlayer
 
     // Espacios de la lista de guardar/cargar: 100 normales y luego los AUTO (los AUTO son los espacios 100+).
     private int SaveListTotal => 100 + AAutoSlots;
+
+    // Fork: mover/borrar/renombrar van alineados encima de TÍTULO/SALIR/VOLVER (x 530/610/690), como en el original; la barra de pestañas está en x 10.
+    private static readonly Vector2 SlotToolOrigin = new(-10, 0);
 
     // Fork: las filas van más a la izquierda, como en el original, para dejar aire antes de la barra de la derecha.
     private float SaveRowX => _a1Game || SStyleGame ? 4 : 15;
