@@ -51,8 +51,10 @@ void fragment() {
 
     private BuiltinResult PlayMovie(string file, int volume, bool skippable)
     {
-        // Al saltar a la siguiente decisión los videos (el OP) no se reproducen debajo de la foto.
-        if (_skippingOpening || _jumpToChoice) return BuiltinResult.Continue;
+        if (_skippingOpening) return BuiltinResult.Continue;
+        // Como el original: el salto a la siguiente decisión se detiene en el video (el OP) y este se ve;
+        // se puede saltar con clic y volver a saltar después.
+        if (_jumpToChoice) EndJump(false);
         byte[]? data = _game?.ReadMovie(file);
         var probe = new Mpeg1Decoder();
         if (data == null || !probe.Open(data))
