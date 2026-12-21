@@ -2387,7 +2387,7 @@ public partial class ScenePlayer : Control, INexasHost
             RecordMessage(_speaker, text, _lastVoice);
         }
 
-        _aSizeScale = 1f;
+        _aTagW = _aTagH = 0;
         if (AStyleText && BacklogSizeTag.Match(raw) is { Success: true } sizeTag)
         {
             int tagged = int.Parse(sizeTag.Groups[1].Value);
@@ -2396,8 +2396,12 @@ public partial class ScenePlayer : Control, INexasHost
                 _backlog[^1].TextSize = tagged;
             }
 
-            // Fork: el cuadro de la serie A también respeta @sNN (tamaño, interlineado y renglones).
-            _aSizeScale = tagged > 0 ? tagged / 22f : 1f;
+            // Fork: el cuadro de la serie A también respeta @sWWHH (ancho, alto, interlineado y renglones).
+            if (ASizeTag.Match(raw) is { Success: true } both && int.Parse(both.Groups[2].Value) > 0 && tagged > 0)
+            {
+                _aTagW = tagged;
+                _aTagH = int.Parse(both.Groups[2].Value);
+            }
         }
         _windowHidden = false;
         StartTyping();
