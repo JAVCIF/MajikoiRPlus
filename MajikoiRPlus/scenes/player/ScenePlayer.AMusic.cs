@@ -194,8 +194,9 @@ public partial class ScenePlayer
 
     private static readonly Vector2 AEventIconAnchor = new(35, 34);
 
-    // En la Special Edition, Event.dat trae los eventos de los cinco juegos: solo van los del juego
-    // abierto, es decir, los que tienen su script en el primer Script*.pac montado (Script2 en A-2).
+    // Event.dat puede traer los eventos de varios juegos (los cinco en la SE, todos en A Plus): solo
+    // van los del juego abierto, los que tienen su script en el primer Script*.pac montado (Script2 en
+    // A-2 de la SE, Script en un standalone).
     private string _aEventTraced = "";
 
     private List<int> AEventsOfThisGame(DatTable events)
@@ -206,8 +207,9 @@ public partial class ScenePlayer
             all.Add(r);
         }
 
+        // También en los standalone: el Event.dat de A Plus trae los de todos los juegos (411 filas).
         Nexas.Pac.PacArchive? own = null;
-        if (_seEngine && _game != null)
+        if (_game != null)
         {
             foreach (Nexas.Pac.PacArchive archive in _game.Files.Archives)
             {
@@ -232,6 +234,7 @@ public partial class ScenePlayer
             Trace($"## eventos: {mine.Count} de {events.Rows.Count} son de este juego ({own.Name})");
         }
 
+        // Si el pac del juego no tiene ninguno (o los tiene todos), se deja la lista completa.
         return mine.Count > 0 ? mine : all;
     }
 

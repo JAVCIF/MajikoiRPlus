@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #58 (CG/Replay con la rejilla del original; barra de sonido en todos los modos extra)";
+    private const string ForkBuild = "2026-12-20 #59 (A Plus: eventos de su juego, color del texto en japonés, fn_392)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
