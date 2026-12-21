@@ -2030,7 +2030,7 @@ public partial class ScenePlayer
     // pegada, la línea en grande con la fuente de mensajes y la fecha a la derecha en amarillo;
     // los vacíos, « NO DATA » centrado en rojo.
     // Fork: centro horizontal de la casilla del número (medido sobre la A-3).
-    private const float SlotNumberCenter = 12.5f;
+    private const float SlotNumberCenter = 14f;
 
     private void DrawASlot(Control menu, int slot, SaveData? data, Vector2 position)
     {
