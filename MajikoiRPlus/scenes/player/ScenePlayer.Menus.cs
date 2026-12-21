@@ -718,7 +718,8 @@ public partial class ScenePlayer
             data.Stands.Add(new StandState
             {
                 Slot = slot, StandId = standId, X = sprite.Position.X, Y = sprite.Position.Y,
-                Alpha = sprite.Modulate.A, ScaleX = sprite.Scale.X, ScaleY = sprite.Scale.Y,
+                Alpha = Info(sprite) is { FadingIn: true, Fade: { } fadeIn } && fadeIn.IsValid() && fadeIn.IsRunning() ? 1f : sprite.Modulate.A,
+                ScaleX = sprite.Scale.X, ScaleY = sprite.Scale.Y,
                 Rotation = sprite.RotationDegrees,
             });
         }

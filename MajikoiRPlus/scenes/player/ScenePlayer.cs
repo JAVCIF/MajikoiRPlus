@@ -963,6 +963,7 @@ public partial class ScenePlayer : Control, INexasHost
                 return ShowChoices(a.Count > 3 && !a[3].IsString ? a[3].Int : 0);
             case Builtins.LayerLoadSpm when !_originalGame:
                 // S: el marco y la barra de tiempo de las opciones con tiempo límite (SelectMenuTimeLimit.spm).
+                StopSkipBeforeTimedChoice(Str(a, 1));
                 ShowSpmLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
                 return BuiltinResult.Continue;
 
@@ -2123,6 +2124,9 @@ public partial class ScenePlayer : Control, INexasHost
         public readonly Queue<(Vector2 Target, double Seconds, int Mode)> Motions = new();
         public Tween? Motion;
         public Tween? Fade;
+
+        // La stand está apareciendo (va hacia opaca): un guardado en ese momento la guarda opaca.
+        public bool FadingIn;
     }
 
     private BuiltinResult WaitOriginalStand(int slot)
@@ -2217,6 +2221,7 @@ public partial class ScenePlayer : Control, INexasHost
                 fade.TweenProperty(ghost, "modulate:a", 0f, time / 100.0);
                 fade.TweenCallback(Callable.From(ghost.QueueFree));
                 Info(current).Fade = fade;
+                Info(current).FadingIn = false;
             }
 
             current.Texture = picture.Value.Texture;
@@ -2232,16 +2237,18 @@ public partial class ScenePlayer : Control, INexasHost
             Texture = picture.Value.Texture,
             Offset = -picture.Value.Origin,
             Position = StandHome(slot),
-            Modulate = new Color(1, 1, 1, time > 0 ? 0 : 1),
+            // Al saltar o en modo salto aparece de una vez (antes quedaba a medio aparecer y así se guardaba).
+            Modulate = new Color(1, 1, 1, time > 0 && !Skipping ? 0 : 1),
         };
         _layers.AddChild(sprite);
         _stands[slot] = sprite;
         Info(sprite).Character = character;
-        if (time > 0)
+        if (time > 0 && !Skipping)
         {
             Tween fadeIn = sprite.CreateTween();
             fadeIn.TweenProperty(sprite, "modulate:a", 1.0f, time / 100.0);
             Info(sprite).Fade = fadeIn;
+            Info(sprite).FadingIn = true;
         }
     }
 
@@ -2792,6 +2799,27 @@ public partial class ScenePlayer : Control, INexasHost
     }
 
     private static readonly Color PickedChoiceColor = new(1f, 0.92f, 0.3f);
+
+    // Opciones con tiempo límite: el salto a la siguiente decisión y el modo salto se detienen al empezar a
+    // armarse la barra de tiempo, para que su animación (el borde que se llena) se vea entera.
+    private void StopSkipBeforeTimedChoice(string file)
+    {
+        if (!file.Contains("TimeLimit", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (_jumpToChoice)
+        {
+            EndJump(false);
+            Notice("次の選択肢まで進みました");
+        }
+
+        if (_skipMode)
+        {
+            SetSkipMode(false);
+        }
+    }
 
     private int _choiceTimerGeneration;
 

@@ -122,6 +122,7 @@ public partial class ScenePlayer
         if (s == 285)
         {
             Trace($"{vm.ScriptName}:{vm.InstructionPointer} LayerLoadSpm({string.Join(", ", a)})");
+            StopSkipBeforeTimedChoice(Str(a, 1));
             ShowSpmLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
             return BuiltinResult.Continue;
         }
