@@ -205,7 +205,9 @@ public partial class ScenePlayer
         _messageText.Position = window + new Vector2(SystemInt(300 + d, 170), SystemInt(301 + d, 34));
         _nameText.Position = window + new Vector2(SystemInt(332 + d, 108) - 150, SystemInt(333 + d, 24) - 15);
         _clickIcon.Position = window + new Vector2(SystemInt(307 + d, 760), SystemInt(308 + d, 130));
-        var face = new Vector2(SystemInt(311 + d, -10), SystemInt(314 + d, -35));
+        // Fork: en la serie A la x del rostro es el tercer campo del grupo (-10, -1, 0, -35 → x 0): el original
+        // pone la cara pegada al borde izquierdo (el tablero de Zhui-Zhui en A-2 cuadra con sus luces así).
+        var face = new Vector2(_a1Game ? SystemInt(313 + d, 0) : SystemInt(311 + d, -10), SystemInt(314 + d, -35));
         if (face != AFaceOffset)
         {
             AFaceOffset = face;

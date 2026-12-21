@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-21 #120 (A-2: cara del tablero de Zhui-Zhui con su animación de atrás)";
+    private const string ForkBuild = "2026-12-21 #121 (serie A: rostro en x 0 como el original; luces de Zhui-Zhui sobre el tablero)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
