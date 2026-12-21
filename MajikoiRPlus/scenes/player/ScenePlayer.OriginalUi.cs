@@ -1112,6 +1112,12 @@ public partial class ScenePlayer
 
     private ExtraGrid ThumbnailGrid(int originalField)
     {
+        // Fork: serie A, rejilla de system.dat (SE: CG 461, Replay 473 → 5x4 desde 12,64 cada 152x116).
+        if (AExtras)
+        {
+            return AThumbGrid(originalField == 288 ? 473 : 461);
+        }
+
         var s = new ExtraGrid(4, 3, new Vector2(40, 60), new Vector2(180, 160));
         return _originalGame ? OriginalGrid(originalField, new ExtraGrid(5, 4, new Vector2(12, 64), new Vector2(152, 116))) : s;
     }

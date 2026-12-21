@@ -2426,8 +2426,8 @@ public partial class ScenePlayer
         }
         else if (mode is 1 or 4)
         {
-            // CG y Replay: solo el BACK de la barra de sonido, en su sitio (sin EXIT).
-            RowButton(menu, UiRow(74), ASoundBarAt, CloseMenu);
+            // CG y Replay también llevan la barra de sonido completa, como el original.
+            AddASoundBar(menu);
         }
     }
 
@@ -2569,7 +2569,7 @@ public partial class ScenePlayer
                 count.HorizontalAlignment = HorizontalAlignment.Center;
                 count.AddThemeConstantOverride("outline_size", 4);
             }
-            else
+            else if (!AExtras)
             {
                 UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(100, 110), 12);
             }
@@ -2729,6 +2729,16 @@ public partial class ScenePlayer
             return;
         }
 
+        // Fork: sin pista elegida en el modo música, se parte de la que está sonando.
+        if (_musicTrack < 0)
+        {
+            _musicTrack = MusicRowOf(_bgmNumber);
+            if (_musicTrack < 0)
+            {
+                _musicTrack = step > 0 ? -1 : 0;
+            }
+        }
+
         for (int tries = 0; tries < order.Rows.Count; tries++)
         {
             _musicTrack = (_musicTrack + step + order.Rows.Count) % order.Rows.Count;
@@ -2738,6 +2748,43 @@ public partial class ScenePlayer
                 PlayMusicTrack(_musicTrack);
                 return;
             }
+        }
+    }
+
+    private int MusicRowOf(int bgm)
+    {
+        DatTable? order = _game?.MusicMode;
+        for (int r = 0; order != null && bgm >= 0 && r < order.Rows.Count; r++)
+        {
+            if (order.Rows[r][0] is int value && value == bgm)
+            {
+                return r;
+            }
+        }
+
+        return -1;
+    }
+
+    // ▶: si no suena nada, vuelve a poner la última pista (la de la lista o la que sonaba, p. ej. la del título).
+    private void ResumeMusic()
+    {
+        if (_bgm.Playing)
+        {
+            return;
+        }
+
+        if (_musicTrack >= 0)
+        {
+            PlayMusicTrack(_musicTrack);
+        }
+        else if (_bgmNumber >= 0)
+        {
+            PlayBgm(_bgmNumber);
+            RefreshAMusicNames();
+        }
+        else
+        {
+            StepMusic(1);
         }
     }
 

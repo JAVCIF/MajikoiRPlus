@@ -57,7 +57,7 @@ public partial class ScenePlayer
         UiPicture(bar, UiAnim(53), Vector2.Zero);
         RowButton(bar, UiRow(69), Vector2.Zero, () => HideAExtraButtons(menu));
         RowButton(bar, UiRow(70), Vector2.Zero, () => StepMusic(-1));
-        RowButton(bar, UiRow(71), Vector2.Zero, () => PlayMusicTrack(Math.Max(0, _musicTrack)));
+        RowButton(bar, UiRow(71), Vector2.Zero, ResumeMusic);
         RowButton(bar, UiRow(72), Vector2.Zero, () => StepMusic(1));
         RowButton(bar, UiRow(73), Vector2.Zero, () =>
         {
@@ -324,6 +324,18 @@ public partial class ScenePlayer
         }
     }
 
+    private ExtraGrid AThumbGrid(int seField)
+    {
+        int d = _seEngine || _a3Game ? -46 : _a2Game ? -59 : 0;
+        int field = seField + 46 + d;
+        var grid = new ExtraGrid(SystemInt(field, 5), SystemInt(field + 1, 4),
+            new Vector2(SystemInt(field + 2, 12), SystemInt(field + 3, 64)),
+            new Vector2(SystemInt(field + 4, 152), SystemInt(field + 5, 116)));
+        bool sane = grid.Columns is >= 2 and <= 8 && grid.Rows is >= 1 and <= 8 &&
+                    grid.Step.X is >= 146 and <= 400 && grid.Step.Y is >= 110 and <= 300;
+        return sane ? grid : new ExtraGrid(5, 4, new Vector2(12, 64), new Vector2(152, 116));
+    }
+
     private ExtraGrid AListGrid(int seField, string what)
     {
         int d = _seEngine || _a3Game ? -46 : _a2Game ? -59 : 0;
@@ -340,7 +352,6 @@ public partial class ScenePlayer
 
     private void BuildAMusicList(Control menu, DatTable order, int count)
     {
-        DumpUiSpms();
         _aMusicNames.Clear();
         ExtraGrid grid = AMusicGrid();
         int totalRows = (count + grid.Columns - 1) / grid.Columns;
@@ -455,7 +466,21 @@ public partial class ScenePlayer
 
     private const string PlayBgmNameSpm = "PlayBGMName.spm";
 
+    private readonly Dictionary<string, Image?> _spmImageCache = new(StringComparer.OrdinalIgnoreCase);
+
     private Image? SpmImage(string file, int animation)
+    {
+        string key = file + ":" + animation;
+        if (!_spmImageCache.TryGetValue(key, out Image? cached))
+        {
+            cached = RenderSpmImage(file, animation);
+            _spmImageCache[key] = cached;
+        }
+
+        return cached;
+    }
+
+    private Image? RenderSpmImage(string file, int animation)
     {
         SpmFile? spm = _game?.LoadSpm(file);
         if (spm == null || animation < 0 || animation >= spm.Animations.Count || spm.Animations[animation].Frames.Count == 0)
