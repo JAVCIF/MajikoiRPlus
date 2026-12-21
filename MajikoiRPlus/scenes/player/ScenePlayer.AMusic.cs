@@ -110,20 +110,22 @@ public partial class ScenePlayer
     private void BuildAEventList(Control menu, DatTable events, int count)
     {
         DumpAEventData(events);
+        List<int> shown = AEventsOfThisGame(events);
         ExtraGrid grid = AListGrid(479, "eventos");
-        int totalRows = (count + grid.Columns - 1) / grid.Columns;
+        int totalRows = (shown.Count + grid.Columns - 1) / grid.Columns;
         int maxTop = Math.Max(0, totalRows - grid.Rows);
         int top = Math.Clamp(_extraPage, 0, maxTop);
         _extraPage = top;
         Control? tip = null;
         for (int i = 0; i < grid.PerPage; i++)
         {
-            int index = top * grid.Columns + i;
-            if (index >= count)
+            int slot = top * grid.Columns + i;
+            if (slot >= shown.Count)
             {
                 break;
             }
 
+            int index = shown[slot];
             object[] row = events.Rows[index];
             string script = row.Length > 4 ? row[4] as string ?? "" : "";
             bool open = _system.PlayedScripts.Contains(script.ToLowerInvariant());
@@ -158,15 +160,17 @@ public partial class ScenePlayer
                 menu.AddChild(picture);
             }
 
-            int character = AEventCharacter(row);
-            if (character >= 0 && _game?.RenderSpm(CharIconSpm, character) is var (icon, origin))
+            // Icono: Event.dat columna 7 (65 en la ruta de Benkei, 20 = あずみ en la de Azumi).
+            // Su origen es negativo (-31, -34): se ancla a la esquina inferior izquierda de la barra.
+            int character = row.Length > 7 && row[7] is int c ? c : -1;
+            if (character > 0 && _game?.RenderSpm(CharIconSpm, character) is var (icon, origin))
             {
                 menu.AddChild(new TextureRect
                 {
                     Texture = ImageTexture.CreateFromImage(icon),
                     MouseFilter = MouseFilterEnum.Ignore,
                     Size = new Vector2(icon.GetWidth(), icon.GetHeight()),
-                    Position = bar.Position + new Vector2(origin.X, origin.Y),
+                    Position = bar.Position + AEventIconAnchor + new Vector2(origin.X, origin.Y),
                 });
             }
 
@@ -188,8 +192,48 @@ public partial class ScenePlayer
         AddASoundBar(menu);
     }
 
-    // Icono del personaje: la columna de Event.dat que lo indique; si no se sabe, el tipo (ruta).
-    private int AEventCharacter(object[] row) => row.Length > 0 && row[0] is int type ? type : -1;
+    private static readonly Vector2 AEventIconAnchor = new(35, 34);
+
+    // En la Special Edition, Event.dat trae los eventos de los cinco juegos: solo van los del juego
+    // abierto, es decir, los que tienen su script en el primer Script*.pac montado (Script2 en A-2).
+    private string _aEventTraced = "";
+
+    private List<int> AEventsOfThisGame(DatTable events)
+    {
+        var all = new List<int>();
+        for (int r = 0; r < events.Rows.Count; r++)
+        {
+            all.Add(r);
+        }
+
+        Nexas.Pac.PacArchive? own = null;
+        if (_seEngine && _game != null)
+        {
+            foreach (Nexas.Pac.PacArchive archive in _game.Files.Archives)
+            {
+                if (archive.Name.StartsWith("Script", StringComparison.OrdinalIgnoreCase))
+                {
+                    own = archive;
+                    break;
+                }
+            }
+        }
+
+        if (own == null)
+        {
+            return all;
+        }
+
+        var mine = all.FindAll(r =>
+            events.Rows[r].Length > 4 && events.Rows[r][4] is string { Length: > 0 } script && own.TryGetEntry(script, out _));
+        if (_aEventTraced != own.Name)
+        {
+            _aEventTraced = own.Name;
+            Trace($"## eventos: {mine.Count} de {events.Rows.Count} son de este juego ({own.Name})");
+        }
+
+        return mine.Count > 0 ? mine : all;
+    }
 
     private Control AEventTip(Control menu, Vector2 at, string date, string route)
     {

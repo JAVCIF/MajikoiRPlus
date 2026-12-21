@@ -549,7 +549,8 @@ public partial class ScenePlayer
         }
         else if (!ConfirmShowing())
         {
-            CloseAllMenus();
+            // Fork: el aviso va encima de lo que haya (modos extra, guardar, config…) sin cerrarlo;
+            // al cerrar los menús la pantalla quedaba en negro y al decir "no" no volvía.
             Confirm(27, QuitGame);
         }
 

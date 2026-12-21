@@ -18,7 +18,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #55 (modos extra de la serie A: pestañas arriba, modo eventos como el original)";
+    private const string ForkBuild = "2026-12-20 #56 (eventos solo del juego abierto; el aviso de salir no cierra los menús)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
