@@ -191,27 +191,61 @@ public partial class ScenePlayer
         string name = _game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0].Length > 13 &&
                       _game.SystemTable.Rows[0][13] is string s && s.Length > 0 ? s : "MotoyaLMaruM";
         string? ogDirectory = MajikoiRPlus.Game.GameIdentity.ChosenDirectory(MajikoiRPlus.Game.GameId.Original);
-        foreach (string file in _gameDirectory == null ? Array.Empty<string>() : new[]
-                 {
-                     Nexas.Pac.GamePath.Resolve(_gameDirectory, "font", name + ".ttf"),
-                     Nexas.Pac.GamePath.Resolve(_gameDirectory, "font", name + ".otf"),
-                     ogDirectory == null ? "" : Nexas.Pac.GamePath.Resolve(ogDirectory, "font", name + ".ttf"),
-                     ogDirectory == null ? "" : Nexas.Pac.GamePath.Resolve(ogDirectory, "font", name + ".otf"),
-                     Nexas.Pac.GamePath.Resolve(_gameDirectory, name + ".ttf"),
-                 })
+        // Fork: la fuente viene en la carpeta del juego pero no se llama "MotoyaLMaruM.ttf" (la de Motoya suele
+        // ser MTLmr3m.ttf), así que se buscan todas las fuentes de la carpeta (y font/, fonts/) y se elige la
+        // que se llame así o cuyo nombre de familia sea Motoya.
+        var files = new List<string>();
+        foreach (string? root in new[] { _gameDirectory, ogDirectory })
         {
-            if (!FileAccess.FileExists(file))
+            if (string.IsNullOrEmpty(root))
             {
                 continue;
             }
 
-            var font = new FontFile();
-            if (font.LoadDynamicFont(file) == Error.Ok)
+            foreach (string folder in new[] { root, root.PathJoin("font"), root.PathJoin("fonts"), root.PathJoin("Font"), root.PathJoin("Fonts") })
             {
+                if (!System.IO.Directory.Exists(folder))
+                {
+                    continue;
+                }
+
+                foreach (string file in System.IO.Directory.GetFiles(folder))
+                {
+                    string extension = System.IO.Path.GetExtension(file).ToLowerInvariant();
+                    if (extension is ".ttf" or ".otf" or ".ttc" && !files.Contains(file))
+                    {
+                        files.Add(file);
+                    }
+                }
+            }
+        }
+
+        int Rank(string file)
+        {
+            string stem = System.IO.Path.GetFileNameWithoutExtension(file);
+            if (stem.Equals(name, StringComparison.OrdinalIgnoreCase)) return 0;
+            if (stem.StartsWith("MTLmr", StringComparison.OrdinalIgnoreCase)) return 1;
+            if (stem.Contains("motoya", StringComparison.OrdinalIgnoreCase)) return 2;
+            return 3;
+        }
+
+        files.Sort((x, y) => Rank(x).CompareTo(Rank(y)));
+        foreach (string file in files)
+        {
+            var font = new FontFile();
+            if (font.LoadDynamicFont(file) != Error.Ok)
+            {
+                continue;
+            }
+
+            if (Rank(file) < 3 || font.GetFontName().Contains("Motoya", StringComparison.OrdinalIgnoreCase))
+            {
+                Trace($"## fuente del original: {file} ({font.GetFontName()})");
                 return MajikoiRPlus.Game.FontFallback.Cjk(font);
             }
         }
 
+        Trace($"## fuente del original: no está en la carpeta del juego ({files.Count} fuentes revisadas), se usa la del sistema");
         return MajikoiRPlus.Game.FontFallback.Cjk(new SystemFont { FontNames = new[] { "MotoyaLMaru W3 mono", name, "MotoyaLMaru", "Meiryo UI", "Segoe UI" } });
     }
 
@@ -894,7 +928,7 @@ public partial class ScenePlayer
 
     private void OgMonoText(Control parent, string text, Vector2 baseline)
     {
-        Font font = OgSteamFont;
+        Font font = _originalFont ?? _font;
         float half = Math.Max(1, font.GetStringSize("0", HorizontalAlignment.Left, -1, OgSlotFontSize).X);
         float scale = OgSlotCell / half;
         int cells = 0;
