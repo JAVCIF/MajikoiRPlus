@@ -388,8 +388,24 @@ public partial class ScenePlayer
         // The checkpoint lands after the saved line's BeginMessage; without this the first line showed as free
         // text (large, centred, no box) in the A series.
         _messageBegun = true;
-        _vm.Resume(ScriptValue.Zero);
         Trace($"## original save {Path.GetFileName(path)}: {scriptName} checkpoint {checkpoint} -> {ip}");
+        // The original shows the saved line (メッセージ) again and resumes from the checkpoint on click. Sometimes the
+        // checkpoint is already past that line (A-3 Save007: the narration was skipped). If the script's first line
+        // is the same one, it is not shown twice.
+        string savedLine = state.Str("メッセージ");
+        if (AStyleText && savedLine.Length > 0)
+        {
+            _restoredLine = savedLine;
+            SetSpeakerName(state.Str("名前"));
+            _restoring = true;
+            ShowMessage(-1, savedLine, 0);
+            _restoring = false;
+            FinishTyping();
+            _waitingClick = true;
+            return;
+        }
+
+        _vm.Resume(ScriptValue.Zero);
     }
 }
 

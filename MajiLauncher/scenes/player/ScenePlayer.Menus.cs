@@ -2056,7 +2056,9 @@ public partial class ScenePlayer
         var clip = new Control { Position = position + new Vector2(93, 7), Size = new Vector2(446, 34), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(clip);
         bool choice = line.StartsWith('【') || line.StartsWith('[');
-        Color lineColour = !choice && SpeakerTextColor(data.NameKey.Length > 0 ? data.NameKey : data.Name) is Color speaker ? speaker : SlotYellow;
+        // Choices in yellow; dialogue in the speaker colour; narration in white (as in the standalone A-3).
+        Color lineColour = choice ? SlotYellow
+            : SpeakerTextColor(data.NameKey.Length > 0 ? data.NameKey : data.Name) is Color speaker ? speaker : Colors.White;
         Label text = SlotText(clip, line, new Vector2(4, 2), 21, lineColour, Colors.Black, new Vector2(900, 30), MessageFont);
         text.ClipText = false;
         Label date = SlotText(menu, data.Date, position + new Vector2(556, 11), 17,

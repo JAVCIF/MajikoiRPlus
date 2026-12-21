@@ -852,6 +852,16 @@ public partial class ScenePlayer : Control, INexasHost
                 _messageBegun = true;
                 return BuiltinResult.Continue;
             case Builtins.ShowMessage:
+                if (_restoredLine != null)
+                {
+                    bool already = Str(a, 3) == _restoredLine;
+                    _restoredLine = null;
+                    if (already)
+                    {
+                        return BuiltinResult.Continue;
+                    }
+                }
+
                 _messageArg0 = Int(a, 0);
                 if (Str(a, 2).Length > 0)
                 {
@@ -1367,6 +1377,9 @@ public partial class ScenePlayer : Control, INexasHost
     // Layers with a pending clear (LayersClear(id, 1), or LayerClear on an NMV that waits to finish).
     // They are not saved: returning to that point left S's light on for good.
     private readonly HashSet<int> _leavingLayers = new();
+
+    // Line shown again when loading an original save; if the script repeats it, it is not waited for again.
+    private string? _restoredLine;
 
     private BuiltinResult LayersClearWhenDone(int id, int wait)
     {
