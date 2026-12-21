@@ -2476,6 +2476,31 @@ public partial class ScenePlayer : Control, INexasHost
             }
         }
         _windowHidden = false;
+        // While jumping to the next choice each message is not drawn (on Android it was what took longest):
+        // the last one is kept and drawn when the jump stops.
+        if (_jumpToChoice && AStyleText)
+        {
+            _jumpPendingMessage = (faceStand, raw, mode, _speaker, _speakerKey);
+            _window.Visible = true;
+        }
+        else
+        {
+            RenderMessage(faceStand, raw, mode, shownBefore);
+        }
+        _speaker = "";
+        _speakerKey = "";
+        SaveData? previousPoint = _lastMessagePoint;
+        RememberMessagePoint();
+        if (!append && !_restoring && !ReferenceEquals(previousPoint, _lastMessagePoint))
+        {
+            MarkBacklogPoint(_lastMessagePoint);
+        }
+    }
+
+    private (int Face, string Raw, int Mode, string Speaker, string SpeakerKey)? _jumpPendingMessage;
+
+    private void RenderMessage(int faceStand, string raw, int mode, int shownBefore)
+    {
         StartTyping();
         _nameText.Text = OgClassic ? "" : _speaker;
         _nameText.Visible = _nameText.Text.Length > 0;
@@ -2537,14 +2562,21 @@ public partial class ScenePlayer : Control, INexasHost
         // (102, 104, 120…); with 0 the original shows no face (the opening's "Girl", before she has a name).
         bool autoFace = faceStand == -1 && AStyleText && !SStyleGame;
         ShowAFace(autoFace ? SpeakerFace(raw) : FaceForSpeaker(faceStand, raw));
+    }
+
+    private void RenderPendingJumpMessage()
+    {
+        if (_jumpPendingMessage is not { } pending)
+        {
+            return;
+        }
+
+        _jumpPendingMessage = null;
+        _speaker = pending.Speaker;
+        _speakerKey = pending.SpeakerKey;
+        RenderMessage(pending.Face, pending.Raw, pending.Mode, 0);
         _speaker = "";
         _speakerKey = "";
-        SaveData? previousPoint = _lastMessagePoint;
-        RememberMessagePoint();
-        if (!append && !_restoring && !ReferenceEquals(previousPoint, _lastMessagePoint))
-        {
-            MarkBacklogPoint(_lastMessagePoint);
-        }
     }
 
     private void FitPlusEnglish()
@@ -2638,6 +2670,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void CloseMessageWindow()
     {
+        _jumpPendingMessage = null;
         _messageContinues = false;
         _shownRaw = "";
         HideScreenText();
