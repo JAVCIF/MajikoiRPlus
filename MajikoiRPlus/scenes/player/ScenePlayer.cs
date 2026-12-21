@@ -60,7 +60,8 @@ public partial class ScenePlayer : Control, INexasHost
 
     private bool PlusEnglish => _plusGame && _system.Language == LanguagePacks.English;
 
-    private Font MessageFont => UseGrisaia && GrisaiaFont is Font grisaia ? grisaia
+    private Font MessageFont => UseGrisaia && UserFont is Font chosen ? chosen
+        : UseGrisaia && GrisaiaFont is Font grisaia ? grisaia
         : PlusEnglish ? _proportionalFont ??= LoadProportionalFont() : _font;
 
     // Fork: GrisaiaCustom en inglés y español (en japonés, la fuente del juego). Los parches en español
