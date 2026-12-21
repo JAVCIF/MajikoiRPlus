@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-21 #144 (saltar a la decisión más rápido y suave)";
+    private const string ForkBuild = "2026-12-21 #145 (serie A: cara solo de quien habla)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -130,6 +130,55 @@ public partial class ScenePlayer
     }
 
     private static readonly Regex VoiceCharacter = new(@"@v(S\d{3})_", RegexOptions.Compiled);
+
+    // Serie A: el script pasa la stand en pantalla también en narración y en líneas de otro personaje
+    // ("I also waved my hand." con la de Benkei). El original solo pone la cara si es de quien habla.
+    private int FaceForSpeaker(int face, string raw)
+    {
+        if (face < 0 || !AStyleText || SStyleGame || _game?.Stands == null || face >= _game.Stands.Rows.Count)
+        {
+            return face;
+        }
+
+        if (_speakerKey.Length == 0)
+        {
+            return -1;
+        }
+
+        string faceName = _game.Stands.Rows[face].Length > 2 ? _game.Stands.Rows[face][2]?.ToString() ?? "" : "";
+        Match faceCode = FaceCharacter.Match(faceName);
+        string? speaker = SpeakerCode(raw);
+        return faceCode.Success && speaker != null && !faceCode.Groups[1].Value.Equals(speaker, StringComparison.OrdinalIgnoreCase) ? -1 : face;
+    }
+
+    private static readonly Regex FaceCharacter = new(@"_(S\d{3})_", RegexOptions.Compiled);
+
+    // Código del personaje que habla (S065…): por la voz o, sin voz, por su nombre en Char.dat.
+    private string? SpeakerCode(string raw)
+    {
+        Match voice = VoiceCharacter.Match(raw);
+        if (voice.Success)
+        {
+            return voice.Groups[1].Value;
+        }
+
+        if (_game?.Characters is not { } characters)
+        {
+            return null;
+        }
+
+        string? original = BaseImageName(_speakerKey);
+        for (int i = 0; i < characters.Rows.Count; i++)
+        {
+            if (characters.Rows[i].Length > 0 && characters.Rows[i][0] is string name &&
+                (name == _speakerKey || (original != null && name == original)))
+            {
+                return $"S{i:000}";
+            }
+        }
+
+        return null;
+    }
 
     // Fork: ShowMessage con rostro -1 (p. ej. las líneas con 120, -1 de la SE): el original pone el
     // rostro del personaje que habla si su stand está en pantalla. El personaje sale del código de la

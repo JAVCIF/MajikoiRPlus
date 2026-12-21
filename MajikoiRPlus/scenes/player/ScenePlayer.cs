@@ -2528,7 +2528,7 @@ public partial class ScenePlayer : Control, INexasHost
         // Fork: en Majikoi S la cara automática (-1) solo va cuando el primer argumento de ShowMessage no es 0
         // (102, 104, 120…); con 0 el original no pone cara (la "Chica" del inicio, antes de tener nombre).
         bool autoFace = faceStand == -1 && AStyleText && !SStyleGame;
-        ShowAFace(autoFace ? SpeakerFace(raw) : faceStand);
+        ShowAFace(autoFace ? SpeakerFace(raw) : FaceForSpeaker(faceStand, raw));
         _speaker = "";
         _speakerKey = "";
         SaveData? previousPoint = _lastMessagePoint;
