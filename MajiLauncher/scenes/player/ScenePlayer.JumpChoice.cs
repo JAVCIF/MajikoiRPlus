@@ -80,7 +80,8 @@ public partial class ScenePlayer
         ulong end = Time.GetTicksMsec() + 120;
         while (_jumpToChoice && Time.GetTicksMsec() < end)
         {
-            if (_vm.Finished || _menuOpen || _choiceBox.Visible || OgSelecting)
+            // It also stops at a selection screen (map, choosing who to go out with): it waits for a script button.
+            if (_vm.Finished || _menuOpen || _choiceBox.Visible || OgSelecting || _waitingButton)
             {
                 EndJump(false);
                 return;
@@ -169,7 +170,7 @@ public partial class ScenePlayer
         {
             Notice("未読文はジャンプできません");
         }
-        else if (_choiceBox.Visible || OgSelecting)
+        else if (_choiceBox.Visible || OgSelecting || _waitingButton)
         {
             Notice("次の選択肢まで進みました");
         }

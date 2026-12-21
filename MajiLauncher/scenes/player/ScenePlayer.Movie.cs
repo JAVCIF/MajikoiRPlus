@@ -51,7 +51,8 @@ void fragment() {
 
     private BuiltinResult PlayMovie(string file, int volume, bool skippable)
     {
-        if (_skippingOpening) return BuiltinResult.Continue;
+        // While jumping to the next choice movies (the OP) are not played under the cover.
+        if (_skippingOpening || _jumpToChoice) return BuiltinResult.Continue;
         byte[]? data = _game?.ReadMovie(file);
         var probe = new Mpeg1Decoder();
         if (data == null || !probe.Open(data))
