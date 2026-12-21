@@ -2418,7 +2418,8 @@ public partial class ScenePlayer : Control, INexasHost
             _lastVoice = voice.Success ? voice.Groups[1].Value : "";
         }
 
-        if (voice.Success)
+        // While jumping to the next choice voices are not loaded (audio is muted); the last one plays when it stops.
+        if (voice.Success && !_jumpToChoice)
         {
             PlayVoice(_lastVoice);
         }
