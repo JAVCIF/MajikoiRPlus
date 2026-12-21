@@ -1901,7 +1901,7 @@ public partial class ScenePlayer
         for (int row = 0; row < 10; row++)
         {
             int slot = _saveScroll + row;
-            AddSaveRow(menu, save, slot, new Vector2(15, 45 + row * 49), onClosed);
+            AddSaveRow(menu, save, slot, new Vector2(SaveRowX, 45 + row * 49), onClosed);
         }
 
         AddAScrollColumn(menu, _saveScroll, maxTop, 10, SaveListTotal, to =>
@@ -1918,6 +1918,9 @@ public partial class ScenePlayer
 
     // Slots in the save/load list: 100 normal ones, then the AUTO slots (slots 100+).
     private int SaveListTotal => 100 + AAutoSlots;
+
+    // Rows sit further left, as in the original, leaving a gap before the scroll column.
+    private float SaveRowX => _a1Game || SStyleGame ? 4 : 15;
     private static bool IsAutoSlot(int slot) => slot >= 100 && slot < 200;
 
     private void AddSaveRow(Control menu, bool save, int slot, Vector2 position, Action? onClosed)
@@ -1987,9 +1990,10 @@ public partial class ScenePlayer
             DrawSlotDefault(menu, slot, data, position);
         }
 
-        if (_deleteMode || save && IsAutoSlot(slot))
+        // AUTO slots are pink when saving and loading, as in the original, to tell them apart from normal ones.
+        if (_deleteMode || IsAutoSlot(slot))
         {
-            row.Modulate = save && IsAutoSlot(slot) ? new Color(1f, 0.62f, 0.68f) : new Color(1, 0.8f, 0.8f);
+            row.Modulate = IsAutoSlot(slot) ? new Color(1f, 0.62f, 0.68f) : new Color(1, 0.8f, 0.8f);
         }
     }
 
@@ -2028,9 +2032,24 @@ public partial class ScenePlayer
     // empty ones show « NO DATA » centred in red.
     private void DrawASlot(Control menu, int slot, SaveData? data, Vector2 position)
     {
-        Label number = SlotText(menu, slot >= 100 ? $"A{slot - 99}" : $"{slot + 1}", position + new Vector2(4, 9), 15,
-            Colors.White, new Color(0.25f, 0.2f, 0.1f), new Vector2(26, 28));
-        number.HorizontalAlignment = HorizontalAlignment.Center;
+        // The number uses the same digit images as the quick bar; AUTO slots get "AUTO" above it.
+        bool auto = IsAutoSlot(slot);
+        string digits = (auto ? slot - 99 : slot + 1).ToString();
+        float digitX = position.X + 17 - (digits.Length - 1) * 4.5f;
+        float digitY = position.Y + (auto ? 30 : 24);
+        foreach (char digit in digits)
+        {
+            UiPicture(menu, UiAnim(58 + (digit - '0')), new Vector2(digitX, digitY));
+            digitX += 9;
+        }
+
+        if (auto)
+        {
+            Label autoLabel = UiLabel(menu, "AUTO", position + new Vector2(4, 8), 9, new Vector2(26, 12));
+            autoLabel.HorizontalAlignment = HorizontalAlignment.Center;
+            autoLabel.AddThemeColorOverride("font_color", new Color(0.85f, 0.2f, 0.25f));
+        }
+
         if (data == null)
         {
             Label empty = SlotText(menu, "«  NO  DATA  »", position + new Vector2(36, 9), 19,
