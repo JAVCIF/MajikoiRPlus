@@ -2389,9 +2389,17 @@ public partial class ScenePlayer : Control, INexasHost
             RecordMessage(_speaker, text, _lastVoice);
         }
 
-        if (_backlog.Count > 0 && AStyleText && BacklogSizeTag.Match(raw) is { Success: true } sizeTag)
+        _aSizeScale = 1f;
+        if (AStyleText && BacklogSizeTag.Match(raw) is { Success: true } sizeTag)
         {
-            _backlog[^1].TextSize = int.Parse(sizeTag.Groups[1].Value);
+            int tagged = int.Parse(sizeTag.Groups[1].Value);
+            if (_backlog.Count > 0)
+            {
+                _backlog[^1].TextSize = tagged;
+            }
+
+            // The A-series box honours @sNN too (size, line pitch and ruled lines).
+            _aSizeScale = tagged > 0 ? tagged / 22f : 1f;
         }
         _windowHidden = false;
         StartTyping();

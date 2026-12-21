@@ -24,6 +24,8 @@ public partial class ScenePlayer
     // screenshots, so each line sits on its ruled line.
     private const float ATextTop = 43f;
     private static readonly float[] ARuleOffsets = { 70f, 104f, 138f };
+    private const int ARuleMax = 6;
+    private const float ALineFirstRule = 27f; // the first ruled line sits 27 px below the top of the text
     private const float ARuleLeft = 170f;
     private const float ARuleRight = 756f;
     private static readonly Color ARuleLight = new(1f, 0.988f, 0.808f);
@@ -576,11 +578,17 @@ public partial class ScenePlayer
         return string.Join('\n', lines);
     }
 
+    // Message scale from its @sNNMM tag (NN = font size; 22 is normal). The original scales the line
+    // pitch, the first line's position and the ruled lines with it: a @s1823 text (A-2) fits four
+    // 18 px lines about 27 px apart where three normal ones fit.
+    private float _aSizeScale = 1f;
+    private float APitch => ALinePitch * _aSizeScale;
+
     private void FitAStyleLines()
     {
         _messageText.Text = HangingIndentFull(_messageText.Text);
         Font font = AFont;
-        int size = (int)Math.Round(22 * TextScale);
+        int size = (int)Math.Round(22 * _aSizeScale * TextScale);
         float longest = 0;
         foreach (string line in _messageText.Text.Split('\n'))
         {
@@ -590,17 +598,18 @@ public partial class ScenePlayer
         float condense = longest > ATextWidth ? Math.Max(AMinCondense, ATextWidth / longest) : 1f;
         _messageText.AddThemeFontSizeOverride("font_size", size);
         _messageText.AddThemeConstantOverride("line_spacing",
-            Math.Max(0, (int)Math.Round(ALinePitch * TextScale) - (int)font.GetHeight(size)));
+            Math.Max(0, (int)Math.Round(APitch * TextScale) - (int)font.GetHeight(size)));
         _messageText.Scale = new Vector2(condense, 1f);
-        _messageText.Position = new Vector2(_messageText.Position.X, _window.Position.Y + ATextTop);
-        Trace($"## A-series text: condensed {condense:0.00}, longest line {longest:0} px");
+        _messageText.Position = new Vector2(_messageText.Position.X, _window.Position.Y + ATextTop * _aSizeScale);
+        Trace($"## A-series text: condensed {condense:0.00}, longest line {longest:0} px" +
+            (_aSizeScale != 1f ? $", size {size} every {APitch:0.#} px (@s)" : ""));
         _messageText.Size = new Vector2(ATextWidth / condense + 2, _messageText.Size.Y);
 
         _nameText.HorizontalAlignment = HorizontalAlignment.Left;
         _nameText.Position = new Vector2(_messageText.Position.X, _nameText.Position.Y);
         _nameText.Size = new Vector2(ATextWidth, _nameText.Size.Y);
 
-        ApplyALook(_messageText, (int)ALinePitch);
+        ApplyALook(_messageText, (int)APitch);
         ApplyALook(_nameText, (int)_nameText.Size.Y);
     }
 
@@ -804,8 +813,9 @@ public partial class ScenePlayer
         }
 
         _aRules = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
-        foreach (float y in ARuleOffsets)
+        for (int rule = 0; rule < ARuleMax; rule++)
         {
+            float y = ARuleOffsets[0] + rule * ALinePitch;
             _aRules.AddChild(new ColorRect
             {
                 Color = ARuleLight, Position = new Vector2(ARuleLeft, y), Size = new Vector2(ARuleRight - ARuleLeft, 1),
@@ -857,10 +867,14 @@ public partial class ScenePlayer
             _aRules.Position = _window.Position;
             _aRules.Visible = windowVisible && AStyleText && !_freeText && _window.Visible;
             // One ruled line per message line, like the original (it used to be always three).
-            int lines = Math.Clamp(_messageText.Text.TrimEnd('\n').Split('\n').Length, 1, ARuleOffsets.Length);
+            // With @s the ruled lines follow the message's line pitch (and there can be more than three).
+            int lines = Math.Clamp(_messageText.Text.TrimEnd('\n').Split('\n').Length, 1, _aSizeScale < 1f ? ARuleMax : ARuleOffsets.Length);
+            float first = ARuleOffsets[0] - (ATextTop + ALineFirstRule) + (ATextTop + ALineFirstRule) * _aSizeScale;
             for (int i = 0; i < _aRules.GetChildCount(); i++)
             {
-                ((CanvasItem)_aRules.GetChild(i)).Visible = i / 2 < lines;
+                var rule = (Control)_aRules.GetChild(i);
+                rule.Position = new Vector2(rule.Position.X, first + (i / 2) * APitch + i % 2);
+                rule.Visible = i / 2 < lines;
             }
         }
     }
