@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-21 #118 (CG: contador y destello al pasar el ratón; luces en bucle se quitan al instante)";
+    private const string ForkBuild = "2026-12-21 #119 (trace: caras de Stand.dat del personaje cuando la cara automática no viene de una stand)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -167,9 +167,26 @@ public partial class ScenePlayer
             source = "cara base de Stand.dat";
         }
 
+        if (source != "stand en pantalla" && _tracedFaceLists.Add(key))
+        {
+            var rows = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < _game.Stands.Rows.Count; i++)
+            {
+                string face = _game.Stands.Rows[i].Length > 2 ? _game.Stands.Rows[i][2]?.ToString() ?? "" : "";
+                if (face.Contains(key, StringComparison.OrdinalIgnoreCase))
+                {
+                    rows.Add($"{i}={face}");
+                }
+            }
+
+            Trace($"## caras de {voice.Groups[1].Value} en Stand.dat: {string.Join(", ", rows)}");
+        }
+
         Trace($"## cara automática {voice.Groups[1].Value}: {(found >= 0 ? $"{found} ({source})" : "sin cara en Stand.dat")}");
         return found;
     }
+
+    private readonly System.Collections.Generic.HashSet<string> _tracedFaceLists = new(StringComparer.OrdinalIgnoreCase);
 
     // Personaje (_S099_) -> última fila de Stand.dat que se usó como cara para él.
     private readonly System.Collections.Generic.Dictionary<string, int> _lastFaceByVoice = new(StringComparer.OrdinalIgnoreCase);
