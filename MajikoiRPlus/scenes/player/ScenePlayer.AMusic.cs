@@ -156,7 +156,12 @@ public partial class ScenePlayer
                     MouseFilter = MouseFilterEnum.Ignore,
                     Size = new Vector2(name.GetWidth(), name.GetHeight()),
                 };
-                picture.Position = bar.Position + ((barSize - picture.Size) / 2).Floor();
+                // Fork: el título va en el centro de la barra más el origen del patrón, como el motor.
+                // Con EventName.spm ampliado la imagen es la celda entera (360 px) y el texto no está en
+                // su centro (inglés de S: x≈202); centrar la imagen lo corría unos 22 px a la derecha.
+                picture.Position = SpmOrigin(EventNameSpm, index) is Vector2 nameOrigin
+                    ? bar.Position + (barSize / 2).Floor() + nameOrigin
+                    : bar.Position + ((barSize - picture.Size) / 2).Floor();
                 menu.AddChild(picture);
             }
 
@@ -481,6 +486,20 @@ public partial class ScenePlayer
         }
 
         return cached;
+    }
+
+    private Vector2? SpmOrigin(string file, int animation)
+    {
+        SpmFile? spm = _game?.LoadSpm(file);
+        if (spm == null || animation < 0 || animation >= spm.Animations.Count || spm.Animations[animation].Frames.Count == 0)
+        {
+            return null;
+        }
+
+        int[] patterns = spm.Animations[animation].Frames[0].Patterns;
+        return patterns.Length > 0 && patterns[0] >= 0 && patterns[0] < spm.Patterns.Count
+            ? spm.Patterns[patterns[0]].Bounds.Position
+            : null;
     }
 
     private Image? RenderSpmImage(string file, int animation)
