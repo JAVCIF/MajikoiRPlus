@@ -1985,7 +1985,7 @@ public partial class ScenePlayer
         if (data == null)
         {
             Label empty = SlotText(menu, "«  NO  DATA  »", position + new Vector2(36, 9), 19,
-                new Color(0.78f, 0.06f, 0.06f), new Color(1f, 0.97f, 0.9f), new Vector2(700, 28));
+                SlotNoDataColor, Colors.Black, new Vector2(700, 28));
             empty.HorizontalAlignment = HorizontalAlignment.Center;
             return;
         }
@@ -2001,12 +2001,18 @@ public partial class ScenePlayer
         // The text is clipped before the date, like the original.
         var clip = new Control { Position = position + new Vector2(93, 7), Size = new Vector2(446, 34), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(clip);
-        Label text = SlotText(clip, line, new Vector2(4, 2), 21, Colors.White, new Color(0.12f, 0.1f, 0.06f), new Vector2(900, 30), MessageFont);
+        bool choice = line.StartsWith('【') || line.StartsWith('[');
+        Color lineColour = !choice && SpeakerTextColor(data.NameKey.Length > 0 ? data.NameKey : data.Name) is Color speaker ? speaker : SlotYellow;
+        Label text = SlotText(clip, line, new Vector2(4, 2), 21, lineColour, Colors.Black, new Vector2(900, 30), MessageFont);
         text.ClipText = false;
         Label date = SlotText(menu, data.Date, position + new Vector2(556, 11), 17,
-            new Color(1f, 0.9f, 0.25f), new Color(0.3f, 0.18f, 0f), new Vector2(175, 26), MessageFont);
+            SlotYellow, Colors.Black, new Vector2(175, 26), MessageFont);
         date.HorizontalAlignment = HorizontalAlignment.Right;
     }
+
+    // Slot colours measured on the originals (A-4 / Steam): yellow and an orange « NO DATA », black edge.
+    private static readonly Color SlotYellow = new(0.96f, 0.96f, 0.22f);
+    private static readonly Color SlotNoDataColor = new(0.93f, 0.48f, 0.17f);
 
     private Label SlotText(Control parent, string text, Vector2 position, int size, Color color, Color outline, Vector2 box, Font? font = null)
     {

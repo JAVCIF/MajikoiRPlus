@@ -926,7 +926,7 @@ public partial class ScenePlayer
         return text;
     }
 
-    private void OgMonoText(Control parent, string text, Vector2 baseline)
+    private void OgMonoText(Control parent, string text, Vector2 baseline, Color? colour = null)
     {
         Font font = _originalFont ?? _font;
         float half = Math.Max(1, font.GetStringSize("0", HorizontalAlignment.Left, -1, OgSlotFontSize).X);
@@ -955,7 +955,7 @@ public partial class ScenePlayer
                 float width = font.GetStringSize(glyph, HorizontalAlignment.Left, -1, OgSlotFontSize).X * scale;
                 var at = new Vector2((x + (cell - width) / 2) / scale, ascent);
                 box.DrawStringOutline(font, at, glyph, HorizontalAlignment.Left, -1, OgSlotFontSize, 4, Colors.Black);
-                box.DrawString(font, at, glyph, HorizontalAlignment.Left, -1, OgSlotFontSize, OgSlotYellow);
+                box.DrawString(font, at, glyph, HorizontalAlignment.Left, -1, OgSlotFontSize, colour ?? OgSlotYellow);
                 x += cell;
             }
         };
@@ -1030,11 +1030,11 @@ public partial class ScenePlayer
                     RestoreSave(data);
                 });
             }
-            else if (!OgClassic && auto && (save || _ogDeleteMode && data != null))
+            else if (auto && (save || _ogDeleteMode && data != null))
             {
                 Notice("このデータは保護されています", NoticeKind.Error);
             }
-            else if (!OgClassic && !save && data == null)
+            else if (!save && data == null)
             {
                 Notice(auto ? "AUTO %d番にはセーブされていません" : "%d番にはセーブされていません", NoticeKind.Error,
                     auto ? slot - OgAutoFirst + 1 : slot + 1);
@@ -1077,7 +1077,7 @@ public partial class ScenePlayer
         {
             if (data != null)
             {
-                OgMonoText(list, OgSlotCut(data.OgSlotText.Length > 0 ? data.OgSlotText : data.Text), at + new Vector2(50, 30));
+                OgMonoText(list, OgSlotCut(data.OgSlotText.Length > 0 ? data.OgSlotText : data.Text), at + new Vector2(50, 30), OgSlotLineColor(data));
                 OgMonoText(list, data.OgDate.Length > 0 ? data.OgDate : data.Date, at + new Vector2(559, 30));
             }
         }
@@ -1091,9 +1091,9 @@ public partial class ScenePlayer
             UiPicture(list, 65, at + new Vector2(770, 26));
         }
 
-        if (!OgClassic && save && auto)
+        if (save && auto && UiTexture(SystemInt(204, 43)) is { } protectedStrip)
         {
-            strip.Modulate = new Color(1f, 0.62f, 0.68f);
+            strip.Texture = protectedStrip.Texture;
         }
 
         if (OgClassic)
@@ -1106,12 +1106,19 @@ public partial class ScenePlayer
 
     // Modern-mode slot like S and the A games: thumbnail next to the number, the line in large text-font
     // letters, the date on the right in yellow, and empty ones with a centred red « NO DATA ».
+    // Like on Steam and the A games: choices in yellow, dialogue in the character's colour.
+    private Color OgSlotLineColor(SaveData data)
+    {
+        bool choice = (data.OgSlotText.Length > 0 ? data.OgSlotText : data.Text).Contains('|') || data.Text.Contains(" /");
+        return !choice && data.Name.Length > 0 && OriginalSpeakerColor(data.Name) is Color speaker ? speaker : SlotYellow;
+    }
+
     private void DrawOgModernSlot(Control list, int slot, SaveData? data, Vector2 at)
     {
         if (data == null)
         {
             Label empty = SlotText(list, "«  NO  DATA  »", at + new Vector2(40, 11), 19,
-                new Color(0.78f, 0.06f, 0.06f), new Color(1f, 0.97f, 0.9f), new Vector2(690, 28), OriginalTextFont);
+                SlotNoDataColor, Colors.Black, new Vector2(690, 28), OriginalTextFont);
             empty.HorizontalAlignment = HorizontalAlignment.Center;
             return;
         }
@@ -1124,13 +1131,13 @@ public partial class ScenePlayer
             list.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(thumbnail), Position = at + new Vector2(40, 6), MouseFilter = MouseFilterEnum.Ignore });
         }
 
-        string line = (data.Name.Length > 0 ? $"【{data.Name}】" : "") + data.Text.Replace("\n", " ").Replace("\u3000", " ").Trim();
+        string line = data.Text.Replace("\n", " ").Replace("\u3000", " ").Trim();
         var clip = new Control { Position = at + new Vector2(97, 7), Size = new Vector2(450, 36), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
         list.AddChild(clip);
-        Label text = SlotText(clip, line, new Vector2(4, 2), 21, Colors.White, new Color(0.04f, 0.2f, 0.18f), new Vector2(900, 32), OriginalTextFont);
+        Label text = SlotText(clip, line, new Vector2(4, 2), 21, OgSlotLineColor(data), Colors.Black, new Vector2(900, 32), OriginalTextFont);
         text.ClipText = false;
         Label date = SlotText(list, data.Date, at + new Vector2(552, 12), 17,
-            new Color(1f, 0.9f, 0.25f), new Color(0.3f, 0.18f, 0f), new Vector2(160, 26), OriginalTextFont);
+            SlotYellow, Colors.Black, new Vector2(160, 26), OriginalTextFont);
         date.HorizontalAlignment = HorizontalAlignment.Right;
     }
 
