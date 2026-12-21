@@ -182,6 +182,33 @@ public partial class ScenePlayer
     }
 
     // First Stand.dat row with a face for that character; the neutral one (_000_N) if there is one.
+    // Face from a @hNAME tag (e.g. @hS065_1AA1BA_060_N): the Stand.dat row whose face is F_NAME;
+    // -1 when there is no tag or no match.
+    private static readonly Regex HFaceTag = new(@"@h([A-Za-z0-9_]+)", RegexOptions.Compiled);
+
+    private int FaceFromHTag(string raw)
+    {
+        if (_game?.Stands == null || HFaceTag.Match(raw) is not { Success: true } tag)
+        {
+            return -1;
+        }
+
+        string wanted = "F_" + tag.Groups[1].Value;
+        for (int i = 0; i < _game.Stands.Rows.Count; i++)
+        {
+            string face = _game.Stands.Rows[i].Length > 2 ? _game.Stands.Rows[i][2]?.ToString() ?? "" : "";
+            if (face.Equals(wanted, StringComparison.OrdinalIgnoreCase) ||
+                face.Equals(wanted + ".png", StringComparison.OrdinalIgnoreCase))
+            {
+                Trace($"## @h{tag.Groups[1].Value}: face {i}");
+                return i;
+            }
+        }
+
+        Trace($"## @h{tag.Groups[1].Value}: no face in Stand.dat");
+        return -1;
+    }
+
     private int DefaultFace(string key)
     {
         if (_game?.Stands == null)

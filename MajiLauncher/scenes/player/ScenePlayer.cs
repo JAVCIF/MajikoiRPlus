@@ -1115,6 +1115,16 @@ public partial class ScenePlayer : Control, INexasHost
                 return ScreenFadeMode(2, Int(a, 0), Int(a, 1), Int(a, 2));
             case 392 when _seEngine || _plusGame:
                 return SeDefaultBgm();
+            // A-series fn_094 (A-1): text appended to the open message (the previous one ends in @tNNNN@k),
+            // with the face from @hNAME; it waits for a click like a normal message.
+            case 94 when _a1Game:
+            {
+                string extra = Str(a, 0);
+                _messageContinues = _window.Visible && _shownRaw.Length > 0;
+                ShowMessage(FaceFromHTag(extra), extra);
+                _waitingClick = true;
+                return BuiltinResult.Wait;
+            }
             case 0: case 1: case 9: case 13: case 14: case 15: case 17: case 25: case 31: case 53:
             case 55: case 56: case 74: case 75: case 84: case 85: case 104: case 105: case 106:
             case 110: case 121: case 159: case 160: case 175: case 254: case 353: case 354:
