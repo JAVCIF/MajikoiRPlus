@@ -827,6 +827,7 @@ public partial class ScenePlayer : Control, INexasHost
         FinishTyping();
         _waitingClick = false;
         _clickIcon.Visible = false;
+        TraceProgress();
         _vm.Resume(ScriptValue.Zero);
     }
 
@@ -1369,9 +1370,10 @@ public partial class ScenePlayer : Control, INexasHost
 
     private BuiltinResult LayersClearWhenDone(int id, int wait)
     {
-        // A looping animation that already played a full loop (Zhui-Zhui lights in A-2) goes at once; waiting for
-        // the loop to end left it over the next portrait. Only the first loop is waited for.
-        if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer) || (layer.Loop && layer.Time >= Math.Max(layer.File.DurationMs, 1)))
+        // A looping animation that was on screen during a text line, or already played a full loop (Zhui-Zhui lights
+        // in A-2), goes at once; waiting for the loop left it over the next portrait. Only the first loop of an
+        // effect cleared with no text in between is waited for.
+        if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer) || (layer.Loop && (layer.MessageShown || layer.Time >= Math.Max(layer.File.DurationMs, 1))))
         {
             ClearLayer(id);
             return BuiltinResult.Continue;
@@ -1620,6 +1622,7 @@ public partial class ScenePlayer : Control, INexasHost
         public double Time;
         public bool Loop;
         public bool WaitOnClear;
+        public bool MessageShown; // a text line was shown while it was on screen
         public int Shown = -1;
         public int Polarity; // 0 undecided, 1 light on dark, -1 dark on light
     }
@@ -2495,6 +2498,12 @@ public partial class ScenePlayer : Control, INexasHost
 
         ApplyScreenText(raw);
         SetWindowVisible(true);
+        TraceProgress();
+        foreach (NmvLayer shownLayer in _nmvLayers.Values)
+        {
+            shownLayer.MessageShown = true;
+        }
+
         _clickIcon.Visible = !_screenTextActive;
         _clickFrame = 0;
         _clickTime = 0;
@@ -3194,9 +3203,24 @@ public partial class ScenePlayer : Control, INexasHost
 
         _trace?.Close();
         string key = TraceKey();
-        string path = DebugDir + "/trace_" + key + ".txt";
-        bool again = !_tracedThisSession.Add(key) && FileAccess.FileExists(path);
+        bool again = !_tracedThisSession.Add(key);
+        _traceBase = DebugDir + "/trace_" + key;
+        if (!again || !_traceSegments.TryGetValue(key, out _traceSegment))
+        {
+            _traceSegment = 1;
+            for (int n = 2; FileAccess.FileExists(TraceSegmentPath(n)); n++)
+            {
+                DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(TraceSegmentPath(n)));
+            }
+        }
+
+        _traceKey = key;
+        string path = TraceSegmentPath(_traceSegment);
+        again &= FileAccess.FileExists(path);
         _trace = again ? FileAccess.Open(path, FileAccess.ModeFlags.ReadWrite) : FileAccess.Open(path, FileAccess.ModeFlags.Write);
+        _traceBytes = _trace != null && again ? (long)_trace.GetLength() : 0;
+        _traceQuietBytes = 0;
+        _traceMuted = false;
         if (_trace == null)
         {
             return;
@@ -3220,6 +3244,32 @@ public partial class ScenePlayer : Control, INexasHost
 
     private int _traceLines;
 
+    // The trace is split into files of up to 400 MB (trace_a2.txt, trace_a2_2.txt...) so a single huge file does
+    // not fill the disk and each part can be opened and shared. If the game writes 50 MB without showing text or
+    // waiting for the player (a loop), the trace goes quiet until the next line or click.
+    private const long TraceSegmentBytes = 400L * 1024 * 1024;
+    private const long TraceLoopBytes = 50L * 1024 * 1024;
+    private readonly Dictionary<string, int> _traceSegments = new();
+    private string _traceBase = "";
+    private string _traceKey = "";
+    private int _traceSegment = 1;
+    private long _traceBytes;
+    private long _traceQuietBytes;
+    private bool _traceMuted;
+
+    private string TraceSegmentPath(int segment) => _traceBase + (segment > 1 ? $"_{segment}" : "") + ".txt";
+
+    // Hay avance: se mostró texto o el jugador hizo algo.
+    private void TraceProgress()
+    {
+        _traceQuietBytes = 0;
+        if (_traceMuted)
+        {
+            _traceMuted = false;
+            Trace("## trace: resumed");
+        }
+    }
+
     private void Trace(string line)
     {
         if (_trace == null && _traceEnabled && _pendingTrace.Count < 2000)
@@ -3228,8 +3278,45 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
-        _trace?.StoreLine(line);
-        if (_trace != null && ++_traceLines % 50 == 0)
+        if (_trace == null || _traceMuted)
+        {
+            return;
+        }
+
+        if (line.StartsWith("-- button", StringComparison.Ordinal))
+        {
+            _traceQuietBytes = 0;
+        }
+
+        long size = System.Text.Encoding.UTF8.GetByteCount(line) + 1;
+        if (_traceQuietBytes + size > TraceLoopBytes)
+        {
+            _trace.StoreLine("## trace: 50 MB with no text or clicks (a loop?); paused until the next line or click");
+            _trace.Flush();
+            _traceMuted = true;
+            return;
+        }
+
+        if (_traceBytes + size > TraceSegmentBytes)
+        {
+            _trace.StoreLine($"## trace: continues in {TraceSegmentPath(_traceSegment + 1).GetFile()}");
+            _trace.Close();
+            _traceSegment++;
+            _traceSegments[_traceKey] = _traceSegment;
+            _trace = FileAccess.Open(TraceSegmentPath(_traceSegment), FileAccess.ModeFlags.Write);
+            _traceBytes = 0;
+            if (_trace == null)
+            {
+                return;
+            }
+
+            _trace.StoreLine($"## trace: part {_traceSegment} ({DateTime.Now:HH:mm:ss})");
+        }
+
+        _traceBytes += size;
+        _traceQuietBytes += size;
+        _trace.StoreLine(line);
+        if (++_traceLines % 50 == 0)
         {
             _trace.Flush();
         }
