@@ -659,7 +659,7 @@ public partial class ScenePlayer
         };
         foreach (var (id, sprite) in _layerSprites)
         {
-            if (!_layerFiles.TryGetValue(id, out var file))
+            if (!_layerFiles.TryGetValue(id, out var file) || _leavingLayers.Contains(id))
             {
                 continue;
             }

@@ -1356,6 +1356,10 @@ public partial class ScenePlayer : Control, INexasHost
 
     // Fork: LayersClear(id, 1) sobre una animación .nmv la quita cuando termina
     // (en bucle, a que acabe la vuelta en curso). Antes se borraba en el acto y "エア・吹上" no llegaba a verse.
+    // Fork: capas con un borrado pendiente (LayersClear(id, 1) o LayerClear de un NMV que espera a
+    // terminar). No se guardan: al volver a ese punto la luz de S quedaba encendida para siempre.
+    private readonly HashSet<int> _leavingLayers = new();
+
     private BuiltinResult LayersClearWhenDone(int id, int wait)
     {
         if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer))
@@ -1373,6 +1377,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         // No bloquea: en el original el polvo sigue en pantalla mientras el script avanza (destello).
+        _leavingLayers.Add(id);
         Tween tween = CreateTween();
         tween.TweenInterval(remaining);
         tween.TweenCallback(Callable.From(() =>
@@ -1677,6 +1682,7 @@ public partial class ScenePlayer : Control, INexasHost
             return BuiltinResult.Continue;
         }
 
+        _leavingLayers.Add(id);
         Tween tween = layer.Sprite.CreateTween();
         tween.TweenInterval(remaining);
         tween.TweenCallback(Callable.From(() =>
@@ -2044,6 +2050,7 @@ public partial class ScenePlayer : Control, INexasHost
             _buttons.Clear();
             _layerImages.Clear();
             _layerFiles.Clear();
+            _leavingLayers.Clear();
             ForgetOriginalLayer(-1);
             return;
         }
@@ -2052,6 +2059,7 @@ public partial class ScenePlayer : Control, INexasHost
         _buttons.Remove(id);
         _layerImages.Remove(id);
         _layerFiles.Remove(id);
+        _leavingLayers.Remove(id);
         ForgetOriginalLayer(id);
         if (_layerSprites.Remove(id, out Sprite2D? one))
         {
@@ -2475,7 +2483,7 @@ public partial class ScenePlayer : Control, INexasHost
         ApplyMessageMode(mode, raw);
         // Fork: en Majikoi S la cara automática (-1) solo va cuando el primer argumento de ShowMessage no es 0
         // (102, 104, 120…); con 0 el original no pone cara (la "Chica" del inicio, antes de tener nombre).
-        bool autoFace = faceStand == -1 && AStyleText && (!SStyleGame || _messageArg0 != 0);
+        bool autoFace = faceStand == -1 && AStyleText && !SStyleGame;
         ShowAFace(autoFace ? SpeakerFace(raw) : faceStand);
         _speaker = "";
         _speakerKey = "";
