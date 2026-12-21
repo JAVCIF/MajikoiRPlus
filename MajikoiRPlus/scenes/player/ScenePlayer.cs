@@ -2443,8 +2443,8 @@ public partial class ScenePlayer : Control, INexasHost
         }
         _windowHidden = false;
         StartTyping();
-        _nameText.Text = _speaker;
-        _nameText.Visible = _speaker.Length > 0;
+        _nameText.Text = OgClassic ? "" : _speaker;
+        _nameText.Visible = _nameText.Text.Length > 0;
         if (AStyleText)
         {
             FitAStyleLines();
@@ -2685,7 +2685,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private bool KeepPromptWindow()
     {
-        if (!_originalGame || _vm == null || _window.Visible || _backlog.Count == 0 ||
+        if (!_originalGame || OgClassic || _vm == null || _window.Visible || _backlog.Count == 0 ||
             !System.IO.Path.GetFileNameWithoutExtension(_vm.ScriptName).Equals("act_a_op", StringComparison.OrdinalIgnoreCase))
         {
             return false;
@@ -2733,7 +2733,7 @@ public partial class ScenePlayer : Control, INexasHost
             }
 
             // Fork: sin cuadro, el original las centra hacia y=282 (medido en Steam: 238-325).
-            float centre = _window.Visible ? 180 : 282;
+            float centre = _window.Visible ? 180 : OgClassic ? 282 : 260;
             _choiceBox.AddThemeConstantOverride("separation", 3);
             _choiceBox.Position = new Vector2((800 - width) / 2, centre - 47 / 2f - (count - 1) * 50 / 2f);
         }
@@ -2765,9 +2765,12 @@ public partial class ScenePlayer : Control, INexasHost
             {
                 StyleOriginalText(label, _originalFont ?? _font);
             // Fork: en el original el texto de la opción va a la izquierda de la placa, no centrado.
-                label.HorizontalAlignment = HorizontalAlignment.Left;
-                label.Position = new Vector2(10, 0);
-                label.Size = new Vector2(width - 10, 47);
+                if (OgClassic)
+                {
+                    label.HorizontalAlignment = HorizontalAlignment.Left;
+                    label.Position = new Vector2(10, 0);
+                    label.Size = new Vector2(width - 10, 47);
+                }
             }
             else
             {

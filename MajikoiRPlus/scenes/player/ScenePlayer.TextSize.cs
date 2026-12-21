@@ -16,7 +16,7 @@ public partial class ScenePlayer
     };
 
     // Fork: en la serie A el tamaño es el del juego (22 px); el selector M/L/XL no se muestra.
-    private float TextScale => _a1Game || SStyleGame ? 1f
+    private float TextScale => _a1Game || SStyleGame || OgClassic ? 1f
         : (_system.Config.TryGetValue(ConfigTextSize, out int percent) ? percent : 100) / 100f;
 
     private void SetTextSize(int percent)

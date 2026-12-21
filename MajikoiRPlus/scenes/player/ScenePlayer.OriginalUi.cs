@@ -441,7 +441,10 @@ public partial class ScenePlayer
         }
         else
         {
-            AddTextSizeRowOriginal(sheet, pageTop[1], () => OpenOriginalConfig(onClosed));
+            if (!OgClassic)
+            {
+                AddTextSizeRowOriginal(sheet, pageTop[1], () => OpenOriginalConfig(onClosed));
+            }
         }
 
         var scrollBar = new Control { Position = new Vector2(770, OriginalViewTop), MouseFilter = MouseFilterEnum.Ignore };
