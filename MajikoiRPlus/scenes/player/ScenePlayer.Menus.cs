@@ -479,6 +479,9 @@ public partial class ScenePlayer
 
         // Fork: entrada de opciones del original ("[ Choice ]" y las opciones, la elegida con ">").
         public bool Choice { get; set; }
+
+        // Fork: quién habla en el original (og_345 arg 0), para el color del backlog en Clásico.
+        public int OgSpeaker { get; set; } = -1;
     }
 
     private const int BacklogJumpPoints = 200;
@@ -535,6 +538,7 @@ public partial class ScenePlayer
         _backlog.Add(new LogEntry(name, text, voice)
         {
             Color = AStyleText && _speakerKey.Length > 0 ? SpeakerTextColor(_speakerKey) : null,
+            OgSpeaker = _originalGame ? _ogColorChar : -1,
         });
         if (_backlog.Count > 500)
         {
