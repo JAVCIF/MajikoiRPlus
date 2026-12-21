@@ -272,6 +272,7 @@ public partial class ScenePlayer
         {
             case 345:
                 RememberOriginalLine(Int(a, 0), Int(a, 1), Str(a, 2), Str(a, 3));
+                _ogColorChar = Int(a, 0);
                 SetSpeakerName(Str(a, 2));
                 ShowOriginalFace(Int(a, 1));
                 return CallS(vm, Builtins.ShowMessage, new[] { a.Count > 0 ? a[0] : V(0), V(Int(a, 1) < 0 ? -1 : Int(a, 1)), V(""), V(Str(a, 3)) });

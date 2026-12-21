@@ -36,7 +36,7 @@ public partial class ScenePlayer
         if (_originalGame)
         {
             ApplyOriginalLayout();
-            StyleOriginalMessage(OriginalSpeakerColor(_shownNameKey));
+            StyleOriginalMessage(OriginalMessageColor(_shownNameKey));
             return;
         }
 

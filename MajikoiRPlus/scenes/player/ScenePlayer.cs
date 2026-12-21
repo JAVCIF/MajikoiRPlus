@@ -2460,7 +2460,7 @@ public partial class ScenePlayer : Control, INexasHost
         {
             FitMessageLines();
         }
-        Color? color = _originalGame ? OriginalSpeakerColor(_speakerKey) : SpeakerTextColor(_speakerKey);
+        Color? color = _originalGame ? OriginalMessageColor(_speakerKey) : SpeakerTextColor(_speakerKey);
         _nameText.AddThemeColorOverride("font_color", color ?? Colors.White);
         if (AStyleText)
         {
