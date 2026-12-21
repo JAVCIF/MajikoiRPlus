@@ -199,7 +199,7 @@ public partial class ScenePlayer
     {
         // Fork: el system.dat de la Special Edition tiene la disposición de A-3/A-4 en los cinco juegos
         // (con el desfase de A-1 la caja de A-1 salía arriba, en y=19, y el nombre fuera de pantalla).
-        int d = _seEngine || _a3Game ? -46 : _a2Game ? -59 : 0;
+        int d = !_a1Game ? -12 : _seEngine || _a3Game ? -46 : _a2Game ? -59 : 0;
         var window = new Vector2(0, SystemInt(299 + d, 436));
         _window.Position = window;
         _messageText.Position = window + new Vector2(SystemInt(300 + d, 170), SystemInt(301 + d, 34));

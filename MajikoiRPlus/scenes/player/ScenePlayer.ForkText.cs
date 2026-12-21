@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #75 (@tNNNN@k sincronizado con la voz; se conserva al volver del backlog)";
+    private const string ForkBuild = "2026-12-20 #76 (Majikoi S con el cuadro de la serie A)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -598,7 +598,10 @@ public partial class ScenePlayer
     // Fork: toda la serie A (A-1 a A-5) usa la misma caja que A-4 (mismas medidas en system.dat).
     // Todos los A, A Plus incluido, y en cualquier idioma: los parches se construyeron sobre el japonés,
     // así que el cuadro es el del original (cara abajo a la izquierda, texto grande, renglones, color).
-    private bool AStyleText => !_originalGame && _a1Game;
+    // Majikoi S también: su system.dat tiene la misma caja que los A (campos 12 posiciones antes) y el
+    // original la dibuja igual (nombre, texto grande con color del personaje, renglones, @s).
+    private bool SStyleGame => !_originalGame && !_a1Game && _game != null;
+    private bool AStyleText => !_originalGame && (_a1Game || SStyleGame);
 
     private static string HangingIndentFull(string text)
     {
@@ -960,7 +963,7 @@ public partial class ScenePlayer
         {
             ApplyOriginalLayout();
         }
-        else if (_a1Game)
+        else if (_a1Game || SStyleGame)
         {
             ApplyA1Layout();
         }
