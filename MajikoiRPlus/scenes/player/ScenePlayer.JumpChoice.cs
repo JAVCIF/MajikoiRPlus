@@ -69,6 +69,8 @@ public partial class ScenePlayer
         _jumpCover.AddChild(picture);
         AddChild(_jumpCover);
         AudioServer.SetBusMute(0, true);
+        // Debajo de la foto no se dibuja nada mientras dura el salto (ahorra cada fotograma en Android).
+        _stage.Visible = false;
     }
 
     private void JumpStep()
@@ -168,6 +170,7 @@ public partial class ScenePlayer
         Trace($"## salto a la decisión: {_jumpLines} líneas en {Time.GetTicksMsec() - _jumpStarted} ms; {_jumpFrames} fotogramas, {_jumpBusyUsec / 1000} ms trabajando, {_jumpMessageUsec / 1000} ms en mensajes, {_jumpPointUsec / 1000} ms en puntos de backlog");
         _jumpToChoice = false;
         _jumpFirstClick = false;
+        _stage.Visible = true;
         RenderPendingJumpMessage();
         FinishTyping();
         AudioServer.SetBusMute(0, false);

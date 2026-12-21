@@ -603,7 +603,12 @@ public partial class ScenePlayer : Control, INexasHost
             _vm.Resume(ScriptValue.Zero);
         }
 
-        UpdateNmvLayers(delta);
+        // Las animaciones .nmv no se decodifican durante el salto a la siguiente decisión.
+        if (!_jumpToChoice)
+        {
+            UpdateNmvLayers(delta);
+        }
+
         UpdateShakes(delta);
         UpdateWarps(delta);
         UpdateOriginalLayers(delta);
@@ -2441,7 +2446,11 @@ public partial class ScenePlayer : Control, INexasHost
 
         _shownRaw = raw;
         string text = NexasScript.CleanText(raw);
-        _messageText.Text = text;
+        // Durante el salto tampoco se cambia el texto del cuadro (Godot lo vuelve a maquetar al momento).
+        if (!(_jumpToChoice && AStyleText))
+        {
+            _messageText.Text = text;
+        }
         _shownText = text;
         _shownName = _speaker;
         _shownNameKey = _speakerKey;
@@ -2569,6 +2578,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         _jumpPendingMessage = null;
+        _messageText.Text = NexasScript.CleanText(pending.Raw);
         _speaker = pending.Speaker;
         _speakerKey = pending.SpeakerKey;
         RenderMessage(pending.Face, pending.Raw, pending.Mode, 0);
