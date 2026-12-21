@@ -63,9 +63,10 @@ public partial class ScenePlayer : Control, INexasHost
     private Font MessageFont => UseGrisaia && GrisaiaFont is Font grisaia ? grisaia
         : PlusEnglish ? _proportionalFont ??= LoadProportionalFont() : _font;
 
-    // GrisaiaCustom support for English text. The font maps accents, ñ and ¡¿ onto half-width
-    // katakana code points (ｧ ｪ ﾃ ﾚ…); it does not contain the real accented letters.
-    private bool UseGrisaia => !_originalGame && _system.Language == LanguagePacks.English;
+    // GrisaiaCustom for English and Spanish text (Japanese keeps the game's font). Spanish patches
+    // encode accents, ñ and ¡¿ as half-width katakana (ｧ ｪ ﾃ ﾚ…) and GameData turns them into real
+    // letters; the font maps both forms to the same glyphs, so either one renders correctly.
+    private bool UseGrisaia => !_originalGame && _system.Language is LanguagePacks.English or LanguagePacks.Spanish;
 
     private Font? _grisaiaFont;
     private bool _grisaiaTried;
