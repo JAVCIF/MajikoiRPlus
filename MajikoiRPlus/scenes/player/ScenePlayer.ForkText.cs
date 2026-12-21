@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #63 (texto de prueba en el tab MESSAGE de la serie A)";
+    private const string ForkBuild = "2026-12-20 #64 (texto de prueba: textos por contenido y barra del fondo)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -684,7 +684,17 @@ public partial class ScenePlayer
     // textos de system.dat (campos 410 y 411; desplazados en la SE/A-3/A-2) a la velocidad de mensajes,
     // con la pausa del modo auto entre uno y otro, y con el aspecto elegido (negrita, borde, sombra,
     // degradado). Se lee la configuración en cada vuelta, así que los cambios se ven al momento.
-    private void AddAConfigSample(Control page, TextureRect bar)
+    // Barra del texto de prueba según la captura del original (coordenadas de la página del tab),
+    // para cuando no viene como fila de Button.dat sino dibujada en el fondo.
+    private static readonly Rect2 AConfigSampleBox = new(24, 256, 708, 34);
+
+    private void AddAConfigSample(Control page, TextureRect bar) =>
+        AddAConfigSample(page, new Rect2(bar.Position, bar.Texture!.GetSize()));
+
+    private static bool IsSampleText(string text) =>
+        text.Trim().Length > 3 && !int.TryParse(text.Trim(), out _);
+
+    private void AddAConfigSample(Control page, Rect2 box)
     {
         if (page.HasMeta("a_sample"))
         {
@@ -692,28 +702,32 @@ public partial class ScenePlayer
         }
 
         page.SetMeta("a_sample", true);
-        int d = _seEngine || _a3Game ? -46 : _a2Game ? -59 : 0;
+        // Los dos textos van seguidos en system.dat (410/411 en los A y en la SE); se buscan por
+        // contenido para no depender del desplazamiento de campos de cada juego.
         object[]? fields = _game?.SystemTable?.Rows.Count > 0 ? _game.SystemTable.Rows[0] : null;
         var texts = new List<string>();
-        for (int field = 410 + d; field <= 411 + d; field++)
+        for (int field = 300; fields != null && field + 1 < Math.Min(fields.Length, 520); field++)
         {
-            if (fields != null && field < fields.Length && fields[field] is string text && text.Trim().Length > 0)
+            if (fields[field] is string first && IsSampleText(first) && fields[field + 1] is string second && IsSampleText(second))
             {
-                texts.Add(text.Trim());
+                texts.Add(first.Trim());
+                texts.Add(second.Trim());
+                Trace($"## texto de prueba: campos {field}-{field + 1}, barra {box.Position} {box.Size}");
+                break;
             }
         }
 
         if (texts.Count == 0)
         {
-            Trace($"## texto de prueba: no hay textos en los campos {410 + d}-{411 + d}");
+            Trace("## texto de prueba: no se encontraron los textos en system.dat");
             return;
         }
 
-        Vector2 size = bar.Texture!.GetSize();
+        Vector2 size = box.Size;
         int fontSize = (int)Math.Round(22 * TextScale);
         var label = new Label
         {
-            Position = bar.Position + new Vector2(14, 0),
+            Position = box.Position + new Vector2(14, 0),
             Size = new Vector2(size.X - 28, size.Y),
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,

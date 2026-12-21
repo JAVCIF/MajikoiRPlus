@@ -2069,6 +2069,8 @@ public partial class ScenePlayer
         AddSystemBar(menu);
     }
 
+    private bool _aConfigRowsTraced;
+
     private float BuildConfigPage(Control page, Action? onClosed)
     {
         TextureRect background = UiPicture(page, 84 + _configTab, Vector2.Zero);
@@ -2099,6 +2101,11 @@ public partial class ScenePlayer
                 }
 
                 object[] data = ButtonRow(row);
+                if (_a1Game && _configTab == 1 && !_aConfigRowsTraced)
+                {
+                    Trace($"##   fila MESSAGE {at}->{row}: ({data[0]}, {data[1]}) {data[2]} pic {data[3]} {data[4]} {data[5]} \"{data[6]}\"");
+                }
+
                 if ((int)data[3] < 0 && (int)data[5] < 0)
                 {
                     continue;
@@ -2150,7 +2157,17 @@ public partial class ScenePlayer
             AddRadioGroup(page, group, () => OpenConfig(onClosed));
         }
 
+        if (_a1Game && _configTab == 1)
+        {
+            _aConfigRowsTraced = true;
+        }
+
         AddExitSkitRows(page, _configTab, () => OpenConfig(onClosed));
+
+        if (_a1Game && _configTab == 1)
+        {
+            AddAConfigSample(page, AConfigSampleBox);
+        }
 
         if (_configTab == 1)
         {
