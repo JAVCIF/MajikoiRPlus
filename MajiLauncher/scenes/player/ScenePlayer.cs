@@ -881,7 +881,12 @@ public partial class ScenePlayer : Control, INexasHost
                 // In the original Majikoi the first argument is the speaking character (476 = the system
                 // one, "Skip the prologue?"), not a message kind: there it always goes in the box.
                 _messageKind = AStyleText || _originalGame || _messageBegun ? 0 : 112;
+                ulong shownFrom = _jumpToChoice ? Time.GetTicksUsec() : 0;
                 ShowMessage(Int(a, 1), Str(a, 3), AStyleText && !_messageBegun ? FreeTextMode : 0);
+                if (_jumpToChoice)
+                {
+                    _jumpMessageUsec += Time.GetTicksUsec() - shownFrom;
+                }
                 _messageKind = 0;
                 _waitingClick = true;
                 return BuiltinResult.Wait;

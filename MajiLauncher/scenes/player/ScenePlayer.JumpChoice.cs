@@ -53,6 +53,8 @@ public partial class ScenePlayer
         _jumpFirstClick = true;
         _jumpStarted = Time.GetTicksMsec();
         _jumpLines = 0;
+        _jumpFrames = 0;
+        _jumpBusyUsec = _jumpMessageUsec = _jumpPointUsec = 0;
 
         Image screen = GetViewport().GetTexture().GetImage();
         _jumpCover = new CanvasLayer { Layer = 120 };
@@ -70,6 +72,29 @@ public partial class ScenePlayer
     }
 
     private void JumpStep()
+    {
+        if (!_jumpToChoice || _vm == null)
+        {
+            return;
+        }
+
+        ulong busyFrom = Time.GetTicksUsec();
+        _jumpFrames++;
+        try
+        {
+            JumpSlice();
+        }
+        finally
+        {
+            _jumpBusyUsec += Time.GetTicksUsec() - busyFrom;
+        }
+    }
+
+    // To measure where the jump time goes (written to the trace when it ends).
+    private int _jumpFrames;
+    private ulong _jumpBusyUsec, _jumpMessageUsec, _jumpPointUsec;
+
+    private void JumpSlice()
     {
         if (!_jumpToChoice || _vm == null)
         {
@@ -140,7 +165,7 @@ public partial class ScenePlayer
 
     private void EndJump(bool unread)
     {
-        Trace($"## jump to the choice: {_jumpLines} lines in {Time.GetTicksMsec() - _jumpStarted} ms");
+        Trace($"## jump to the choice: {_jumpLines} lines in {Time.GetTicksMsec() - _jumpStarted} ms; {_jumpFrames} frames, {_jumpBusyUsec / 1000} ms working, {_jumpMessageUsec / 1000} ms in messages, {_jumpPointUsec / 1000} ms in backlog points");
         _jumpToChoice = false;
         _jumpFirstClick = false;
         FinishTyping();

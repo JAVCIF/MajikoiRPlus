@@ -1682,7 +1682,12 @@ public partial class ScenePlayer
             return;
         }
 
+        ulong from = _jumpToChoice ? Time.GetTicksUsec() : 0;
         _lastMessagePoint = CaptureSave(ipAdjust: 1);
+        if (_jumpToChoice)
+        {
+            _jumpPointUsec += Time.GetTicksUsec() - from;
+        }
     }
 
     private void RememberChoicePoint()
