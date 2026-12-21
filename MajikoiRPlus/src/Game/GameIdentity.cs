@@ -395,6 +395,22 @@ public static class GameIdentity
         }
     }
 
+    public static bool TraceLogs
+    {
+        get
+        {
+            var config = new ConfigFile();
+            return config.Load(ChosenFile) == Error.Ok && config.GetValue("launcher", "trace_logs", false).AsBool();
+        }
+        set
+        {
+            var config = new ConfigFile();
+            config.Load(ChosenFile);
+            config.SetValue("launcher", "trace_logs", value);
+            config.Save(ChosenFile);
+        }
+    }
+
     public static bool LauncherSoundEffects
     {
         get
