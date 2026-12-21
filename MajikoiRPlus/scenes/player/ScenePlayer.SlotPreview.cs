@@ -55,23 +55,21 @@ public partial class ScenePlayer
             UiPicture(preview, UiAnim(83), at);
         }
 
+        Font lineFont = _originalGame ? OriginalTextFont : MessageFont;
         var line = new Label
         {
-            Text = data.Text.Replace("\n", "").Replace("\u3000", " ").Trim(),
+            Text = WrapPreviewText(data.Text.Replace("\n", "").Replace("\u3000", " ").Trim(), lineFont, 16, 226, 3),
             Position = new Vector2(162, 8),
-            CustomMinimumSize = new Vector2(230, 0),
-            AutowrapMode = TextServer.AutowrapMode.Arbitrary,
-            MaxLinesVisible = 3,
+            Size = new Vector2(230, 78),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        line.AddThemeFontOverride("font", _originalGame ? OriginalTextFont : MessageFont);
+        line.AddThemeFontOverride("font", lineFont);
         line.AddThemeFontSizeOverride("font_size", 16);
         line.AddThemeConstantOverride("line_spacing", 2);
         line.AddThemeColorOverride("font_color", new Color(0.08f, 0.08f, 0.12f));
         line.AddThemeColorOverride("font_outline_color", Colors.White);
         line.AddThemeConstantOverride("outline_size", 3);
         preview.AddChild(line);
-        line.Size = new Vector2(230, 78);
 
         var date = new Label
         {
@@ -88,6 +86,39 @@ public partial class ScenePlayer
         date.AddThemeConstantOverride("outline_size", 4);
         preview.AddChild(date);
         return preview;
+    }
+
+    // Parte el texto letra a letra al ancho dado, como el original ("Y / amato"); como mucho maxLines líneas.
+    private static string WrapPreviewText(string text, Font font, int size, float width, int maxLines)
+    {
+        var lines = new System.Collections.Generic.List<string>();
+        var current = new System.Text.StringBuilder();
+        foreach (char c in text)
+        {
+            current.Append(c);
+            if (font.GetStringSize(current.ToString(), HorizontalAlignment.Left, -1, size).X > width && current.Length > 1)
+            {
+                current.Length--;
+                lines.Add(current.ToString());
+                current.Clear();
+                if (c != ' ')
+                {
+                    current.Append(c);
+                }
+
+                if (lines.Count == maxLines)
+                {
+                    return string.Join("\n", lines);
+                }
+            }
+        }
+
+        if (current.Length > 0)
+        {
+            lines.Add(current.ToString());
+        }
+
+        return string.Join("\n", lines.GetRange(0, System.Math.Min(lines.Count, maxLines)));
     }
 
     private void ShowSlotPreview(Control parent, int slot, SaveData? data, Vector2 position)
