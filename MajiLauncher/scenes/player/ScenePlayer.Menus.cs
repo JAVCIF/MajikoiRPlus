@@ -1308,6 +1308,9 @@ public partial class ScenePlayer
         SetSkipMode(false);
         _extraMode = 0;
         SaveSystemData();
+        // The engine clears the screen when returning to the title; the original Majikoi's title script
+        // does not clear layers and Effect.bin's calendar (EF_07_A.spm, "March 3") stayed on top.
+        ResetScreen();
         Callable.From(() => LoadScript("System.bin", TitleLabel)).CallDeferred();
     }
 
