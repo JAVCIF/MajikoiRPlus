@@ -40,6 +40,7 @@ public partial class ScenePlayer
             _nameText.Text = OgClassic ? "" : _shownName;
             _nameText.Visible = _messageText.Visible && _window.Visible && _nameText.Text.Length > 0 && !_freeText;
             StyleOriginalMessage(OriginalMessageColor(_shownNameKey));
+            if (IsInstanceValid(_quickBar)) RefreshQuickBar();
             return;
         }
 
