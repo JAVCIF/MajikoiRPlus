@@ -479,6 +479,9 @@ public partial class ScenePlayer
 
         // Choice entry of the original ("[ Choice ]" and the options, the picked one marked ">").
         public bool Choice { get; set; }
+
+        // Who speaks in the original (og_345 arg 0), for the backlog colour in Classic.
+        public int OgSpeaker { get; set; } = -1;
     }
 
     private const int BacklogJumpPoints = 200;
@@ -535,6 +538,7 @@ public partial class ScenePlayer
         _backlog.Add(new LogEntry(name, text, voice)
         {
             Color = AStyleText && _speakerKey.Length > 0 ? SpeakerTextColor(_speakerKey) : null,
+            OgSpeaker = _originalGame ? _ogColorChar : -1,
         });
         if (_backlog.Count > 500)
         {

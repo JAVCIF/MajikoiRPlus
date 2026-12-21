@@ -1266,7 +1266,8 @@ public partial class ScenePlayer
         int textWidth = SystemInt(121, 620);
         foreach (LogEntry entry in _backlog)
         {
-            bool named = entry.Name.Length > 0 && !entry.Choice;
+            // In Classic, like Steam: no name and the speaker colour ("Attacker" already purple).
+            bool named = entry.Name.Length > 0 && !entry.Choice && !OgClassic;
             var text = new Label
             {
                 Text = entry.Text,
@@ -1276,7 +1277,9 @@ public partial class ScenePlayer
                 MouseFilter = MouseFilterEnum.Ignore,
             };
             StyleOriginalText(text, font);
-            Color? colour = entry.Choice ? entry.Color : entry.Name.Length > 0 ? OriginalSpeakerColor(entry.Name) : null;
+            Color? colour = entry.Choice ? entry.Color
+                : OgClassic ? OriginalCharColor(entry.OgSpeaker)
+                : entry.Name.Length > 0 ? OriginalSpeakerColor(entry.Name) : null;
             if (colour is Color tint)
             {
                 text.AddThemeColorOverride("font_color", tint);
