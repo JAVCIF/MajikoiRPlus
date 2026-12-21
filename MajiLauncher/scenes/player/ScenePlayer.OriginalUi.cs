@@ -1562,6 +1562,12 @@ public partial class ScenePlayer
         // background (Momoyo) behind.
         if (_originalGame && _extraMode != 2)
         {
+            // Momoyo with her fist (hg010000.bmp in Visual.pac), the background of those modes on Steam.
+            if (_game?.LoadImage("hg010000.bmp") is Image momoyo)
+            {
+                menu.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(momoyo), MouseFilter = MouseFilterEnum.Ignore });
+            }
+
             return;
         }
 
