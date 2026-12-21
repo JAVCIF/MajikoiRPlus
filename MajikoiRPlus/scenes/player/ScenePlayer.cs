@@ -879,7 +879,12 @@ public partial class ScenePlayer : Control, INexasHost
                 // Fork: en el Majikoi original el primer argumento es el personaje que habla (476 = el de
                 // sistema, "Skip the prologue?"), no un tipo de mensaje: ahí va siempre en el cuadro.
                 _messageKind = AStyleText || _originalGame ? 0 : _a4Game || _seEngine ? (!_messageBegun ? 112 : 0) : Int(a, 0);
+                ulong shownFrom = _jumpToChoice ? Time.GetTicksUsec() : 0;
                 ShowMessage(Int(a, 1), Str(a, 3), AStyleText && !_messageBegun ? FreeTextMode : 0);
+                if (_jumpToChoice)
+                {
+                    _jumpMessageUsec += Time.GetTicksUsec() - shownFrom;
+                }
                 _messageKind = 0;
                 _waitingClick = true;
                 return BuiltinResult.Wait;
