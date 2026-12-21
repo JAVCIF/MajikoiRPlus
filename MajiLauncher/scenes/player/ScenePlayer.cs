@@ -816,7 +816,7 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
-        if (_typing && _typeStops.Count > 0 && !_skipMode && !_skipToChoice)
+        if (_typing && _typeStops.Count > 0 && !_skipMode && !_skipToChoice && !_jumpToChoice)
         {
             TypingClick();
             return;
@@ -2880,6 +2880,10 @@ public partial class ScenePlayer : Control, INexasHost
                     if (_originalGame)
                     {
                         RecordChoice(shownChoices, picked);
+                    }
+                    else if (AStyleText)
+                    {
+                        RecordAChoice(shownChoices, picked);
                     }
 
                     if (keptWindow)

@@ -51,6 +51,8 @@ public partial class ScenePlayer
         SetSkipMode(false);
         _jumpToChoice = true;
         _jumpFirstClick = true;
+        _jumpStarted = Time.GetTicksMsec();
+        _jumpLines = 0;
 
         Image screen = GetViewport().GetTexture().GetImage();
         _jumpCover = new CanvasLayer { Layer = 120 };
@@ -118,6 +120,7 @@ public partial class ScenePlayer
                 }
 
                 _jumpFirstClick = false;
+                _jumpLines++;
                 Advance();
                 continue;
             }
@@ -131,8 +134,12 @@ public partial class ScenePlayer
         }
     }
 
+    private ulong _jumpStarted;
+    private int _jumpLines;
+
     private void EndJump(bool unread)
     {
+        Trace($"## jump to the choice: {_jumpLines} lines in {Time.GetTicksMsec() - _jumpStarted} ms");
         _jumpToChoice = false;
         _jumpFirstClick = false;
         FinishTyping();
