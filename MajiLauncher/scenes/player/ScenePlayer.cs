@@ -2684,9 +2684,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private bool KeepPromptWindow()
     {
-        // In the original (Steam) the click closes the box (og_344) and the choices show on their own,
-        // without bringing "Skip the prologue?" back.
-        if (true || !_originalGame || _vm == null || _window.Visible || _backlog.Count == 0 ||
+        if (!_originalGame || _vm == null || _window.Visible || _backlog.Count == 0 ||
             !System.IO.Path.GetFileNameWithoutExtension(_vm.ScriptName).Equals("act_a_op", StringComparison.OrdinalIgnoreCase))
         {
             return false;
