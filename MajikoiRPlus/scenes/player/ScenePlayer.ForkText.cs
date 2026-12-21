@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #68 (cuadro de la serie A con @sNN: tamaño, interlineado y renglones)";
+    private const string ForkBuild = "2026-12-20 #69 (@sNN: el texto arriba donde siempre; interlineado y renglones escalados)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -592,8 +592,8 @@ public partial class ScenePlayer
     }
 
     // Escala del mensaje por su etiqueta @sNNMM (NN = tamaño de letra; 22 es el normal). El original
-    // escala con ella el interlineado, la posición de la primera línea y los renglones: un texto con
-    // @s1823 (A-2) mete cuatro líneas de 18 px cada ~27 px donde caben tres normales.
+    // deja el texto arriba donde siempre y escala con ella el interlineado y los renglones: con @s1823
+    // (A-2) caben cuatro líneas de 18 px cada ~27 px; con @s5050, una línea grande bajo el nombre.
     private float _aSizeScale = 1f;
     private float APitch => ALinePitch * _aSizeScale;
 
@@ -613,7 +613,7 @@ public partial class ScenePlayer
         _messageText.AddThemeConstantOverride("line_spacing",
             Math.Max(0, (int)Math.Round(APitch * TextScale) - (int)font.GetHeight(size)));
         _messageText.Scale = new Vector2(condense, 1f);
-        _messageText.Position = new Vector2(_messageText.Position.X, _window.Position.Y + ATextTop * _aSizeScale);
+        _messageText.Position = new Vector2(_messageText.Position.X, _window.Position.Y + ATextTop);
         Trace($"## texto serie A: estrechado {condense:0.00}, línea más larga {longest:0} px" +
             (_aSizeScale != 1f ? $", tamaño {size} cada {APitch:0.#} px (@s)" : ""));
         _messageText.Size = new Vector2(ATextWidth / condense + 2, _messageText.Size.Y);
@@ -884,7 +884,7 @@ public partial class ScenePlayer
             // Fork: un renglón por cada línea del mensaje, como el original (antes siempre tres).
             // Con @s los renglones siguen el interlineado del mensaje (y pueden ser más de tres).
             int lines = Math.Clamp(_messageText.Text.TrimEnd('\n').Split('\n').Length, 1, _aSizeScale < 1f ? ARuleMax : ARuleOffsets.Length);
-            float first = ARuleOffsets[0] - (ATextTop + ALineFirstRule) + (ATextTop + ALineFirstRule) * _aSizeScale;
+            float first = ATextTop + ALineFirstRule * _aSizeScale;
             for (int i = 0; i < _aRules.GetChildCount(); i++)
             {
                 var rule = (Control)_aRules.GetChild(i);
