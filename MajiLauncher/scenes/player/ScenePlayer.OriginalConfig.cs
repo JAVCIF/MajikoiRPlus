@@ -76,15 +76,6 @@ public partial class ScenePlayer
 
     private readonly Dictionary<string, Font> _ogFontCache = new();
 
-    // Steam asks for "MotoyaLMaruM" (system.dat 13), which Windows doesn't have under that name, so GDI
-    // falls back to the default Japanese font (MS Gothic). Classic mode uses that, as seen on Steam.
-    private Font? _ogSteamFont;
-
-    private Font OgSteamFont => _ogSteamFont ??= MajiRemake.Game.FontFallback.Cjk(new SystemFont
-    {
-        FontNames = new[] { "MS Gothic", "ＭＳ ゴシック", "MS UI Gothic", "Osaka-Mono", "Noto Sans Mono CJK JP", "monospace" },
-    });
-
     private int OriginalFontIndex => Math.Clamp(OgConfig(135, 0), 0, OriginalFontChoices.Length - 1);
 
     private string OriginalFontName(int index) => index == 0
@@ -97,14 +88,14 @@ public partial class ScenePlayer
         {
             int index = OriginalFontIndex;
             int bold = OgConfig(141, 141) - 141;
-            string key = $"{index}:{bold}:{(OgClassic ? 1 : 0)}";
+            string key = $"{index}:{bold}";
             if (_ogFontCache.TryGetValue(key, out Font? cached))
             {
                 return cached;
             }
 
             Font baseFont = index == 0
-                ? OgClassic ? OgSteamFont : (Font?)_originalFont ?? _font
+                ? (Font?)_originalFont ?? _font
                 : MajiRemake.Game.FontFallback.Cjk(new SystemFont { FontNames = new[] { OriginalFontChoices[index], "Arial" } });
             Font result = bold == 0 ? baseFont : new FontVariation { BaseFont = baseFont, VariationEmbolden = bold == 1 ? 0.45f : 0.9f };
             _ogFontCache[key] = result;
