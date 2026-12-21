@@ -100,6 +100,31 @@ public partial class ScenePlayer
             top += 20;
         }
 
+        // Original display style (Classic = Steam 1:1, Modern = launcher improvements).
+        if (!DramaCdConfig)
+        {
+            bool spanishStyle = _system.Language == LanguagePacks.Spanish;
+            Row(spanishStyle ? "Estilo" : "Display style", 90);
+            SystemOptions(page, top + 10, 0, OgClassic ? 0 : 1,
+                spanishStyle ? new[] { "Clásico", "Moderno" } : new[] { "Classic", "Modern" },
+                option => option == 0
+                    ? (spanishStyle ? "Igual que la versión de Steam" : "Exactly like the Steam release")
+                    : (spanishStyle ? "Con las mejoras del launcher (nombres, tamaño de texto…)" : "With the launcher's improvements (names, text size…)"),
+                option =>
+                {
+                    if ((option == 0) == OgClassic)
+                    {
+                        return;
+                    }
+
+                    _system.Config[ConfigOgStyle] = option == 0 ? 1 : 0;
+                    MarkSystemDirty();
+                    ApplyTextSize();
+                    Callable.From(refresh).CallDeferred();
+                });
+            top += 20;
+        }
+
         Options(71, L("Mouse cursor"), L("TYPE 1"), L("TYPE 2"), L("System"));
         Options(74, L("Quicksave"), L("Use"), L("Don't use"));
         Options(78, L("Help"), L("Show"), L("Don't show"));

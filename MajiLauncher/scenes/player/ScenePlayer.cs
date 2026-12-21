@@ -196,6 +196,7 @@ public partial class ScenePlayer : Control, INexasHost
     private readonly List<string> _choices = new();
     private readonly HashSet<int> _unhandled = new();
     private int _messageArg0;
+    private bool _ogAppendNoName;
     private readonly List<string> _logLines = new();
 
     private string _speaker = "";
@@ -399,6 +400,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void StartGame()
     {
+        OpenGameTrace();
         _game = GameData.Open(_system.Language, _gameDirectory);
         Trace("## mount: " + GameData.LastMount);
         Trace($"## engine messages: {EngineMessages.Count} from {EngineMessages.Source}");
@@ -442,11 +444,19 @@ public partial class ScenePlayer : Control, INexasHost
             ApplyA1Layout();
         }
 
-        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game || _seEngine };
+        UpdateLockButton();
+        // S too: a nested call only takes its own arguments. On the S route map
+        // (LayerLoadImage(100, "Bar_A" + fn_077(43) + ".png", …)) the fn_077 call wiped the layer and the lines did not show.
+        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame || SStyleGame, A4Ops = _a4Game || _seEngine };
         LoadSystemData();
         if (_originalGame)
         {
             ImportOriginalProgress();
+        }
+        else
+        {
+            ImportAProgress();
+            ImportAchievementProgress();
         }
 
         MoveOldQuickSaves();
@@ -596,7 +606,12 @@ public partial class ScenePlayer : Control, INexasHost
             _vm.Resume(ScriptValue.Zero);
         }
 
-        UpdateNmvLayers(delta);
+        // .nmv animations are not decoded during the jump to the next choice.
+        if (!_jumpToChoice)
+        {
+            UpdateNmvLayers(delta);
+        }
+
         UpdateShakes(delta);
         UpdateWarps(delta);
         UpdateOriginalLayers(delta);
@@ -808,7 +823,7 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
-        if (_typing && _typeStops.Count > 0 && !_skipMode && !_skipToChoice)
+        if (_typing && _typeStops.Count > 0 && !_skipMode && !_skipToChoice && !_jumpToChoice)
         {
             TypingClick();
             return;
@@ -825,6 +840,7 @@ public partial class ScenePlayer : Control, INexasHost
         FinishTyping();
         _waitingClick = false;
         _clickIcon.Visible = false;
+        TraceProgress();
         _vm.Resume(ScriptValue.Zero);
     }
 
@@ -849,6 +865,16 @@ public partial class ScenePlayer : Control, INexasHost
                 _messageBegun = true;
                 return BuiltinResult.Continue;
             case Builtins.ShowMessage:
+                if (_restoredLine != null)
+                {
+                    bool already = Str(a, 3) == _restoredLine;
+                    _restoredLine = null;
+                    if (already)
+                    {
+                        return BuiltinResult.Continue;
+                    }
+                }
+
                 _messageArg0 = Int(a, 0);
                 if (Str(a, 2).Length > 0)
                 {
@@ -859,8 +885,15 @@ public partial class ScenePlayer : Control, INexasHost
                 // appears on normal dialogue); on-screen text is a message without a preceding
                 // BeginMessage. With the A-series style it is drawn by the free-text mode;
                 // otherwise by ScreenText.
+                // In the original Majikoi the first argument is the speaking character (476 = the system
+                // one, "Skip the prologue?"), not a message kind: there it always goes in the box.
                 _messageKind = AStyleText || _originalGame || _messageBegun ? 0 : 112;
+                ulong shownFrom = _jumpToChoice ? Time.GetTicksUsec() : 0;
                 ShowMessage(Int(a, 1), Str(a, 3), AStyleText && !_messageBegun ? FreeTextMode : 0);
+                if (_jumpToChoice)
+                {
+                    _jumpMessageUsec += Time.GetTicksUsec() - shownFrom;
+                }
                 _messageKind = 0;
                 _waitingClick = true;
                 return BuiltinResult.Wait;
@@ -909,7 +942,13 @@ public partial class ScenePlayer : Control, INexasHost
                 FadeOut(_bgm, Int(a, 0));
                 return BuiltinResult.Continue;
             case Builtins.SePlay:
-                PlaySe(Int(a, 0), Str(a, 1), Int(a, 2) != 0);
+                // During the jump (audio muted) one-shot effects are not loaded; looping ones are,
+                // since they may still be playing when it stops.
+                if (!_jumpToChoice || Int(a, 2) != 0)
+                {
+                    PlaySe(Int(a, 0), Str(a, 1), Int(a, 2) != 0);
+                }
+
                 TrackLoopSe(Int(a, 0), Str(a, 1), Int(a, 2) != 0);
                 return BuiltinResult.Continue;
             case Builtins.SeStop:
@@ -928,7 +967,13 @@ public partial class ScenePlayer : Control, INexasHost
                 AddChoice(Int(a, 0), Str(a, 1));
                 return BuiltinResult.Continue;
             case Builtins.ChoiceShow:
-                return ShowChoices();
+                // The fourth argument is the time limit in hundredths of a second (S: the timed question of Miyako, 525).
+                return ShowChoices(a.Count > 3 && !a[3].IsString ? a[3].Int : 0);
+            case Builtins.LayerLoadSpm when !_originalGame:
+                // S: the frame and time bar of timed choices (SelectMenuTimeLimit.spm).
+                StopSkipBeforeTimedChoice(Str(a, 1));
+                ShowSpmLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
+                return BuiltinResult.Continue;
 
             case Builtins.JumpScript:
             case Builtins.JumpScriptB:
@@ -1298,25 +1343,52 @@ public partial class ScenePlayer : Control, INexasHost
     private readonly Dictionary<(ulong, string), ulong> _effectEnds = new();
     private readonly Dictionary<(ulong, string), List<Tween>> _chainedTweens = new();
 
-    private bool ChainArg(IReadOnlyList<ScriptValue> a) => _a1Game && !_originalGame && Int(a, 4) == 1;
+    // S too (same engine): without it the time bar of timed choices appeared all at once
+    // and layer bounces (chained LayerMove) overwrote each other.
+    private bool ChainArg(IReadOnlyList<ScriptValue> a) => (_a1Game || SStyleGame) && !_originalGame && Int(a, 4) == 1;
+
+    // End of the last animation of each layer, whatever the property: "after the previous one" waits for
+    // everything on that layer (in timed choices the chained LayerScale waits for the LayerFade calls).
+    private readonly Dictionary<ulong, ulong> _nodeEffectEnds = new();
+
+    private void NoteNodeEnd(ulong node, ulong end)
+    {
+        if (!_nodeEffectEnds.TryGetValue(node, out ulong current) || current < end)
+        {
+            _nodeEffectEnds[node] = end;
+        }
+    }
 
     private Tween? EffectTween(Node node, string property, int time, bool chain = false)
     {
-        var key = (node.GetInstanceId(), property);
+        ulong nodeId = node.GetInstanceId();
+        var key = (nodeId, property);
         ulong now = Time.GetTicksMsec();
-        double delay = chain && !Skipping && !_jumpToChoice && _effectEnds.TryGetValue(key, out ulong end) && end > now ? (end - now) / 1000.0 : 0;
-        if (delay > 0 && _effectTweens.TryGetValue(key, out Tween? running) && running.IsValid())
+        double delay = 0;
+        if (chain && !Skipping && !_jumpToChoice)
         {
-            if (!_chainedTweens.TryGetValue(key, out List<Tween>? earlier))
+            ulong end = Math.Max(_effectEnds.GetValueOrDefault(key), _nodeEffectEnds.GetValueOrDefault(nodeId));
+            delay = end > now ? (end - now) / 1000.0 : 0;
+        }
+
+        if (delay > 0)
+        {
+            if (_effectTweens.TryGetValue(key, out Tween? running) && running.IsValid())
             {
-                _chainedTweens[key] = earlier = new List<Tween>();
+                if (!_chainedTweens.TryGetValue(key, out List<Tween>? earlier))
+                {
+                    _chainedTweens[key] = earlier = new List<Tween>();
+                }
+
+                earlier.Add(running);
             }
 
-            earlier.Add(running);
             Tween next = node.CreateTween();
             next.TweenInterval(delay);
             _effectTweens[key] = next;
-            _effectEnds[key] = now + (ulong)(delay * 1000) + (ulong)Math.Max(0, (time & 0xFFFF) * 10);
+            ulong chainedEnd = now + (ulong)(delay * 1000) + (ulong)Math.Max(0, (time & 0xFFFF) * 10);
+            _effectEnds[key] = chainedEnd;
+            NoteNodeEnd(nodeId, chainedEnd);
             return next;
         }
 
@@ -1337,6 +1409,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         _effectEnds[key] = now + (ulong)Math.Max(0, (time & 0xFFFF) * 10);
+        NoteNodeEnd(nodeId, _effectEnds[key]);
 
         // While jumping to the next choice, fades finish instantly; otherwise a BGM fade started
         // mid-jump was left half done.
@@ -1363,9 +1436,15 @@ public partial class ScenePlayer : Control, INexasHost
     // They are not saved: returning to that point left S's light on for good.
     private readonly HashSet<int> _leavingLayers = new();
 
+    // Line shown again when loading an original save; if the script repeats it, it is not waited for again.
+    private string? _restoredLine;
+
     private BuiltinResult LayersClearWhenDone(int id, int wait)
     {
-        if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer))
+        // A looping animation that was on screen during a text line, or already played a full loop (Zhui-Zhui lights
+        // in A-2), goes at once; waiting for the loop left it over the next portrait. Only the first loop of an
+        // effect cleared with no text in between is waited for.
+        if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer) || (layer.Loop && (layer.MessageShown || layer.Time >= Math.Max(layer.File.DurationMs, 1))))
         {
             ClearLayer(id);
             return BuiltinResult.Continue;
@@ -1614,6 +1693,7 @@ public partial class ScenePlayer : Control, INexasHost
         public double Time;
         public bool Loop;
         public bool WaitOnClear;
+        public bool MessageShown; // a text line was shown while it was on screen
         public int Shown = -1;
         public int Polarity; // 0 undecided, 1 light on dark, -1 dark on light
     }
@@ -2081,6 +2161,68 @@ public partial class ScenePlayer : Control, INexasHost
         public readonly Queue<(Vector2 Target, double Seconds, int Mode)> Motions = new();
         public Tween? Motion;
         public Tween? Fade;
+
+        // The stand is appearing (towards opaque): a save at that moment stores it opaque.
+        public bool FadingIn;
+
+        // Stand requested during the jump to the next choice: its picture is built when it stops.
+        public int PendingStand = -1;
+    }
+
+    // During the jump the picture of each stand is not built (on Android it was the slowest part after
+    // the messages): the stand is created without a picture and only those left on screen are built when it stops.
+    private void StandShowDeferred(int slot, int standId)
+    {
+        int character = _game?.StandCharacter(standId) ?? -1;
+        foreach (var (otherSlot, other) in new List<KeyValuePair<int, Sprite2D>>(_stands))
+        {
+            if (otherSlot != slot && character >= 0 && Info(other).Character == character)
+            {
+                StandHide(otherSlot, 0);
+            }
+        }
+
+        if (_stands.TryGetValue(slot, out Sprite2D? current) && Info(current).Character != character)
+        {
+            StandHide(slot, 0);
+            current = null;
+        }
+
+        _standIds[slot] = standId;
+        if (current == null)
+        {
+            current = new Sprite2D
+            {
+                Centered = false,
+                ZIndex = -2000 + slot,
+                Position = StandHome(slot),
+            };
+            _layers.AddChild(current);
+            _stands[slot] = current;
+        }
+
+        Info(current).Character = character;
+        Info(current).PendingStand = standId;
+    }
+
+    private void BuildPendingStands()
+    {
+        foreach (Sprite2D sprite in _stands.Values)
+        {
+            StandInfo info = Info(sprite);
+            if (info.PendingStand < 0)
+            {
+                continue;
+            }
+
+            if (_game?.StandTexture(info.PendingStand) is { } picture)
+            {
+                sprite.Texture = picture.Texture;
+                sprite.Offset = -picture.Origin;
+            }
+
+            info.PendingStand = -1;
+        }
     }
 
     private BuiltinResult WaitOriginalStand(int slot)
@@ -2133,6 +2275,12 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void StandShow(int slot, int standId, int time)
     {
+        if (_jumpToChoice)
+        {
+            StandShowDeferred(slot, standId);
+            return;
+        }
+
         var picture = _game?.StandTexture(standId);
         if (picture == null)
         {
@@ -2175,6 +2323,7 @@ public partial class ScenePlayer : Control, INexasHost
                 fade.TweenProperty(ghost, "modulate:a", 0f, time / 100.0);
                 fade.TweenCallback(Callable.From(ghost.QueueFree));
                 Info(current).Fade = fade;
+                Info(current).FadingIn = false;
             }
 
             current.Texture = picture.Value.Texture;
@@ -2190,16 +2339,18 @@ public partial class ScenePlayer : Control, INexasHost
             Texture = picture.Value.Texture,
             Offset = -picture.Value.Origin,
             Position = StandHome(slot),
-            Modulate = new Color(1, 1, 1, time > 0 ? 0 : 1),
+            // When skipping or jumping it appears at once (it used to be half visible and was saved that way).
+            Modulate = new Color(1, 1, 1, time > 0 && !Skipping ? 0 : 1),
         };
         _layers.AddChild(sprite);
         _stands[slot] = sprite;
         Info(sprite).Character = character;
-        if (time > 0)
+        if (time > 0 && !Skipping)
         {
             Tween fadeIn = sprite.CreateTween();
             fadeIn.TweenProperty(sprite, "modulate:a", 1.0f, time / 100.0);
             Info(sprite).Fade = fadeIn;
+            Info(sprite).FadingIn = true;
         }
     }
 
@@ -2390,7 +2541,8 @@ public partial class ScenePlayer : Control, INexasHost
             _lastVoice = voice.Success ? voice.Groups[1].Value : "";
         }
 
-        if (voice.Success)
+        // While jumping to the next choice voices are not loaded (audio is muted); the last one plays when it stops.
+        if (voice.Success && !_jumpToChoice)
         {
             PlayVoice(_lastVoice);
         }
@@ -2398,16 +2550,23 @@ public partial class ScenePlayer : Control, INexasHost
         if (append)
         {
             raw = ContinuationEnd.Replace(_shownRaw, "") + raw;
-            if (_speaker.Length == 0)
+            if (_speaker.Length == 0 && !_ogAppendNoName)
             {
                 _speaker = _shownName;
                 _speakerKey = _shownNameKey;
             }
         }
 
+        bool appendNoName = _ogAppendNoName;
+        _ogAppendNoName = false;
+
         _shownRaw = raw;
         string text = NexasScript.CleanText(raw);
-        _messageText.Text = text;
+        // While jumping the box text is not changed either (Godot lays it out again at once).
+        if (!(_jumpToChoice && AStyleText))
+        {
+            _messageText.Text = text;
+        }
         _shownText = text;
         _shownName = _speaker;
         _shownNameKey = _speakerKey;
@@ -2415,7 +2574,7 @@ public partial class ScenePlayer : Control, INexasHost
         if (append && _backlog.Count > 0)
         {
             // Update the entry (keeps its point, colour and @s size).
-            _backlog[^1] = _backlog[^1] with { Name = _speaker, Text = text };
+            _backlog[^1] = _backlog[^1] with { Name = appendNoName ? _backlog[^1].Name : _speaker, Text = text };
         }
         else
         {
@@ -2439,9 +2598,34 @@ public partial class ScenePlayer : Control, INexasHost
             }
         }
         _windowHidden = false;
+        // While jumping to the next choice each message is not drawn (on Android it was what took longest):
+        // the last one is kept and drawn when the jump stops.
+        if (_jumpToChoice && AStyleText)
+        {
+            _jumpPendingMessage = (faceStand, raw, mode, _speaker, _speakerKey);
+            _window.Visible = true;
+        }
+        else
+        {
+            RenderMessage(faceStand, raw, mode, shownBefore);
+        }
+        _speaker = "";
+        _speakerKey = "";
+        SaveData? previousPoint = _lastMessagePoint;
+        RememberMessagePoint();
+        if (!append && !_restoring && !ReferenceEquals(previousPoint, _lastMessagePoint))
+        {
+            MarkBacklogPoint(_lastMessagePoint);
+        }
+    }
+
+    private (int Face, string Raw, int Mode, string Speaker, string SpeakerKey)? _jumpPendingMessage;
+
+    private void RenderMessage(int faceStand, string raw, int mode, int shownBefore)
+    {
         StartTyping();
-        _nameText.Text = _speaker;
-        _nameText.Visible = _speaker.Length > 0;
+        _nameText.Text = OgClassic ? "" : _speaker;
+        _nameText.Visible = _nameText.Text.Length > 0;
         if (AStyleText)
         {
             FitAStyleLines();
@@ -2456,7 +2640,7 @@ public partial class ScenePlayer : Control, INexasHost
         {
             FitMessageLines();
         }
-        Color? color = _originalGame ? OriginalSpeakerColor(_speakerKey) : SpeakerTextColor(_speakerKey);
+        Color? color = _originalGame ? OriginalMessageColor(_speakerKey) : SpeakerTextColor(_speakerKey);
         _nameText.AddThemeColorOverride("font_color", color ?? Colors.White);
         if (AStyleText)
         {
@@ -2473,6 +2657,11 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         ApplyOriginalMarkup(raw);
+        if (_originalGame)
+        {
+            UpdateOriginalRows();
+        }
+
         if (shownBefore > 0)
         {
             _typed = Math.Min(shownBefore, TypedTotal);
@@ -2481,6 +2670,12 @@ public partial class ScenePlayer : Control, INexasHost
 
         ApplyScreenText(raw);
         SetWindowVisible(true);
+        TraceProgress();
+        foreach (NmvLayer shownLayer in _nmvLayers.Values)
+        {
+            shownLayer.MessageShown = true;
+        }
+
         _clickIcon.Visible = !_screenTextActive;
         _clickFrame = 0;
         _clickTime = 0;
@@ -2488,15 +2683,23 @@ public partial class ScenePlayer : Control, INexasHost
         // In Majikoi S the automatic face (-1) only applies when ShowMessage's first argument isn't 0
         // (102, 104, 120…); with 0 the original shows no face (the opening's "Girl", before she has a name).
         bool autoFace = faceStand == -1 && AStyleText && !SStyleGame;
-        ShowAFace(autoFace ? SpeakerFace(raw) : faceStand);
+        ShowAFace(autoFace ? SpeakerFace(raw) : FaceForSpeaker(faceStand, raw));
+    }
+
+    private void RenderPendingJumpMessage()
+    {
+        if (_jumpPendingMessage is not { } pending)
+        {
+            return;
+        }
+
+        _jumpPendingMessage = null;
+        _messageText.Text = NexasScript.CleanText(pending.Raw);
+        _speaker = pending.Speaker;
+        _speakerKey = pending.SpeakerKey;
+        RenderMessage(pending.Face, pending.Raw, pending.Mode, 0);
         _speaker = "";
         _speakerKey = "";
-        SaveData? previousPoint = _lastMessagePoint;
-        RememberMessagePoint();
-        if (!append && !_restoring && !ReferenceEquals(previousPoint, _lastMessagePoint))
-        {
-            MarkBacklogPoint(_lastMessagePoint);
-        }
     }
 
     private void FitPlusEnglish()
@@ -2590,6 +2793,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void CloseMessageWindow()
     {
+        _jumpPendingMessage = null;
         _messageContinues = false;
         _shownRaw = "";
         HideScreenText();
@@ -2682,7 +2886,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private bool KeepPromptWindow()
     {
-        if (!_originalGame || _vm == null || _window.Visible || _backlog.Count == 0 ||
+        if (!_originalGame || OgClassic || _vm == null || _window.Visible || _backlog.Count == 0 ||
             !System.IO.Path.GetFileNameWithoutExtension(_vm.ScriptName).Equals("act_a_op", StringComparison.OrdinalIgnoreCase))
         {
             return false;
@@ -2698,8 +2902,32 @@ public partial class ScenePlayer : Control, INexasHost
 
     private static readonly Color PickedChoiceColor = new(1f, 0.92f, 0.3f);
 
-    private BuiltinResult ShowChoices()
+    // Timed choices: the jump to the next choice and skip mode stop when the time bar starts being
+    // built, so its animation (the border filling up) is seen in full.
+    private void StopSkipBeforeTimedChoice(string file)
     {
+        if (!file.Contains("TimeLimit", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (_jumpToChoice)
+        {
+            EndJump(false);
+            Notice("次の選択肢まで進みました");
+        }
+
+        if (_skipMode)
+        {
+            SetSkipMode(false);
+        }
+    }
+
+    private int _choiceTimerGeneration;
+
+    private BuiltinResult ShowChoices(int timeLimit = 0)
+    {
+        int generation = ++_choiceTimerGeneration;
         AchievementChoice();
         RememberChoicePoint();
         SetSkipMode(false);
@@ -2711,6 +2939,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         string choicePoint = _vm == null ? "" : $"{System.IO.Path.GetFileNameWithoutExtension(_vm.ScriptName)}:{_vm.InstructionPointer}:";
         bool keptWindow = KeepPromptWindow();
+        var shownChoices = new List<string>(_choices);
         float width = 560;
         if (_originalGame)
         {
@@ -2728,9 +2957,32 @@ public partial class ScenePlayer : Control, INexasHost
                 count += text.Length > 0 ? 1 : 0;
             }
 
-            float centre = _window.Visible ? 180 : 260;
+            // With no box the original centres them around y=282 (measured on Steam: 238-325).
+            float centre = _window.Visible ? 180 : OgClassic ? 282 : 260;
             _choiceBox.AddThemeConstantOverride("separation", 3);
             _choiceBox.Position = new Vector2((800 - width) / 2, centre - 47 / 2f - (count - 1) * 50 / 2f);
+        }
+        else if (_a1Game || timeLimit > 0)
+        {
+            // A series like the original (measured on standalone A-2): plates as wide as the longest option,
+            // centred horizontally and around y=282, with the text on the left.
+            var probe = new Label();
+            StyleText(probe);
+            Font probeFont = probe.GetThemeFont("font");
+            int probeSize = probe.GetThemeFontSize("font_size");
+            probe.Free();
+            float longest = 0;
+            int count = 0;
+            foreach (string text in _choices)
+            {
+                longest = Math.Max(longest, probeFont.GetStringSize(text, HorizontalAlignment.Left, -1, probeSize).X);
+                count += text.Length > 0 ? 1 : 0;
+            }
+
+            width = Math.Clamp(longest + 28, 300, 760);
+            float centre = _window.Visible ? 180 : 282;
+            _choiceBox.AddThemeConstantOverride("separation", 3);
+            _choiceBox.Position = new Vector2((800 - width) / 2, centre - 47 / 2f - (Math.Max(count, 1) - 1) * 50 / 2f);
         }
 
         for (int i = 0; i < _choices.Count; i++)
@@ -2759,10 +3011,23 @@ public partial class ScenePlayer : Control, INexasHost
             if (_originalGame)
             {
                 StyleOriginalText(label, _originalFont ?? _font);
+            // In the original the choice text sits at the left of the plate, not centred.
+                if (OgClassic)
+                {
+                    label.HorizontalAlignment = HorizontalAlignment.Left;
+                    label.Position = new Vector2(10, 0);
+                    label.Size = new Vector2(width - 10, 47);
+                }
             }
             else
             {
                 StyleText(label);
+                if (_a1Game || timeLimit > 0)
+                {
+                    label.HorizontalAlignment = HorizontalAlignment.Left;
+                    label.Position = new Vector2(12, 0);
+                    label.Size = new Vector2(width - 12, 47);
+                }
             }
 
             Font labelFont = label.GetThemeFont("font");
@@ -2797,6 +3062,15 @@ public partial class ScenePlayer : Control, INexasHost
                     }
 
                     _choiceBox.Visible = false;
+                    if (_originalGame)
+                    {
+                        RecordChoice(shownChoices, picked);
+                    }
+                    else if (AStyleText)
+                    {
+                        RecordAChoice(shownChoices, picked);
+                    }
+
                     if (keptWindow)
                     {
                         CloseMessageWindow();
@@ -2814,6 +3088,28 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         _choiceBox.Visible = true;
+        if (timeLimit > 0)
+        {
+            // Timed choice: when it runs out the engine returns -2 (the script turns it into -1 and jumps to its
+            // "no answer" label).
+            GetTree().CreateTimer(timeLimit / 100.0).Timeout += () =>
+            {
+                if (generation != _choiceTimerGeneration || !_choiceBox.Visible)
+                {
+                    return;
+                }
+
+                _choiceBox.Visible = false;
+                if (keptWindow)
+                {
+                    CloseMessageWindow();
+                }
+
+                Trace("-- choice: time up");
+                _vm?.Resume(ScriptValue.Of(-2));
+            };
+        }
+
         return BuiltinResult.Wait;
     }
 
@@ -3075,7 +3371,48 @@ public partial class ScenePlayer : Control, INexasHost
     }
 
     // In the editor res://debug_run is used; in exported builds, user://debug_run.
-    private static string DebugDir => OS.HasFeature("editor") ? "res://debug_run" : "user://debug_run";
+    private static string DebugDir => OS.HasFeature("editor") ? "res://debug_run" : AndroidDebugDir ?? "user://debug_run";
+
+    // On Android the logs go to the app folder visible when the phone is plugged into a PC
+    // (Internal storage › Android › data › <package> › files › debug), one folder per game,
+    // so they can be copied without adb. user:// is internal and only reachable with adb.
+    private static string? _androidDebugDir;
+    private static bool _androidDebugDirChecked;
+
+    private static string? AndroidDebugDir
+    {
+        get
+        {
+            if (_androidDebugDirChecked)
+            {
+                return _androidDebugDir;
+            }
+
+            _androidDebugDirChecked = true;
+            if (!OS.HasFeature("android"))
+            {
+                return null;
+            }
+
+            // user:// is /data/user/0/<package>/files; Documents is /storage/emulated/0/Documents.
+            string internalDir = OS.GetUserDataDir().TrimEnd('/');
+            string package = internalDir.EndsWith("/files", StringComparison.Ordinal) ? internalDir[..^6].GetFile() : "";
+            string shared = OS.GetSystemDir(OS.SystemDir.Documents).TrimEnd('/').GetBaseDir();
+            if (package.Length == 0 || shared.Length == 0)
+            {
+                return null;
+            }
+
+            string dir = shared + "/Android/data/" + package + "/files/debug";
+            if (DirAccess.MakeDirRecursiveAbsolute(dir) != Error.Ok && !DirAccess.DirExistsAbsolute(dir))
+            {
+                return null;
+            }
+
+            _androidDebugDir = dir;
+            return dir;
+        }
+    }
 
     private const bool DebugCapture = false;
 
@@ -3083,7 +3420,10 @@ public partial class ScenePlayer : Control, INexasHost
     // without screenshots, to diagnose exported builds.
     private static bool TraceRequested =>
         Array.Exists(OS.GetCmdlineArgs(), a => a == "--trace") ||
-        Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--trace");
+        Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--trace") ||
+        GameIdentity.TraceLogs;
+
+    public static string DebugFolder => ProjectSettings.GlobalizePath(DebugDir);
 
     private static bool ShotsEnabled => DebugCapture && OS.HasFeature("editor");
 
@@ -3109,6 +3449,15 @@ public partial class ScenePlayer : Control, INexasHost
         Trace(line.ToString());
     }
 
+    // The log folder is emptied once per launcher session, and each game writes its own
+    // trace_<game>.txt (opened in StartGame). With several games open, or one after another, the others'
+    // logs are kept. Reopening the same game in the same session appends to its file. Enabled with
+    // --trace or with "Save logs" in Settings.
+    private static bool _debugRunCleaned;
+    private static readonly HashSet<string> _tracedThisSession = new();
+    private bool _traceEnabled;
+    private readonly List<string> _pendingTrace = new();
+
     private void OpenDebugRun()
     {
         if (!(DebugCapture && OS.HasFeature("editor")) && !TraceRequested)
@@ -3116,32 +3465,161 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
+        _traceEnabled = true;
         string dir = ProjectSettings.GlobalizePath(DebugDir);
-        if (DirAccess.DirExistsAbsolute(dir))
+        if (!_debugRunCleaned && DirAccess.DirExistsAbsolute(dir))
         {
             foreach (string file in DirAccess.GetFilesAt(dir))
             {
                 DirAccess.RemoveAbsolute(dir.PathJoin(file));
             }
         }
-        else
+        else if (!DirAccess.DirExistsAbsolute(dir))
         {
             DirAccess.MakeDirRecursiveAbsolute(dir);
         }
 
+        _debugRunCleaned = true;
         using (var ignore = FileAccess.Open(DebugDir + "/.gdignore", FileAccess.ModeFlags.Write))
         {
         }
+    }
 
-        _trace = FileAccess.Open(DebugDir + "/trace.txt", FileAccess.ModeFlags.Write);
+    private string TraceKey()
+    {
+        int dramaCd = GameData.DramaCdNumber(_gameDirectory);
+        return _originalGame ? (dramaCd > 0 ? $"dramacd{dramaCd}" : "majikoi")
+            : _plusGame ? "a-plus"
+            : _seEngine ? $"se-a{GameData.SeGame}"
+            : _a5Game ? "a5" : _a4Game ? "a4" : _a3Game ? "a3" : _a2Game ? "a2" : _a1Game ? "a1" : "s";
+    }
+
+    private void OpenGameTrace()
+    {
+        if (!_traceEnabled)
+        {
+            return;
+        }
+
+        _trace?.Close();
+        string key = TraceKey();
+        bool again = !_tracedThisSession.Add(key);
+        // On Android, one folder per game (debug/s/trace_s.txt, debug/a2/trace_a2.txt…).
+        string traceDir = AndroidDebugDir != null ? DebugDir + "/" + key : DebugDir;
+        DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(traceDir));
+        _traceBase = traceDir + "/trace_" + key;
+        if (!again || !_traceSegments.TryGetValue(key, out _traceSegment))
+        {
+            _traceSegment = 1;
+            for (int n = 2; FileAccess.FileExists(TraceSegmentPath(n)); n++)
+            {
+                DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(TraceSegmentPath(n)));
+            }
+        }
+
+        _traceKey = key;
+        string path = TraceSegmentPath(_traceSegment);
+        again &= FileAccess.FileExists(path);
+        _trace = again ? FileAccess.Open(path, FileAccess.ModeFlags.ReadWrite) : FileAccess.Open(path, FileAccess.ModeFlags.Write);
+        _traceBytes = _trace != null && again ? (long)_trace.GetLength() : 0;
+        _traceQuietBytes = 0;
+        _traceMuted = false;
+        if (_trace == null)
+        {
+            return;
+        }
+
+        if (again)
+        {
+            _trace.SeekEnd();
+            _trace.StoreLine("");
+            _trace.StoreLine("## ─────────── " + DateTime.Now.ToString("HH:mm:ss") + " ───────────");
+        }
+
+        foreach (string line in _pendingTrace)
+        {
+            _trace.StoreLine(line);
+        }
+
+        _pendingTrace.Clear();
+        _trace.Flush();
     }
 
     private int _traceLines;
 
+    // The trace is split into files of up to 400 MB (trace_a2.txt, trace_a2_2.txt...) so a single huge file does
+    // not fill the disk and each part can be opened and shared. If the game writes 50 MB without showing text or
+    // waiting for the player (a loop), the trace goes quiet until the next line or click.
+    private const long TraceSegmentBytes = 400L * 1024 * 1024;
+    private const long TraceLoopBytes = 50L * 1024 * 1024;
+    private readonly Dictionary<string, int> _traceSegments = new();
+    private string _traceBase = "";
+    private string _traceKey = "";
+    private int _traceSegment = 1;
+    private long _traceBytes;
+    private long _traceQuietBytes;
+    private bool _traceMuted;
+
+    private string TraceSegmentPath(int segment) => _traceBase + (segment > 1 ? $"_{segment}" : "") + ".txt";
+
+    // Hay avance: se mostró texto o el jugador hizo algo.
+    private void TraceProgress()
+    {
+        _traceQuietBytes = 0;
+        if (_traceMuted)
+        {
+            _traceMuted = false;
+            Trace("## trace: resumed");
+        }
+    }
+
     private void Trace(string line)
     {
-        _trace?.StoreLine(line);
-        if (_trace != null && ++_traceLines % 50 == 0)
+        if (_trace == null && _traceEnabled && _pendingTrace.Count < 2000)
+        {
+            _pendingTrace.Add(line);
+            return;
+        }
+
+        if (_trace == null || _traceMuted)
+        {
+            return;
+        }
+
+        if (line.StartsWith("-- button", StringComparison.Ordinal))
+        {
+            _traceQuietBytes = 0;
+        }
+
+        long size = System.Text.Encoding.UTF8.GetByteCount(line) + 1;
+        if (_traceQuietBytes + size > TraceLoopBytes)
+        {
+            _trace.StoreLine("## trace: 50 MB with no text or clicks (a loop?); paused until the next line or click");
+            _trace.Flush();
+            _traceMuted = true;
+            return;
+        }
+
+        if (_traceBytes + size > TraceSegmentBytes)
+        {
+            _trace.StoreLine($"## trace: continues in {TraceSegmentPath(_traceSegment + 1).GetFile()}");
+            _trace.Close();
+            _traceSegment++;
+            _traceSegments[_traceKey] = _traceSegment;
+            _trace = FileAccess.Open(TraceSegmentPath(_traceSegment), FileAccess.ModeFlags.Write);
+            _traceBytes = 0;
+            if (_trace == null)
+            {
+                return;
+            }
+
+            _trace.StoreLine($"## trace: part {_traceSegment} ({DateTime.Now:HH:mm:ss})");
+        }
+
+        _traceBytes += size;
+        _traceQuietBytes += size;
+        _trace.StoreLine(line);
+        if (++_traceLines % 50 == 0)
         {
             _trace.Flush();
         }

@@ -122,6 +122,7 @@ public partial class ScenePlayer
         if (s == 285)
         {
             Trace($"{vm.ScriptName}:{vm.InstructionPointer} LayerLoadSpm({string.Join(", ", a)})");
+            StopSkipBeforeTimedChoice(Str(a, 1));
             ShowSpmLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
             return BuiltinResult.Continue;
         }
@@ -205,7 +206,9 @@ public partial class ScenePlayer
         _messageText.Position = window + new Vector2(SystemInt(300 + d, 170), SystemInt(301 + d, 34));
         _nameText.Position = window + new Vector2(SystemInt(332 + d, 108) - 150, SystemInt(333 + d, 24) - 15);
         _clickIcon.Position = window + new Vector2(SystemInt(307 + d, 760), SystemInt(308 + d, 130));
-        var face = new Vector2(SystemInt(311 + d, -10), SystemInt(314 + d, -35));
+        // A series: the face x is the third field of the group (-10, -1, 0, -35 -> x 0); the original draws the
+        // face flush with the left edge (Zhui-Zhui's dashboard in A-2 only lines up with its lights that way).
+        var face = new Vector2(_a1Game ? SystemInt(313 + d, 0) : SystemInt(311 + d, -10), SystemInt(314 + d, -35));
         if (face != AFaceOffset)
         {
             AFaceOffset = face;

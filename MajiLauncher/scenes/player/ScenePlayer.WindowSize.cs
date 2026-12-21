@@ -185,14 +185,23 @@ public partial class ScenePlayer
         return added;
     }
 
+    // Original Majikoi display mode. Modern (default) = upstream's improvements (name in the box, "Skip the
+    // prologue?" kept with the choices, text size…). Classic = 1:1 like Steam: no name, the box closes
+    // before the choices (centred around y=282, left-aligned text) and 22 px text.
+    private const int ConfigOgStyle = 900010;
+
+    private bool OgClassic => _originalGame && _system.Config.TryGetValue(ConfigOgStyle, out int style) && style == 1;
+
     private float AddOriginalWindowSizeRow(Control sheet, TextureRect page, float pageTop, Action refresh)
     {
-        if (!WindowSizeAvailable)
+        bool styleRow = !DramaCdConfig;
+        int rows = (WindowSizeAvailable ? 1 : 0) + (styleRow ? 1 : 0);
+        if (rows == 0)
         {
             return 0;
         }
 
-        float added = InsertConfigBand(sheet, page, pageTop);
+        float added = InsertConfigBand(sheet, page, pageTop, rows: rows);
         if (added == 0)
         {
             return 0;
@@ -200,6 +209,16 @@ public partial class ScenePlayer
 
         bool japanese = _system.Language == LanguagePacks.Japanese;
         float rowY = pageTop + WindowSizeBandAt + WindowSizeRowHeight / 2f;
+        if (styleRow)
+        {
+            AddOriginalStyleRow(sheet, WindowSizeAvailable ? rowY + WindowSizeRowHeight : rowY, refresh);
+        }
+
+        if (!WindowSizeAvailable)
+        {
+            return added;
+        }
+
         var label = new Label
         {
             Text = japanese ? "ウィンドウサイズ" : "Window size",
@@ -219,6 +238,51 @@ public partial class ScenePlayer
         AddWindowSizeSelector(sheet, rowY, 186, 187, OgButtonFont, 12,
             new Color(0.05f, 0.24f, 0.23f), new Color(0.66f, 0.86f, 0.8f), refresh);
         return added;
+    }
+
+    private void AddOriginalStyleRow(Control sheet, float rowY, Action refresh)
+    {
+        string language = _system.Language;
+        string Text(string ja, string en, string es) =>
+            language == LanguagePacks.Japanese ? ja : language == LanguagePacks.Spanish ? es : en;
+        bool japanese = language == LanguagePacks.Japanese;
+        var label = new Label
+        {
+            Text = Text("表示モード", "Display style", "Estilo"),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Position = new Vector2(96, rowY - 12),
+            Size = new Vector2(194, 22),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        label.AddThemeFontOverride("font", japanese ? JapaneseUiFont : OgLabelFont);
+        label.AddThemeFontSizeOverride("font_size", japanese ? 13 : 16);
+        label.AddThemeColorOverride("font_color", new Color(0.97f, 0.95f, 0.87f));
+        label.AddThemeColorOverride("font_outline_color", new Color(0.1f, 0.1f, 0.09f));
+        label.AddThemeConstantOverride("outline_size", 3);
+        sheet.AddChild(label);
+
+        string tip = Text("クラシック：Steam版と同じ表示　モダン：ランチャーの改良つき",
+            "Classic: exactly like the Steam release. Modern: with the launcher's improvements.",
+            "Clásico: igual que la versión de Steam. Moderno: con las mejoras del launcher.");
+        bool classic = OgClassic;
+        void Choose(bool wanted)
+        {
+            if (wanted == OgClassic)
+            {
+                return;
+            }
+
+            _system.Config[ConfigOgStyle] = wanted ? 1 : 0;
+            MarkSystemDirty();
+            ApplyTextSize();
+            Callable.From(refresh).CallDeferred();
+        }
+
+        WindowSizeBox(sheet, Text("クラシック", "Classic", "Clásico"), WindowSizeLeft, 100, rowY, classic ? 186 : 187,
+            OgButtonFont, 12, classic ? new Color(0.05f, 0.24f, 0.23f) : new Color(0.66f, 0.86f, 0.8f), tip, _ => Choose(true));
+        WindowSizeBox(sheet, Text("モダン", "Modern", "Moderno"), WindowSizeLeft + 104, 100, rowY, classic ? 187 : 186,
+            OgButtonFont, 12, classic ? new Color(0.66f, 0.86f, 0.8f) : new Color(0.05f, 0.24f, 0.23f), tip, _ => Choose(false));
     }
 
     private float AddWindowSizeRowS(Control page, TextureRect background, Action refresh)

@@ -421,6 +421,9 @@ public partial class ScenePlayer
             Name = OgStateText(slot.State, OgSpeaker, 64),
             Text = OgTextCodes.Replace(text, "").Replace(" |", " /").Trim().TrimEnd('/').Trim(),
             Date = $"{Date(0):0000}/{Date(1):00}/{Date(2):00} {Date(3):00}:{Date(4):00}",
+            OgSlotText = OgTextCodes.Replace(text, ""),
+            OgSpeaker = OgInt(slot.Info, OgInfoSpeaker),
+            OgDate = $"{Date(0):0000}/{Date(1):00}/{Date(2):00} {Date(3):00}:{Date(4):00}:{Date(5):00}",
         };
     }
 
@@ -446,6 +449,57 @@ public partial class ScenePlayer
         }
 
         return Image.CreateFromData(OgThumbWidth, OgThumbHeight, false, Image.Format.Rgba8, pixels);
+    }
+
+    // Steam saves at a choice with the checkpoint right before og_169 (show the options), after the og_168
+    // calls that register them. Resuming there shows og_169 with no options and the game hangs; step back
+    // to the first og_168 of the block so they are registered again.
+    private static int BackToChoiceStart(NexasScript script, int ip)
+    {
+        int[] code = script.Code;
+        int count = code.Length / 2;
+        int next = ip;
+        while (next < count && code[next * 2] != 7)
+        {
+            next++;
+        }
+
+        if (next >= count || code[next * 2 + 1] != 169)
+        {
+            return ip;
+        }
+
+        int start = ip;
+        for (int i = ip - 1; i >= 0; i--)
+        {
+            if (code[i * 2] != 7)
+            {
+                continue;
+            }
+
+            if (code[i * 2 + 1] != 168)
+            {
+                break;
+            }
+
+            start = i;
+        }
+
+        if (start == ip)
+        {
+            return ip;
+        }
+
+        for (int i = start - 1; i >= 0; i--)
+        {
+            int op = code[i * 2];
+            if (op is 7 or 29 or 62 or 63 or 64 or 65)
+            {
+                return i + 1;
+            }
+        }
+
+        return start;
     }
 
     private static int FindCheckpoint(NexasScript script, int checkpoint)
@@ -559,6 +613,8 @@ public partial class ScenePlayer
             IncompatibleOriginalSave();
             return;
         }
+
+        ip = BackToChoiceStart(script, ip);
 
         CloseAllMenus();
         SetAutoMode(false);

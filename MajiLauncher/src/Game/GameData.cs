@@ -170,9 +170,23 @@ public sealed class GameData : IDisposable
         Nexas.Pac.GamePath.Exists(directory, "Majikoi.exe") &&
         System.IO.Directory.GetFiles(directory, "MajikoiS*.exe", Nexas.Pac.GamePath.AnyCase).Length == 0;
 
+    // Cached per folder: the game asks for it on every message (achievements) and on Android each check
+    // to the disk took ~0.2 s (it was what slowed the jump to the next choice).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> DramaCdCache = new();
+
     public static int DramaCdNumber(string? directory)
     {
-        if (string.IsNullOrEmpty(directory) || !System.IO.Directory.Exists(directory))
+        if (string.IsNullOrEmpty(directory))
+        {
+            return 0;
+        }
+
+        return DramaCdCache.GetOrAdd(directory, ReadDramaCdNumber);
+    }
+
+    private static int ReadDramaCdNumber(string directory)
+    {
+        if (!System.IO.Directory.Exists(directory))
         {
             return 0;
         }
@@ -348,9 +362,18 @@ public sealed class GameData : IDisposable
                 continue;
             }
 
+            // When the folder chosen as base is the Special Edition, only its assets are used (faces, stands, CGs,
+            // voices, music...). Its scripts (Script1-5) and per-game packs belong to another engine: the SE's
+            // System.bin won over the standalone A-2 one and the game stayed on a black screen.
+            bool special = IsSpecialEdition(folder);
             foreach (string path in System.IO.Directory.GetFiles(folder, "*.pac", Nexas.Pac.GamePath.AnyCase))
             {
                 string name = System.IO.Path.GetFileNameWithoutExtension(path);
+                if (special && (name.StartsWith("Script", StringComparison.OrdinalIgnoreCase) || SeGamePac(name) > 0))
+                {
+                    continue;
+                }
+
                 if (!name.StartsWith("Update", StringComparison.OrdinalIgnoreCase) &&
                     !name.Equals("Config", StringComparison.OrdinalIgnoreCase))
                 {

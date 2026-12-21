@@ -18,7 +18,7 @@ public partial class ScenePlayer
 
     private bool _aMusicGridTraced;
 
-    private bool AMusicMode => (_a1Game || SStyleGame) && !_originalGame && _game?.LoadSpm(BgmNameSpm) != null;
+    private bool AMusicMode => (_a1Game || SStyleGame || _originalGame) && _game?.LoadSpm(BgmNameSpm) != null;
 
     // List grid in system.dat: columns, rows, origin x/y, step x/y.
     private ExtraGrid AMusicGrid()
@@ -52,7 +52,7 @@ public partial class ScenePlayer
 
     private void AddASoundBar(Control menu)
     {
-        var bar = new Control { Position = ASoundBarAt, MouseFilter = MouseFilterEnum.Ignore };
+        var bar = new Control { Position = _originalGame ? new Vector2(SystemInt(198, 480), 570) : ASoundBarAt, MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(bar);
         UiPicture(bar, UiAnim(53), Vector2.Zero);
         RowButton(bar, UiRow(69), Vector2.Zero, () => HideAExtraButtons(menu));
@@ -198,6 +198,134 @@ public partial class ScenePlayer
     }
 
     private static readonly Vector2 AEventIconAnchor = new(35, 34);
+
+    // Original event mode like on Steam: row by row, the EventName.spm title centred on the bar, and on hover
+    // the bar lights up and a small window shows the title, type and subtitle.
+    private void BuildOgEventList(Control menu, DatTable events, int count)
+    {
+        DumpAEventData(events);
+        ExtraGrid grid = ListGrid(294);
+        int totalRows = (count + grid.Columns - 1) / grid.Columns;
+        int maxTop = Math.Max(0, totalRows - grid.Rows);
+        int top = Math.Clamp(_extraPage, 0, maxTop);
+        _extraPage = top;
+        Control? tip = null;
+        for (int i = 0; i < grid.PerPage; i++)
+        {
+            int index = top * grid.Columns + i;
+            if (index >= count)
+            {
+                break;
+            }
+
+            object[] row = events.Rows[index];
+            string script = row.Length > 4 ? row[4] as string ?? "" : "";
+            bool open = _system.PlayedScripts.Contains(script.ToLowerInvariant());
+            Vector2 at = grid.At(i, columnFirst: false);
+            int chosen = index;
+            TextureRect bar = UiButton(menu, UiAnim(261), at, () =>
+            {
+                if (open)
+                {
+                    StartModeScript("EventMode.bin", chosen, 8);
+                }
+                else
+                {
+                    Notice("一度も見たことがないイベントです");
+                }
+            });
+            if (!open)
+            {
+                continue;
+            }
+
+            Vector2 barSize = bar.Size == Vector2.Zero ? new Vector2(360, 35) : bar.Size;
+            string title = row.Length > 1 ? row[1]?.ToString() ?? "" : "";
+            if (SpmImage(EventNameSpm, index) is Image name)
+            {
+                var picture = new TextureRect
+                {
+                    Texture = ImageTexture.CreateFromImage(name),
+                    MouseFilter = MouseFilterEnum.Ignore,
+                    Size = new Vector2(name.GetWidth(), name.GetHeight()),
+                };
+                picture.Position = SpmOrigin(EventNameSpm, index) is Vector2 nameOrigin
+                    ? bar.Position + (barSize / 2).Floor() + nameOrigin
+                    : bar.Position + ((barSize - picture.Size) / 2).Floor();
+                menu.AddChild(picture);
+            }
+            else
+            {
+                Label label = UiLabel(menu, title, at, 16, barSize);
+                label.HorizontalAlignment = HorizontalAlignment.Center;
+                label.VerticalAlignment = VerticalAlignment.Center;
+            }
+
+            string type = row[0] is int t ? _game!.EventTypeName(t) : "";
+            string subtitle = "";
+            foreach (int column in new[] { 2, 3, 5, 6 })
+            {
+                if (row.Length > column && row[column] is string { Length: > 0 } text && text != script)
+                {
+                    subtitle = text;
+                    break;
+                }
+            }
+
+            bar.MouseEntered += () =>
+            {
+                bar.SelfModulate = new Color(1.35f, 1.3f, 0.55f);
+                tip?.QueueFree();
+                float tipY = bar.Position.Y + barSize.Y + 96 > 560 ? bar.Position.Y - 92 : bar.Position.Y + barSize.Y - 2;
+                tip = OgEventTip(menu, new Vector2(bar.Position.X + 8, tipY), title, type, subtitle);
+            };
+            bar.MouseExited += () =>
+            {
+                tip?.QueueFree();
+                tip = null;
+            };
+        }
+
+        AddExtraScroll(menu, top, maxTop, grid.Rows, totalRows, ReopenExtra);
+    }
+
+    private Control OgEventTip(Control menu, Vector2 at, string title, string type, string subtitle)
+    {
+        var size = new Vector2(340, subtitle.Length > 0 ? 90 : 62);
+        var tip = new Control { Position = at, Size = size, MouseFilter = MouseFilterEnum.Ignore, ZIndex = 5 };
+        menu.AddChild(tip);
+        tip.AddChild(new ColorRect { Size = size, Color = new Color(0.12f, 0.12f, 0.55f), MouseFilter = MouseFilterEnum.Ignore });
+        tip.AddChild(new ColorRect { Position = new Vector2(2, 2), Size = size - new Vector2(4, 4), Color = new Color(0.97f, 0.97f, 0.95f, 0.96f), MouseFilter = MouseFilterEnum.Ignore });
+        void Line(string text, float y, Color colour)
+        {
+            var label = new Label
+            {
+                Text = text,
+                Position = new Vector2(6, y),
+                Size = new Vector2(size.X - 12, 26),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            label.AddThemeFontOverride("font", OriginalTextFont);
+            label.AddThemeFontSizeOverride("font_size", 20);
+            label.AddThemeColorOverride("font_color", colour);
+            label.AddThemeColorOverride("font_outline_color", Colors.Black);
+            label.AddThemeConstantOverride("outline_size", 4);
+            tip.AddChild(label);
+        }
+
+        void Rule(float y) => tip.AddChild(new ColorRect { Position = new Vector2(6, y), Size = new Vector2(size.X - 12, 2), Color = new Color(0.1f, 0.1f, 0.1f), MouseFilter = MouseFilterEnum.Ignore });
+        Line(title, 4, new Color(1f, 0.92f, 0.2f));
+        Rule(31);
+        Line(type, 33, Colors.White);
+        if (subtitle.Length > 0)
+        {
+            Rule(60);
+            Line(subtitle, 62, new Color(0.35f, 0.9f, 1f));
+        }
+
+        return tip;
+    }
 
     // Event.dat can hold the events of several games (all five in the SE, every game in A Plus): only
     // the running game's are listed, i.e. those whose script is in the first mounted Script*.pac
@@ -361,7 +489,7 @@ public partial class ScenePlayer
     private void BuildAMusicList(Control menu, DatTable order, int count)
     {
         _aMusicNames.Clear();
-        ExtraGrid grid = AMusicGrid();
+        ExtraGrid grid = _originalGame ? ListGrid(282) : AMusicGrid();
         int totalRows = (count + grid.Columns - 1) / grid.Columns;
         int maxTop = Math.Max(0, totalRows - grid.Rows);
         int top = Math.Clamp(_extraPage, 0, maxTop);
@@ -402,7 +530,31 @@ public partial class ScenePlayer
             PlaceAMusicName(name, row, bar);
         }
 
-        AddAScrollColumn(menu, top, maxTop, grid.Rows, totalRows, ReopenExtra);
+        AddExtraScroll(menu, top, maxTop, grid.Rows, totalRows, ReopenExtra);
+    }
+
+    // In the original, the original scroll bar (rail 26 and arrows 30/31) plus the wheel; in the A games, their column.
+    private void AddExtraScroll(Control menu, int top, int maxTop, int visible, int total, Action<int> show)
+    {
+        if (!_originalGame)
+        {
+            AddAScrollColumn(menu, top, maxTop, visible, total, show);
+            return;
+        }
+
+        AddOgPagedScrollBar(menu, Math.Max(total, visible + maxTop), visible, () => top, to => show(Math.Clamp(to, 0, maxTop)), live: false);
+        menu.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: true } wheel &&
+                wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                int next = Math.Clamp(top + (wheel.ButtonIndex == MouseButton.WheelUp ? -1 : 1), 0, maxTop);
+                if (next != top)
+                {
+                    show(next);
+                }
+            }
+        };
     }
 
     // Right-hand column like the original: up arrow (128), track (42), bar (43-45) and
@@ -417,12 +569,28 @@ public partial class ScenePlayer
             const float trackTop = 37, trackHeight = 496;
             float height = Math.Max(30, trackHeight * visible / Math.Max(visible, total));
             float y = trackTop + (trackHeight - height) * top / maxTop;
-            TextureRect cap = UiPicture(menu, UiAnim(43), new Vector2(AMusicColumnX, y));
-            TextureRect middle = UiPicture(menu, UiAnim(44), new Vector2(AMusicColumnX, y + 10));
+            // The thumb goes in a container so it can be dragged (the rail takes the mouse).
+            var rail = new Control { Position = new Vector2(AMusicColumnX, trackTop), Size = new Vector2(30, trackHeight), MouseFilter = MouseFilterEnum.Stop };
+            menu.AddChild(rail);
+            var thumb = new Control { Position = new Vector2(AMusicColumnX, y), Size = new Vector2(30, height) };
+            menu.AddChild(thumb);
+            UiPicture(thumb, UiAnim(43), Vector2.Zero);
+            TextureRect middle = UiPicture(thumb, UiAnim(44), new Vector2(0, 10));
             middle.StretchMode = TextureRect.StretchModeEnum.Scale;
             middle.Size = new Vector2(middle.Size.X, Math.Max(0, height - 20));
-            UiPicture(menu, UiAnim(45), new Vector2(AMusicColumnX, y + height - 10));
-            _ = cap;
+            UiPicture(thumb, UiAnim(45), new Vector2(0, height - 10));
+            AttachRailDrag(rail, thumb, () => trackHeight - height, _ => { }, f =>
+            {
+                int to = (int)Math.Round(maxTop * f);
+                if (to != top)
+                {
+                    show(to);
+                }
+                else
+                {
+                    thumb.Position = new Vector2(AMusicColumnX, y);
+                }
+            });
         }
 
         menu.GuiInput += @event =>
@@ -498,8 +666,22 @@ public partial class ScenePlayer
 
         int[] patterns = spm.Animations[animation].Frames[0].Patterns;
         return patterns.Length > 0 && patterns[0] >= 0 && patterns[0] < spm.Patterns.Count
-            ? spm.Patterns[patterns[0]].Bounds.Position
+            ? SpmPatternArea(spm.Patterns[patterns[0]]).Position
             : null;
+    }
+
+    // The original's English patch (BGMName.spm) widens each part's destination (-160..160) but leaves the
+    // pattern box at the Japanese width (-66..66); Steam draws the whole part, so the area is the union of
+    // both (otherwise long titles were cut off at the sides).
+    private static Rect2I SpmPatternArea(SpmFile.Pattern pattern)
+    {
+        Rect2I area = pattern.Bounds;
+        foreach (SpmFile.Part part in pattern.Parts)
+        {
+            area = area.Merge(part.Destination);
+        }
+
+        return area;
     }
 
     private Image? RenderSpmImage(string file, int animation)
@@ -511,9 +693,28 @@ public partial class ScenePlayer
         }
 
         int[] patterns = spm.Animations[animation].Frames[0].Patterns;
-        return patterns.Length > 0 && patterns[0] >= 0 && patterns[0] < spm.Patterns.Count
-            ? _game!.RenderSpmPattern(spm, patterns[0])
-            : null;
+        if (patterns.Length == 0 || patterns[0] < 0 || patterns[0] >= spm.Patterns.Count)
+        {
+            return null;
+        }
+
+        SpmFile.Pattern pattern = spm.Patterns[patterns[0]];
+        Rect2I area = SpmPatternArea(pattern);
+        if (area == pattern.Bounds)
+        {
+            return _game!.RenderSpmPattern(spm, patterns[0]);
+        }
+
+        Image canvas = Image.CreateEmpty(Math.Max(area.Size.X, 1), Math.Max(area.Size.Y, 1), false, Image.Format.Rgba8);
+        foreach (SpmFile.Part part in pattern.Parts)
+        {
+            if (part.Image >= 0 && part.Image < spm.Images.Count && _game!.LoadImage(spm.Images[part.Image]) is Image source)
+            {
+                canvas.BlendRect(source, part.Source, part.Destination.Position - area.Position);
+            }
+        }
+
+        return canvas;
     }
 
     // Repaint the playing row when the track changes.
