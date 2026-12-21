@@ -1099,6 +1099,8 @@ public partial class ScenePlayer
         return label;
     }
 
+    private Func<bool>? _menuRightClick;
+
     private Control OpenMenu(Action? onClosed, bool dim = true)
     {
         CloseMenuNode();
@@ -1120,11 +1122,18 @@ public partial class ScenePlayer
             }
         }
 
+        _menuRightClick = null;
         menu.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
             {
                 menu.AcceptEvent();
+                // Fork: si el menú tiene algo que deshacer (un modo de guardar/cargar activo), el clic derecho solo lo quita.
+                if (_menuRightClick?.Invoke() == true)
+                {
+                    return;
+                }
+
                 CloseMenu();
             }
         };
@@ -1878,6 +1887,27 @@ public partial class ScenePlayer
             closed?.Invoke();
         };
         Control menu = OpenMenu(onClosed);
+        _menuRightClick = () =>
+        {
+            if (!_moveMode && !_deleteMode && !_renameMode)
+            {
+                return false;
+            }
+
+            // Con un guardado ya marcado para mover, primero se desmarca; si no, se apaga el modo.
+            if (_moveMode && _moveFrom >= 0)
+            {
+                _moveFrom = -1;
+            }
+            else
+            {
+                ResetSlotModes();
+            }
+
+            OpenSaveLoad(save, onClosed);
+            return true;
+        };
+        AddSlotModeHint(menu);
         UiPicture(menu, save ? 88 : 89, new Vector2(10, 5));
         var tabs = new Control { Position = new Vector2(10, 535), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(tabs);
@@ -2051,14 +2081,16 @@ public partial class ScenePlayer
         }
 
         // Fork: los AUTO van en rosa al guardar y al cargar, como en el original, para distinguirlos de los normales.
-        if (_deleteMode || IsAutoSlot(slot))
+        // Como el original: en modo borrar las filas no cambian; solo los AUTO van en rosa.
+        if (IsAutoSlot(slot))
         {
-            row.Modulate = IsAutoSlot(slot) ? new Color(1f, 0.62f, 0.68f) : new Color(1, 0.8f, 0.8f);
+            row.Modulate = new Color(1f, 0.62f, 0.68f);
         }
 
-        if (slot == _moveFrom && _moveMode)
+        // El guardado marcado para mover usa la placa "marcada" de la interfaz (anim 57).
+        if (slot == _moveFrom && _moveMode && UiTexture(UiAnim(57)) is var marked && marked != null)
         {
-            row.Modulate = new Color(1f, 1f, 0.6f);
+            row.Texture = marked.Value.Texture;
         }
     }
 
