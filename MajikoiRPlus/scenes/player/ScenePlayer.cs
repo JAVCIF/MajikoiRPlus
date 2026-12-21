@@ -1345,23 +1345,48 @@ public partial class ScenePlayer : Control, INexasHost
     // y los rebotes de capas (LayerMove encadenados) se pisaban.
     private bool ChainArg(IReadOnlyList<ScriptValue> a) => (_a1Game || SStyleGame) && !_originalGame && Int(a, 4) == 1;
 
+    // Fin de la última animación de cada capa, sea de la propiedad que sea: "detrás de la anterior" espera a
+    // todo lo de esa capa (en las opciones con tiempo límite el LayerScale encadenado espera a los LayerFade).
+    private readonly Dictionary<ulong, ulong> _nodeEffectEnds = new();
+
+    private void NoteNodeEnd(ulong node, ulong end)
+    {
+        if (!_nodeEffectEnds.TryGetValue(node, out ulong current) || current < end)
+        {
+            _nodeEffectEnds[node] = end;
+        }
+    }
+
     private Tween? EffectTween(Node node, string property, int time, bool chain = false)
     {
-        var key = (node.GetInstanceId(), property);
+        ulong nodeId = node.GetInstanceId();
+        var key = (nodeId, property);
         ulong now = Time.GetTicksMsec();
-        double delay = chain && !Skipping && !_jumpToChoice && _effectEnds.TryGetValue(key, out ulong end) && end > now ? (end - now) / 1000.0 : 0;
-        if (delay > 0 && _effectTweens.TryGetValue(key, out Tween? running) && running.IsValid())
+        double delay = 0;
+        if (chain && !Skipping && !_jumpToChoice)
         {
-            if (!_chainedTweens.TryGetValue(key, out List<Tween>? earlier))
+            ulong end = Math.Max(_effectEnds.GetValueOrDefault(key), _nodeEffectEnds.GetValueOrDefault(nodeId));
+            delay = end > now ? (end - now) / 1000.0 : 0;
+        }
+
+        if (delay > 0)
+        {
+            if (_effectTweens.TryGetValue(key, out Tween? running) && running.IsValid())
             {
-                _chainedTweens[key] = earlier = new List<Tween>();
+                if (!_chainedTweens.TryGetValue(key, out List<Tween>? earlier))
+                {
+                    _chainedTweens[key] = earlier = new List<Tween>();
+                }
+
+                earlier.Add(running);
             }
 
-            earlier.Add(running);
             Tween next = node.CreateTween();
             next.TweenInterval(delay);
             _effectTweens[key] = next;
-            _effectEnds[key] = now + (ulong)(delay * 1000) + (ulong)Math.Max(0, (time & 0xFFFF) * 10);
+            ulong chainedEnd = now + (ulong)(delay * 1000) + (ulong)Math.Max(0, (time & 0xFFFF) * 10);
+            _effectEnds[key] = chainedEnd;
+            NoteNodeEnd(nodeId, chainedEnd);
             return next;
         }
 
@@ -1382,6 +1407,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         _effectEnds[key] = now + (ulong)Math.Max(0, (time & 0xFFFF) * 10);
+        NoteNodeEnd(nodeId, _effectEnds[key]);
 
         // Fork: durante el salto a la siguiente opción los fundidos se aplican al instante;
         // si no, un fundido de BGM iniciado en pleno salto quedaba a medias.
