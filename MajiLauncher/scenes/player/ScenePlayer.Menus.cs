@@ -1099,6 +1099,8 @@ public partial class ScenePlayer
         return label;
     }
 
+    private Func<bool>? _menuRightClick;
+
     private Control OpenMenu(Action? onClosed, bool dim = true)
     {
         CloseMenuNode();
@@ -1120,11 +1122,18 @@ public partial class ScenePlayer
             }
         }
 
+        _menuRightClick = null;
         menu.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
             {
                 menu.AcceptEvent();
+                // If the menu has something to undo (an active save/load mode), right click only clears it.
+                if (_menuRightClick?.Invoke() == true)
+                {
+                    return;
+                }
+
                 CloseMenu();
             }
         };
@@ -1878,6 +1887,27 @@ public partial class ScenePlayer
             closed?.Invoke();
         };
         Control menu = OpenMenu(onClosed);
+        _menuRightClick = () =>
+        {
+            if (!_moveMode && !_deleteMode && !_renameMode)
+            {
+                return false;
+            }
+
+            // With a save already picked to move, it is unpicked first; otherwise the mode is turned off.
+            if (_moveMode && _moveFrom >= 0)
+            {
+                _moveFrom = -1;
+            }
+            else
+            {
+                ResetSlotModes();
+            }
+
+            OpenSaveLoad(save, onClosed);
+            return true;
+        };
+        AddSlotModeHint(menu);
         UiPicture(menu, save ? 88 : 89, new Vector2(10, 5));
         var tabs = new Control { Position = new Vector2(10, 535), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(tabs);
@@ -2051,14 +2081,16 @@ public partial class ScenePlayer
         }
 
         // AUTO slots are pink when saving and loading, as in the original, to tell them apart from normal ones.
-        if (_deleteMode || IsAutoSlot(slot))
+        // As in the original: rows do not change in delete mode; only AUTO slots are pink.
+        if (IsAutoSlot(slot))
         {
-            row.Modulate = IsAutoSlot(slot) ? new Color(1f, 0.62f, 0.68f) : new Color(1, 0.8f, 0.8f);
+            row.Modulate = new Color(1f, 0.62f, 0.68f);
         }
 
-        if (slot == _moveFrom && _moveMode)
+        // The save picked to move uses the "marked" plate of the interface (anim 57).
+        if (slot == _moveFrom && _moveMode && UiTexture(UiAnim(57)) is var marked && marked != null)
         {
-            row.Modulate = new Color(1f, 1f, 0.6f);
+            row.Texture = marked.Value.Texture;
         }
     }
 
