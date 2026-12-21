@@ -170,9 +170,23 @@ public sealed class GameData : IDisposable
         Nexas.Pac.GamePath.Exists(directory, "Majikoi.exe") &&
         System.IO.Directory.GetFiles(directory, "MajikoiS*.exe", Nexas.Pac.GamePath.AnyCase).Length == 0;
 
+    // Se guarda por carpeta: el juego lo pregunta en cada mensaje (logros) y en Android cada consulta
+    // al disco tardaba ~0,2 s (era lo que frenaba el salto a la siguiente decisión).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> DramaCdCache = new();
+
     public static int DramaCdNumber(string? directory)
     {
-        if (string.IsNullOrEmpty(directory) || !System.IO.Directory.Exists(directory))
+        if (string.IsNullOrEmpty(directory))
+        {
+            return 0;
+        }
+
+        return DramaCdCache.GetOrAdd(directory, ReadDramaCdNumber);
+    }
+
+    private static int ReadDramaCdNumber(string directory)
+    {
+        if (!System.IO.Directory.Exists(directory))
         {
             return 0;
         }

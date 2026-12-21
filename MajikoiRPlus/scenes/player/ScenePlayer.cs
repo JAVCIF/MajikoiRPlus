@@ -445,7 +445,9 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         UpdateLockButton();
-        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game || _seEngine };
+        // S también: una llamada anidada solo se lleva sus propios argumentos. En el mapa de rutas de S
+        // (LayerLoadImage(100, "Bar_A" + fn_077(43) + ".png", …)) el fn_077 borraba la capa y las líneas no salían.
+        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame || SStyleGame, A4Ops = _a4Game || _seEngine };
         LoadSystemData();
         if (_originalGame)
         {
