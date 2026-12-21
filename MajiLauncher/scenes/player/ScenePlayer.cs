@@ -1699,7 +1699,9 @@ public partial class ScenePlayer : Control, INexasHost
         var layer = new NmvLayer
         {
             File = nmv, Sprite = sprite, Loop = (flags & 0x4000) == 0 && (!_a1Game || (flags & 0x5000000) == 0),
-            WaitOnClear = _a1Game && (flags & 0x1000000) != 0,
+            // "Wait on clear" is 0x1000000 in the SE and A Plus, and 0x1000 in the standalone A games with the
+            // older numbering (the hammer 打撃15_H.nmv arrives as 0x3401 in A-1), like 0x4000/0x4000000.
+            WaitOnClear = _a1Game && (flags & 0x1001000) != 0,
         };
         _nmvLayers[id] = layer;
         _traceNmvPolarity = (polarity, mean) => Trace($"## nmv {file}: brillo medio {mean}, " +
