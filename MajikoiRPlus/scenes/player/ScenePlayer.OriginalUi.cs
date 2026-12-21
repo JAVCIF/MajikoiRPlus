@@ -1146,6 +1146,14 @@ public partial class ScenePlayer
         {
             strip.MouseEntered += () => ShowOriginalSavePreview(preview, slot, data != null, at);
         }
+        else if (preview.GetParent() is Control previewParent)
+        {
+            // Fork: en Moderno, la misma vista previa que S y la serie A (imagen, diálogo y fecha).
+            float below = at.Y + 50;
+            float previewY = below + SlotPreviewSize.Y > 560 ? at.Y - SlotPreviewSize.Y - 2 : below;
+            strip.MouseEntered += () => ShowSlotPreview(previewParent, slot, data, new Vector2(770 - SlotPreviewSize.X, previewY));
+            strip.MouseExited += HideSlotPreview;
+        }
 
         strip.MouseExited += () => preview.Visible = false;
     }

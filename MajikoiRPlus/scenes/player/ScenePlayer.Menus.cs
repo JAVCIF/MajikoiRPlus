@@ -1586,7 +1586,7 @@ public partial class ScenePlayer
     {
         HideQuickInfo();
         SaveData? data = ReadSlot(slot);
-        if (!_originalGame)
+        if (!_originalGame || !OgClassic)
         {
             // Fork: S y serie A, como el original: la placa a la izquierda de la barra, a la altura de la casilla.
             ShowSlotPreview(_quickBar, slot, data, new Vector2(-SlotPreviewSize.X, Mathf.Clamp(y - 27, 4, 600 - SlotPreviewSize.Y - 4)));

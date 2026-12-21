@@ -37,12 +37,23 @@ public partial class ScenePlayer
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             });
         }
+        else if (_originalGame)
+        {
+            UiPicture(preview, 67, at);
+        }
         else
         {
             UiPicture(preview, UiAnim(81), at);
         }
 
-        UiPicture(preview, UiAnim(83), at);
+        if (_originalGame)
+        {
+            preview.AddChild(new ReferenceRect { Position = at, Size = new Vector2(144, 108), BorderColor = new Color(0.9f, 0.95f, 0.9f), BorderWidth = 2, EditorOnly = false, MouseFilter = Control.MouseFilterEnum.Ignore });
+        }
+        else
+        {
+            UiPicture(preview, UiAnim(83), at);
+        }
 
         var line = new Label
         {
@@ -53,7 +64,7 @@ public partial class ScenePlayer
             ClipText = true,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        line.AddThemeFontOverride("font", MessageFont);
+        line.AddThemeFontOverride("font", _originalGame ? OriginalTextFont : MessageFont);
         line.AddThemeFontSizeOverride("font_size", 16);
         line.AddThemeConstantOverride("line_spacing", 2);
         line.AddThemeColorOverride("font_color", new Color(0.08f, 0.08f, 0.12f));
@@ -69,7 +80,7 @@ public partial class ScenePlayer
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        date.AddThemeFontOverride("font", MessageFont);
+        date.AddThemeFontOverride("font", _originalGame ? OriginalTextFont : MessageFont);
         date.AddThemeFontSizeOverride("font_size", 16);
         date.AddThemeColorOverride("font_color", SlotYellow);
         date.AddThemeColorOverride("font_outline_color", Colors.Black);
