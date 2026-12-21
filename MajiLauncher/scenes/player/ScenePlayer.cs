@@ -444,6 +444,7 @@ public partial class ScenePlayer : Control, INexasHost
             ApplyA1Layout();
         }
 
+        UpdateLockButton();
         _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game || _seEngine };
         LoadSystemData();
         if (_originalGame)

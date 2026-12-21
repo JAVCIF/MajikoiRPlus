@@ -1049,7 +1049,7 @@ public partial class ScenePlayer
     // other way round.
     private void UpdateLockButton()
     {
-        // In the original Majikoi too (locked = green, free = pink).
+        // In the original Majikoi too (locked = pink, free = green).
         var texture = UiTexture((int)ButtonRow(3)[_barLocked ^ (_a1Game || _originalGame) ? 4 : 3]);
         if (_lockButton != null && texture != null)
         {
@@ -1373,6 +1373,7 @@ public partial class ScenePlayer
             _barLocked = !_barLocked;
             UpdateLockButton();
         });
+        UpdateLockButton();
         RowButton(_controlBar, 4, Vector2.Zero, () => SetMessageHidden(true));
         RowButton(_controlBar, 5, Vector2.Zero, () =>
         {
