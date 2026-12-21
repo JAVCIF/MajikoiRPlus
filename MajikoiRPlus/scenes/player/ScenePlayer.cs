@@ -194,6 +194,7 @@ public partial class ScenePlayer : Control, INexasHost
     private readonly List<Tween> _waitTweens = new();
     private readonly List<string> _choices = new();
     private readonly HashSet<int> _unhandled = new();
+    private int _messageArg0;
     private readonly List<string> _logLines = new();
 
     private string _speaker = "";
@@ -846,6 +847,7 @@ public partial class ScenePlayer : Control, INexasHost
                 _messageBegun = true;
                 return BuiltinResult.Continue;
             case Builtins.ShowMessage:
+                _messageArg0 = Int(a, 0);
                 if (Str(a, 2).Length > 0)
                 {
                     SetSpeakerName(Str(a, 2));
@@ -1113,7 +1115,10 @@ public partial class ScenePlayer : Control, INexasHost
             case 309:
                 return StartShake(Layer(Int(a, 0)), Int(a, 1) & 0xFFFF, Int(a, 3) / 2f + 1, Int(a, 6) != 0);
             case 306:
-                return LayerFlip(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
+            // Fork: LayerRotate3D(id, tiempo, giro Y, giro X…): el primer ángulo voltea de izquierda a derecha
+            // (retratos de A-4 con 180, 0; la luz 日差し1左上 de S entra por la derecha) y el segundo de arriba
+            // abajo (las líneas de velocidad con 0, 180).
+                return LayerFlip(Int(a, 0), Int(a, 1), Int(a, 3), Int(a, 2), Int(a, 5));
             case 178:
                 return ScreenFadeMode(2, Int(a, 0), Int(a, 1), Int(a, 2));
             case 392 when _seEngine || _plusGame:
@@ -2468,7 +2473,10 @@ public partial class ScenePlayer : Control, INexasHost
         _clickFrame = 0;
         _clickTime = 0;
         ApplyMessageMode(mode, raw);
-        ShowAFace(faceStand == -1 && AStyleText ? SpeakerFace(raw) : faceStand);
+        // Fork: en Majikoi S la cara automática (-1) solo va cuando el primer argumento de ShowMessage no es 0
+        // (102, 104, 120…); con 0 el original no pone cara (la "Chica" del inicio, antes de tener nombre).
+        bool autoFace = faceStand == -1 && AStyleText && (!SStyleGame || _messageArg0 != 0);
+        ShowAFace(autoFace ? SpeakerFace(raw) : faceStand);
         _speaker = "";
         _speakerKey = "";
         SaveData? previousPoint = _lastMessagePoint;

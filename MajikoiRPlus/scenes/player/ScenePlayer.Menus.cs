@@ -2304,7 +2304,8 @@ public partial class ScenePlayer
             return;
         }
 
-        if (_a1Game)
+        // Fork: Majikoi S tiene el mismo backlog que los A (filas, 【nombre】, icono de voz, barra).
+        if (_a1Game || SStyleGame)
         {
             OpenABacklog();
             return;
