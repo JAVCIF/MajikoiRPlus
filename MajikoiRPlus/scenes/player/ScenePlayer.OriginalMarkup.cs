@@ -65,7 +65,7 @@ public partial class ScenePlayer
             previous--;
         }
 
-        if (previous < 0 || code[previous] != '\n')
+        if (previous >= 0 && code[previous] != '\n')
         {
             return;
         }
@@ -81,7 +81,9 @@ public partial class ScenePlayer
             small++;
         }
 
-        code.Remove(end, 1).Insert(end, $"[font_size={small}]\n[/font_size]");
+        int start = previous + 1;
+        string blank = code.ToString(start, end - start + 1);
+        code.Remove(start, blank.Length).Insert(start, $"[font_size={small}]{blank}[/font_size]");
     }
 
     private OriginalMarkup ParseOriginalMarkup(string raw)

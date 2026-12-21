@@ -54,6 +54,8 @@ public partial class ScenePlayer
         {
             _ogFace = new Sprite2D { Centered = false, Position = window + new Vector2(SystemInt(133, -24), SystemInt(134, -46)), Visible = false, ZIndex = 1 };
             _stage.AddChild(_ogFace);
+            // Fork: la cara va debajo del texto (BEGIN!!! quedaba tapado por la de Tesshin).
+            _stage.MoveChild(_ogFace, _messageText.GetIndex());
         }
     }
 
@@ -125,14 +127,36 @@ public partial class ScenePlayer
         _ogRuleCount = Math.Clamp((int)Math.Ceiling(size.Y / Math.Max(1, font.GetHeight(OriginalTextSize)) - 0.01), 1, _ogRules.Count);
         float room = 600 - 8 - (_window.Position.Y + OriginalFirstBaseline);
         _ogRuleCount = Math.Min(_ogRuleCount, 1 + (int)(room / Math.Max(1, OriginalLineHeight)));
+        // Fork: como el original, sin raya bajo las líneas vacías (@n@n antes de BEGIN!!!). Solo si ninguna
+        // línea se parte; si no, no se sabe qué renglón queda vacío.
+        _ogEmptyRows.Clear();
+        string[] rows = _messageText.Text.Split('\n');
+        bool wraps = false;
+        foreach (string row in rows)
+        {
+            wraps |= font.GetStringSize(row, HorizontalAlignment.Left, -1, OriginalTextSize).X > _messageText.Size.X;
+        }
+
+        if (!wraps)
+        {
+            for (int i = 0; i < rows.Length; i++)
+            {
+                if (rows[i].Trim().Length == 0)
+                {
+                    _ogEmptyRows.Add(i);
+                }
+            }
+        }
     }
+
+    private readonly HashSet<int> _ogEmptyRows = new();
 
     private void UpdateOriginalRules()
     {
         bool show = OgConfig(125, 125) == 125 && _messageText.Visible && _messageText.Text.Length > 0;
         for (int i = 0; i < _ogRules.Count; i++)
         {
-            _ogRules[i].Visible = show && i < _ogRuleCount;
+            _ogRules[i].Visible = show && i < _ogRuleCount && !_ogEmptyRows.Contains(i);
         }
     }
 
@@ -1038,6 +1062,11 @@ public partial class ScenePlayer
             {
                 Label name = OgLabel(box, entry.Name, new Vector2(textX - 4, 11), OriginalTextSize, font, textWidth);
                 name.Size = new Vector2(textWidth, OriginalLineHeight);
+                if (OriginalSpeakerColor(entry.Name) is Color nameColour)
+                {
+                    name.AddThemeColorOverride("font_color", nameColour);
+                    name.AddThemeColorOverride("font_outline_color", nameColour.Darkened(0.78f));
+                }
             }
 
             box.AddChild(text);
@@ -1047,7 +1076,8 @@ public partial class ScenePlayer
             {
                 string voice = entry.Voice;
                 int iconAnim = SystemInt(174, 25);
-                TextureRect icon = UiButton(box, iconAnim, new Vector2(20, height / 2f), () => PlayVoice(voice));
+                // Fork: centrado en la columna de la voz, como en S y los A.
+                TextureRect icon = UiButton(box, iconAnim, new Vector2((textX - 10) / 2f, height / 2f), () => PlayVoice(voice));
                 AnimateUi(icon, iconAnim);
             }
 
