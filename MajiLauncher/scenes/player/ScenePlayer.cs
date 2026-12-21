@@ -1357,6 +1357,10 @@ public partial class ScenePlayer : Control, INexasHost
 
     // LayersClear(id, 1) on an .nmv animation removes it when the current loop ends. Before, it was
     // removed at once and "エア・吹上" never showed.
+    // Layers with a pending clear (LayersClear(id, 1), or LayerClear on an NMV that waits to finish).
+    // They are not saved: returning to that point left S's light on for good.
+    private readonly HashSet<int> _leavingLayers = new();
+
     private BuiltinResult LayersClearWhenDone(int id, int wait)
     {
         if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer))
@@ -1375,6 +1379,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         // Does not block: in the original the dust stays on screen while the script goes on
         // (flash).
+        _leavingLayers.Add(id);
         Tween tween = CreateTween();
         tween.TweenInterval(remaining);
         tween.TweenCallback(Callable.From(() =>
@@ -1679,6 +1684,7 @@ public partial class ScenePlayer : Control, INexasHost
             return BuiltinResult.Continue;
         }
 
+        _leavingLayers.Add(id);
         Tween tween = layer.Sprite.CreateTween();
         tween.TweenInterval(remaining);
         tween.TweenCallback(Callable.From(() =>
@@ -2046,6 +2052,7 @@ public partial class ScenePlayer : Control, INexasHost
             _buttons.Clear();
             _layerImages.Clear();
             _layerFiles.Clear();
+            _leavingLayers.Clear();
             ForgetOriginalLayer(-1);
             return;
         }
@@ -2054,6 +2061,7 @@ public partial class ScenePlayer : Control, INexasHost
         _buttons.Remove(id);
         _layerImages.Remove(id);
         _layerFiles.Remove(id);
+        _leavingLayers.Remove(id);
         ForgetOriginalLayer(id);
         if (_layerSprites.Remove(id, out Sprite2D? one))
         {
@@ -2477,7 +2485,7 @@ public partial class ScenePlayer : Control, INexasHost
         ApplyMessageMode(mode, raw);
         // In Majikoi S the automatic face (-1) only applies when ShowMessage's first argument isn't 0
         // (102, 104, 120…); with 0 the original shows no face (the opening's "Girl", before she has a name).
-        bool autoFace = faceStand == -1 && AStyleText && (!SStyleGame || _messageArg0 != 0);
+        bool autoFace = faceStand == -1 && AStyleText && !SStyleGame;
         ShowAFace(autoFace ? SpeakerFace(raw) : faceStand);
         _speaker = "";
         _speakerKey = "";
