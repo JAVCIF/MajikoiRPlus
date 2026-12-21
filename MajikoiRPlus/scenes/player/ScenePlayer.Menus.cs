@@ -1049,7 +1049,8 @@ public partial class ScenePlayer
     // el launcher original lo mostraba al revés.
     private void UpdateLockButton()
     {
-        var texture = UiTexture((int)ButtonRow(3)[_barLocked ^ _a1Game ? 4 : 3]);
+        // Fork: en el Majikoi original también (fijado = verde, libre = rosado).
+        var texture = UiTexture((int)ButtonRow(3)[_barLocked ^ (_a1Game || _originalGame) ? 4 : 3]);
         if (_lockButton != null && texture != null)
         {
             _lockButton.Texture = texture.Value.Texture;

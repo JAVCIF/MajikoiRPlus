@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-21 #104 (original: AUTO rojos también al cargar, barra fija en Clásico)";
+    private const string ForkBuild = "2026-12-21 #105 (original: AUTO rojos al cargar, barra fija en Clásico, candado invertido, ≪NO DATA≫)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;

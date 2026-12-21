@@ -1126,7 +1126,8 @@ public partial class ScenePlayer
     {
         if (data == null)
         {
-            Label empty = SlotText(list, "«  NO  DATA  »", at + new Vector2(40, 11), 19,
+            // Fork: ≪ ≫ (Shift-JIS); la Motoya no trae « ».
+            Label empty = SlotText(list, "≪  NO  DATA  ≫", at + new Vector2(40, 11), 19,
                 SlotNoDataColor, Colors.Black, new Vector2(690, 28), OriginalTextFont);
             empty.HorizontalAlignment = HorizontalAlignment.Center;
             return;
