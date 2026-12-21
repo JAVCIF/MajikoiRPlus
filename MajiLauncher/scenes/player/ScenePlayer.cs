@@ -959,7 +959,12 @@ public partial class ScenePlayer : Control, INexasHost
                 AddChoice(Int(a, 0), Str(a, 1));
                 return BuiltinResult.Continue;
             case Builtins.ChoiceShow:
-                return ShowChoices();
+                // The fourth argument is the time limit in hundredths of a second (S: the timed question of Miyako, 525).
+                return ShowChoices(a.Count > 3 && !a[3].IsString ? a[3].Int : 0);
+            case Builtins.LayerLoadSpm when !_originalGame:
+                // S: the frame and time bar of timed choices (SelectMenuTimeLimit.spm).
+                ShowSpmLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
+                return BuiltinResult.Continue;
 
             case Builtins.JumpScript:
             case Builtins.JumpScriptB:
@@ -2789,8 +2794,11 @@ public partial class ScenePlayer : Control, INexasHost
 
     private static readonly Color PickedChoiceColor = new(1f, 0.92f, 0.3f);
 
-    private BuiltinResult ShowChoices()
+    private int _choiceTimerGeneration;
+
+    private BuiltinResult ShowChoices(int timeLimit = 0)
     {
+        int generation = ++_choiceTimerGeneration;
         AchievementChoice();
         RememberChoicePoint();
         SetSkipMode(false);
@@ -2825,7 +2833,7 @@ public partial class ScenePlayer : Control, INexasHost
             _choiceBox.AddThemeConstantOverride("separation", 3);
             _choiceBox.Position = new Vector2((800 - width) / 2, centre - 47 / 2f - (count - 1) * 50 / 2f);
         }
-        else if (_a1Game)
+        else if (_a1Game || timeLimit > 0)
         {
             // A series like the original (measured on standalone A-2): plates as wide as the longest option,
             // centred horizontally and around y=282, with the text on the left.
@@ -2885,7 +2893,7 @@ public partial class ScenePlayer : Control, INexasHost
             else
             {
                 StyleText(label);
-                if (_a1Game)
+                if (_a1Game || timeLimit > 0)
                 {
                     label.HorizontalAlignment = HorizontalAlignment.Left;
                     label.Position = new Vector2(12, 0);
@@ -2951,6 +2959,28 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         _choiceBox.Visible = true;
+        if (timeLimit > 0)
+        {
+            // Timed choice: when it runs out the engine returns -2 (the script turns it into -1 and jumps to its
+            // "no answer" label).
+            GetTree().CreateTimer(timeLimit / 100.0).Timeout += () =>
+            {
+                if (generation != _choiceTimerGeneration || !_choiceBox.Visible)
+                {
+                    return;
+                }
+
+                _choiceBox.Visible = false;
+                if (keptWindow)
+                {
+                    CloseMessageWindow();
+                }
+
+                Trace("-- choice: time up");
+                _vm?.Resume(ScriptValue.Of(-2));
+            };
+        }
+
         return BuiltinResult.Wait;
     }
 
