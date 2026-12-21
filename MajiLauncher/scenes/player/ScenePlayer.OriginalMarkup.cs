@@ -279,7 +279,7 @@ public partial class ScenePlayer
             return false;
         }
 
-        if (_a1Game && !_originalGame)
+        if (AStyleText)
         {
             double at = _voice.Playing ? _voice.GetPlaybackPosition() : (Time.GetTicksMsec() - _messageStartMs) / 1000.0;
             if (at * 100 >= _continueWait)

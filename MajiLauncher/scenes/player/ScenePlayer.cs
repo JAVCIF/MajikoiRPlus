@@ -1127,7 +1127,7 @@ public partial class ScenePlayer : Control, INexasHost
                 return SeDefaultBgm();
             // A-series fn_094 (A-1): text appended to the open message (the previous one ends in @tNNNN@k),
             // with the face from @hNAME; it waits for a click like a normal message.
-            case 94 when _a1Game:
+            case 94 when _a1Game || SStyleGame:
             {
                 string extra = Str(a, 0);
                 _messageContinues = _window.Visible && _shownRaw.Length > 0;
