@@ -348,9 +348,18 @@ public sealed class GameData : IDisposable
                 continue;
             }
 
+            // Fork: si la carpeta elegida como base es la Special Edition, solo se toman sus recursos (caras,
+            // stands, CG, voces, música…). Sus scripts (Script1-5) y sus paquetes por juego (まじこいＡ－N) son de
+            // otro motor: el System.bin de la SE ganaba al de la A-2 suelta y el juego se quedaba en negro.
+            bool special = IsSpecialEdition(folder);
             foreach (string path in System.IO.Directory.GetFiles(folder, "*.pac", Nexas.Pac.GamePath.AnyCase))
             {
                 string name = System.IO.Path.GetFileNameWithoutExtension(path);
+                if (special && (name.StartsWith("Script", StringComparison.OrdinalIgnoreCase) || SeGamePac(name) > 0))
+                {
+                    continue;
+                }
+
                 if (!name.StartsWith("Update", StringComparison.OrdinalIgnoreCase) &&
                     !name.Equals("Config", StringComparison.OrdinalIgnoreCase))
                 {
