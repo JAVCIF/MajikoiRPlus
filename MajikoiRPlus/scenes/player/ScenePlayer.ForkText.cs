@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-21 #91 (backlog del original: barra e icono de voz del juego)";
+    private const string ForkBuild = "2026-12-21 #92 (original: og_346 con cara y sin nombre, @sWWHH por el alto)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -204,8 +204,9 @@ public partial class ScenePlayer
         for (int i = 0; i < _game.Stands.Rows.Count; i++)
         {
             string face = _game.Stands.Rows[i].Length > 2 ? _game.Stands.Rows[i][2]?.ToString() ?? "" : "";
-            if (face.Equals(wanted, StringComparison.OrdinalIgnoreCase) ||
-                face.Equals(wanted + ".png", StringComparison.OrdinalIgnoreCase))
+            string bare = System.IO.Path.GetFileNameWithoutExtension(face);
+            if (bare.Equals(wanted, StringComparison.OrdinalIgnoreCase) ||
+                bare.Equals(tag.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
             {
                 Trace($"## @h{tag.Groups[1].Value}: cara {i}");
                 return i;

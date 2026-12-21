@@ -340,8 +340,20 @@ public partial class ScenePlayer
             case 247:
                 return OriginalWave(false, Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4) != 0);
             case 346:
-                RememberOriginalLine(-1, -1, "", Str(a, 0));
-                return CallS(vm, Builtins.ShowMessage, new[] { V(0), V(-1), V(""), V(Str(a, 0)) });
+            {
+                // Fork: og_346 añade texto al mensaje abierto (tras un @k), sin nombre y con la cara de @hNOMBRE,
+                // como en Steam ("Stand tall and fight fair!" y luego BEGIN!!! con la cara de Tesshin).
+                int face = FaceFromHTag(Str(a, 0));
+                RememberOriginalLine(-1, face, "", Str(a, 0));
+                SetSpeakerName("");
+                _ogAppendNoName = true;
+                if (face >= 0)
+                {
+                    ShowOriginalFace(face);
+                }
+
+                return CallS(vm, Builtins.ShowMessage, new[] { V(0), V(face), V(""), V(Str(a, 0)) });
+            }
             case 398:
                 _ogBgmRow = -1;
                 FadeOut(_bgm, 0);

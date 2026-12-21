@@ -43,6 +43,47 @@ public partial class ScenePlayer
         return i > start ? value : -1;
     }
 
+    // Fork: el motor original pone las líneas en una rejilla fija y la letra grande crece hacia arriba;
+    // la etiqueta de Godot, en cambio, hace más alta la línea y empuja el texto hacia abajo (BEGIN!!! se
+    // salía del cuadro). Si justo antes hay una línea vacía (@n@n), se encoge lo que crece la grande.
+    private void ShrinkLineBeforeLarge(StringBuilder code, int size, int baseSize)
+    {
+        int end = code.Length - 1;
+        while (end >= 0 && code[end] == ' ')
+        {
+            end--;
+        }
+
+        if (end < 1 || code[end] != '\n')
+        {
+            return;
+        }
+
+        int previous = end - 1;
+        while (previous >= 0 && code[previous] == ' ')
+        {
+            previous--;
+        }
+
+        if (previous < 0 || code[previous] != '\n')
+        {
+            return;
+        }
+
+        Font font = _messageText.GetThemeFont("font");
+        int normal = _messageText.GetThemeFontSize("font_size");
+        int large = Math.Max(6, (int)Math.Round(size * normal / (float)baseSize));
+        float lineHeight = font.GetHeight(normal) + _messageText.GetThemeConstant("line_spacing");
+        float wanted = lineHeight - (font.GetHeight(large) - font.GetHeight(normal));
+        int small = 1;
+        while (small < normal && font.GetHeight(small + 1) + _messageText.GetThemeConstant("line_spacing") <= wanted)
+        {
+            small++;
+        }
+
+        code.Remove(end, 1).Insert(end, $"[font_size={small}]\n[/font_size]");
+    }
+
     private OriginalMarkup ParseOriginalMarkup(string raw)
     {
         var markup = new OriginalMarkup();
@@ -106,7 +147,8 @@ public partial class ScenePlayer
                         }
 
                         i = at;
-                        int size = value >= 100 ? value / 100 : value;
+                        // Fork: @sWWHH es ancho y alto; el tamaño de la letra es el alto (BEGIN!!! con @s4455 va a 55).
+                        int size = value >= 100 ? (value % 100 > 0 ? value % 100 : value / 100) : value;
                         if (sized)
                         {
                             code.Append("[/font_size]");
@@ -116,6 +158,11 @@ public partial class ScenePlayer
                         int baseSize = _originalGame ? 22 : 24;
                         if (size != baseSize && size > 0)
                         {
+                            if (_originalGame && size > baseSize)
+                            {
+                                ShrinkLineBeforeLarge(code, size, baseSize);
+                            }
+
                             code.Append($"[font_size={Math.Max(6, (int)Math.Round(size * _messageText.GetThemeFontSize("font_size") / (float)baseSize))}]");
                             sized = true;
                             markup.Styled = true;
