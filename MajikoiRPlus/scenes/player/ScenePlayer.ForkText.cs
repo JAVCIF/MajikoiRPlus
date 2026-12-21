@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-21 #99 (original: Motoya de la carpeta del juego en ambos modos, barra con flechas en config)";
+    private const string ForkBuild = "2026-12-21 #100 (original: guardado Moderno como S/A con miniatura)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
