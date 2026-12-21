@@ -1046,7 +1046,9 @@ public partial class ScenePlayer
             if (entry.Voice.Length > 0)
             {
                 string voice = entry.Voice;
-                UiButton(box, SystemInt(174, 25), new Vector2(14, height / 2f), () => PlayVoice(voice));
+                int iconAnim = SystemInt(174, 25);
+                TextureRect icon = UiButton(box, iconAnim, new Vector2(20, height / 2f), () => PlayVoice(voice));
+                AnimateUi(icon, iconAnim);
             }
 
             if (active)
@@ -1088,64 +1090,43 @@ public partial class ScenePlayer
         AddOriginalSystemBar(menu, false);
     }
 
-    // Backlog scroll bar like Steam's: up arrow, rail with a light rounded thumb, down arrow; the thumb
-    // can be dragged and a click on the rail jumps there.
+    // Backlog scroll bar built from the original's pieces (Interface.spm): rail 26, thumb 27-29 (top,
+    // stretched middle, bottom) and arrows 30/31. The thumb can be dragged, a click on the rail jumps
+    // there and the arrows move the list.
     private void AddOriginalScrollBar(Control menu, ScrollContainer scroll)
     {
-        const float barX = 770, barWidth = 30, arrow = 34, trackTop = arrow + 4, trackHeight = 600 - (arrow + 4) * 2;
-        var bar = new Control { Position = new Vector2(barX, 0), Size = new Vector2(barWidth, 600), MouseFilter = MouseFilterEnum.Ignore };
+        const float trackTop = 38, trackBottom = 534, downArrowY = 538;
+        const float trackHeight = trackBottom - trackTop;
+        var bar = new Control { Position = new Vector2(770, 0), Size = new Vector2(30, 600), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(bar);
-        UiPicture(bar, 26, Vector2.Zero);
-        var rail = new Panel { Position = new Vector2(10, trackTop), Size = new Vector2(10, trackHeight), MouseFilter = MouseFilterEnum.Stop };
-        rail.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(0.03f, 0.22f, 0.22f, 0.75f),
-            CornerRadiusTopLeft = 5, CornerRadiusTopRight = 5, CornerRadiusBottomLeft = 5, CornerRadiusBottomRight = 5,
-        });
+        UiPicture(bar, SystemInt(180, 26), Vector2.Zero);
+        var rail = new Control { Position = new Vector2(0, trackTop), Size = new Vector2(30, trackHeight), MouseFilter = MouseFilterEnum.Stop };
         bar.AddChild(rail);
-        var thumb = new Panel { Position = new Vector2(7, trackTop), Size = new Vector2(16, 40), MouseFilter = MouseFilterEnum.Stop };
-        thumb.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(0.72f, 0.95f, 0.92f),
-            BorderColor = new Color(1f, 1f, 1f, 0.95f),
-            BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
-            CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
-            ShadowColor = new Color(0, 0, 0, 0.35f), ShadowSize = 2,
-        });
+        var thumb = new Control { Size = new Vector2(30, 40), MouseFilter = MouseFilterEnum.Stop };
         bar.AddChild(thumb);
+        int topPiece = SystemInt(181, 27), middlePiece = SystemInt(182, 28), bottomPiece = SystemInt(183, 29);
+        float capTop = UiTexture(topPiece)?.Texture.GetHeight() ?? 10;
+        float capBottom = UiTexture(bottomPiece)?.Texture.GetHeight() ?? 10;
 
-        Button Arrow(bool up)
+        void Draw(float size)
         {
-            var button = new Button
+            foreach (Node child in thumb.GetChildren())
             {
-                Text = up ? "▲" : "▼",
-                Position = new Vector2(2, up ? 2 : 600 - arrow - 2),
-                Size = new Vector2(barWidth - 4, arrow),
-                FocusMode = Control.FocusModeEnum.None,
-                MouseDefaultCursorShape = Control.CursorShape.PointingHand,
-            };
-            var normal = new StyleBoxFlat
-            {
-                BgColor = new Color(0.05f, 0.42f, 0.4f), BorderColor = new Color(0.75f, 0.95f, 0.92f),
-                BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
-                CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6, CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6,
-            };
-            var lit = (StyleBoxFlat)normal.Duplicate();
-            lit.BgColor = new Color(0.1f, 0.62f, 0.58f);
-            button.AddThemeStyleboxOverride("normal", normal);
-            button.AddThemeStyleboxOverride("hover", lit);
-            button.AddThemeStyleboxOverride("pressed", lit);
-            button.AddThemeColorOverride("font_color", new Color(0.85f, 1f, 0.97f));
-            button.AddThemeColorOverride("font_hover_color", Colors.White);
-            button.AddThemeFontSizeOverride("font_size", 14);
-            button.Pressed += () => scroll.ScrollVertical = Math.Max(0, scroll.ScrollVertical + (up ? -120 : 120));
-            bar.AddChild(button);
-            return button;
+                child.QueueFree();
+            }
+
+            UiPicture(thumb, topPiece, Vector2.Zero);
+            TextureRect middle = UiPicture(thumb, middlePiece, new Vector2(0, capTop));
+            middle.StretchMode = TextureRect.StretchModeEnum.Scale;
+            middle.Size = new Vector2(middle.Size.X, Math.Max(0, size - capTop - capBottom));
+            UiPicture(thumb, bottomPiece, new Vector2(0, size - capBottom));
+            thumb.Size = new Vector2(30, size);
         }
 
-        Arrow(true);
-        Arrow(false);
+        UiButton(bar, SystemInt(184, 30), Vector2.Zero, () => scroll.ScrollVertical = Math.Max(0, scroll.ScrollVertical - 120));
+        UiButton(bar, SystemInt(185, 31), new Vector2(0, downArrowY), () => scroll.ScrollVertical += 120);
 
+        float drawn = -1;
         void Sync()
         {
             if (!IsInstanceValid(scroll) || !IsInstanceValid(thumb))
@@ -1155,9 +1136,14 @@ public partial class ScenePlayer
 
             VScrollBar v = scroll.GetVScrollBar();
             double range = Math.Max(1, v.MaxValue - v.Page);
-            float size = (float)Math.Clamp(trackHeight * v.Page / Math.Max(1, v.MaxValue), 30, trackHeight);
-            thumb.Size = new Vector2(16, size);
-            thumb.Position = new Vector2(7, trackTop + (float)((trackHeight - size) * Math.Clamp(scroll.ScrollVertical / range, 0, 1)));
+            float size = Mathf.Round((float)Math.Clamp(trackHeight * v.Page / Math.Max(1, v.MaxValue), capTop + capBottom + 10, trackHeight));
+            if (size != drawn)
+            {
+                Draw(size);
+                drawn = size;
+            }
+
+            thumb.Position = new Vector2(0, trackTop + (float)((trackHeight - size) * Math.Clamp(scroll.ScrollVertical / range, 0, 1)));
         }
 
         void ScrollTo(float y, float grab)
