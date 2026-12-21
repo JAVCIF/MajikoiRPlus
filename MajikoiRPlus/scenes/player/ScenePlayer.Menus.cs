@@ -509,7 +509,7 @@ public partial class ScenePlayer
             }
 
             RestoreSave(point);
-            if (_seEngine)
+            if (_seEngine || SStyleGame)
             {
                 Notice("クイックジャンプしました", NoticeKind.Save);
             }
@@ -1913,7 +1913,7 @@ public partial class ScenePlayer
             }
         });
 
-        if (_a1Game)
+        if (_a1Game || SStyleGame)
         {
             DrawASlot(menu, slot, data, position);
         }
