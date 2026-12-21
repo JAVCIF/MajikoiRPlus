@@ -40,9 +40,13 @@ Finally, OG Majikoi is missing H-scenes. Sorry guys, I'm not rich. I have the st
 
 ## Credits
 English Translation: 
+
 [Daybreak Translations](https://daybreaktl.wordpress.com/)
 
 [Majitranslations](https://majitranslations.wordpress.com/)
 
 Spanish Translation:
+
 [Sharin Sub](https://sharin-sub.blogspot.com/)
+
+[Proyectos Misumi](https://vn.misumi.com.ar/)
