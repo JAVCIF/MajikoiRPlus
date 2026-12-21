@@ -168,6 +168,7 @@ public partial class ScenePlayer
         Trace($"## salto a la decisión: {_jumpLines} líneas en {Time.GetTicksMsec() - _jumpStarted} ms; {_jumpFrames} fotogramas, {_jumpBusyUsec / 1000} ms trabajando, {_jumpMessageUsec / 1000} ms en mensajes, {_jumpPointUsec / 1000} ms en puntos de backlog");
         _jumpToChoice = false;
         _jumpFirstClick = false;
+        RenderPendingJumpMessage();
         FinishTyping();
         AudioServer.SetBusMute(0, false);
         _voice.Stop();
