@@ -505,6 +505,15 @@ public partial class ScenePlayer
     private void MobileQuickLoad()
     {
         int newest = NewestSlot();
+        string? folder = OriginalSaveFolder();
+        for (int auto = QuickAutoFirst; auto < QuickAutoFirst + QuickAutoSlots; auto++)
+        {
+            if (SlotUsed(auto, folder) && (newest < 0 || AutoSlotTime(auto) > AutoSlotTime(newest)))
+            {
+                newest = auto;
+            }
+        }
+
         if (newest < 0 || ReadSlot(newest) is not SaveData data)
         {
             return;

@@ -16,7 +16,7 @@ public partial class ScenePlayer
     };
 
     // In the A series the size is the game's own (22 px); the M/L/XL selector is hidden.
-    private float TextScale => _a1Game || SStyleGame ? 1f
+    private float TextScale => _a1Game || SStyleGame || OgClassic ? 1f
         : (_system.Config.TryGetValue(ConfigTextSize, out int percent) ? percent : 100) / 100f;
 
     private void SetTextSize(int percent)
@@ -36,7 +36,11 @@ public partial class ScenePlayer
         if (_originalGame)
         {
             ApplyOriginalLayout();
-            StyleOriginalMessage(OriginalSpeakerColor(_shownNameKey));
+            // When switching Classic/Modern with a message on screen, the name goes or comes back at once.
+            _nameText.Text = OgClassic ? "" : _shownName;
+            _nameText.Visible = _messageText.Visible && _window.Visible && _nameText.Text.Length > 0 && !_freeText;
+            StyleOriginalMessage(OriginalMessageColor(_shownNameKey));
+            if (IsInstanceValid(_quickBar)) RefreshQuickBar();
             return;
         }
 

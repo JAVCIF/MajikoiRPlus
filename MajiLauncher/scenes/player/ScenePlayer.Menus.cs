@@ -476,6 +476,12 @@ public partial class ScenePlayer
 
         // Message text size (@sNN); 0 = normal.
         public int TextSize { get; set; }
+
+        // Choice entry of the original ("[ Choice ]" and the options, the picked one marked ">").
+        public bool Choice { get; set; }
+
+        // Who speaks in the original (og_345 arg 0), for the backlog colour in Classic.
+        public int OgSpeaker { get; set; } = -1;
     }
 
     private const int BacklogJumpPoints = 200;
@@ -532,6 +538,7 @@ public partial class ScenePlayer
         _backlog.Add(new LogEntry(name, text, voice)
         {
             Color = AStyleText && _speakerKey.Length > 0 ? SpeakerTextColor(_speakerKey) : null,
+            OgSpeaker = _originalGame ? _ogColorChar : -1,
         });
         if (_backlog.Count > 500)
         {
@@ -593,11 +600,17 @@ public partial class ScenePlayer
         public string Name { get; set; } = "";
         public string NameKey { get; set; } = "";
         public string Text { get; set; } = "";
+        public string Comment { get; set; } = "";
         public string Date { get; set; } = "";
         public string ReadKey { get; set; } = "";
         public OriginalEdition Edition { get; set; }
         public string OriginalLine { get; set; } = "";
         public string OgFile { get; set; } = "";
+
+        // Original slot text and date exactly as Steam shows them (with " |" and seconds).
+        public string OgSlotText { get; set; } = "";
+        public int OgSpeaker { get; set; } = -1;
+        public string OgDate { get; set; } = "";
 
         // The message's @sNN size (0 = normal); the saved text no longer carries the tag.
         public int TextSize { get; set; }
@@ -660,6 +673,7 @@ public partial class ScenePlayer
             OriginalLine = _originalGame && !OgSelecting ? _ogLineText : "",
             TextSize = ATagged ? _aTagW * 100 + _aTagH : 0,
             ContinueTail = _originalGame ? "" : ContinuationEnd.Match(_shownRaw).Value.Trim(),
+            OgSpeaker = _originalGame ? _ogColorChar : -1,
         };
         foreach (var (id, sprite) in _layerSprites)
         {
@@ -704,7 +718,8 @@ public partial class ScenePlayer
             data.Stands.Add(new StandState
             {
                 Slot = slot, StandId = standId, X = sprite.Position.X, Y = sprite.Position.Y,
-                Alpha = sprite.Modulate.A, ScaleX = sprite.Scale.X, ScaleY = sprite.Scale.Y,
+                Alpha = Info(sprite) is { FadingIn: true, Fade: { } fadeIn } && fadeIn.IsValid() && fadeIn.IsRunning() ? 1f : sprite.Modulate.A,
+                ScaleX = sprite.Scale.X, ScaleY = sprite.Scale.Y,
                 Rotation = sprite.RotationDegrees,
             });
         }
@@ -825,6 +840,12 @@ public partial class ScenePlayer
 
         _speaker = data.Name;
         _speakerKey = data.NameKey;
+        if (_originalGame)
+        {
+            // Who speaks in the restored line (otherwise the Classic colour stayed from the last message).
+            _ogColorChar = data.OgSpeaker;
+        }
+
         _restoring = true;
         _messageBegun = !data.FreeText;
         // Put the @sNN tag back so the restored message keeps its size.
@@ -1034,7 +1055,8 @@ public partial class ScenePlayer
     // other way round.
     private void UpdateLockButton()
     {
-        var texture = UiTexture((int)ButtonRow(3)[_barLocked ^ _a1Game ? 4 : 3]);
+        // In the original Majikoi too (locked = pink, free = green).
+        var texture = UiTexture((int)ButtonRow(3)[_barLocked ^ (_a1Game || _originalGame) ? 4 : 3]);
         if (_lockButton != null && texture != null)
         {
             _lockButton.Texture = texture.Value.Texture;
@@ -1078,6 +1100,8 @@ public partial class ScenePlayer
         return label;
     }
 
+    private Func<bool>? _menuRightClick;
+
     private Control OpenMenu(Action? onClosed, bool dim = true)
     {
         CloseMenuNode();
@@ -1099,11 +1123,18 @@ public partial class ScenePlayer
             }
         }
 
+        _menuRightClick = null;
         menu.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
             {
                 menu.AcceptEvent();
+                // If the menu has something to undo (an active save/load mode), right click only clears it.
+                if (_menuRightClick?.Invoke() == true)
+                {
+                    return;
+                }
+
                 CloseMenu();
             }
         };
@@ -1157,6 +1188,7 @@ public partial class ScenePlayer
         }
         _menuThumbnail = null;
         _menuClosed = null;
+        ResetSlotModes();
     }
 
     private void AddSystemBar(Control menu, bool allowTitle = true)
@@ -1308,6 +1340,11 @@ public partial class ScenePlayer
         SetSkipMode(false);
         _extraMode = 0;
         SaveSystemData();
+        // The engine clears the screen when returning to the title; the original Majikoi's title script
+        // does not clear layers and Effect.bin's calendar (EF_07_A.spm, "March 3") stayed on top.
+        ResetScreen();
+        // A new game starts with an empty backlog (the previous one used to carry over).
+        _backlog.Clear();
         Callable.From(() => LoadScript("System.bin", TitleLabel)).CallDeferred();
     }
 
@@ -1352,6 +1389,7 @@ public partial class ScenePlayer
             _barLocked = !_barLocked;
             UpdateLockButton();
         });
+        UpdateLockButton();
         RowButton(_controlBar, 4, Vector2.Zero, () => SetMessageHidden(true));
         RowButton(_controlBar, 5, Vector2.Zero, () =>
         {
@@ -1401,18 +1439,31 @@ public partial class ScenePlayer
         }
 
         UiPicture(_quickBar, UiAnim(47), Vector2.Zero);
-        RowButton(_quickBar, 14, Vector2.Zero, () => ScrollQuickBar(-1));
-        RowButton(_quickBar, UiRow(35), Vector2.Zero, () => ScrollQuickBar(1));
+        // In every game and mode, like the originals, the bar has no slots of its own: it is a shortcut to the
+        // normal saves and then the AUTO ones (a single save system).
+        int quickTotal = QuickNormalSlots + QuickAutoSlots;
+        _quickScroll = Math.Clamp(_quickScroll, 0, quickTotal - 10);
+        RowButton(_quickBar, 14, Vector2.Zero, () =>
+        {
+            _quickScroll = Math.Max(0, _quickScroll - 10);
+            RefreshQuickBar();
+        });
+        RowButton(_quickBar, UiRow(35), Vector2.Zero, () =>
+        {
+            _quickScroll = Math.Min(quickTotal - 10, _quickScroll + 10);
+            RefreshQuickBar();
+        });
         RowButton(_quickBar, UiRow(36), Vector2.Zero, () =>
         {
             _quickLocked = !_quickLocked;
             RefreshQuickBar();
-        }, alternate: _quickLocked ^ _a1Game); // like the button bar, orange = pinned in the A series
+        }, alternate: _quickLocked ^ (_a1Game || _originalGame)); // like the button bar, orange = pinned in the A series
         int newest = NewestSlot();
         string? folder = OriginalSaveFolder();
         for (int i = 0; i < 10; i++)
         {
-            int slot = ManualSlot(_quickScroll + i);
+            int slot = QuickSlot(_quickScroll + i);
+            bool ogAuto = slot >= QuickAutoFirst;
             object[] row = ButtonRow(15 + i);
             var at = new Vector2((int)row[0], (int)row[1]);
             bool used = SlotUsed(slot, folder);
@@ -1420,6 +1471,18 @@ public partial class ScenePlayer
             _quickBar.AddChild(cell);
 
             TextureRect box = QuickBox(cell, false);
+            if (ogAuto)
+            {
+                box.SelfModulate = new Color(1f, 0.62f, 0.66f);
+                if (_originalGame)
+                {
+                    UiPicture(cell, 64, new Vector2(15, 12));
+                }
+                else
+                {
+                    UiPicture(cell, UiAnim(78), new Vector2(15, 14));
+                }
+            }
 
             var number = new Control { MouseFilter = MouseFilterEnum.Ignore };
             cell.AddChild(number);
@@ -1427,7 +1490,7 @@ public partial class ScenePlayer
             float x = 15 - (digits.Length - 1) * 4.5f;
             foreach (char digit in digits)
             {
-                UiPicture(number, UiAnim(58 + (digit - '0')), new Vector2(x, 25));
+                UiPicture(number, UiAnim((ogAuto && !_originalGame ? 68 : 58) + (digit - '0')), new Vector2(x, ogAuto && !_originalGame ? 31 : 25));
                 x += 9;
             }
 
@@ -1457,7 +1520,11 @@ public partial class ScenePlayer
                 }
 
                 cell.AcceptEvent();
-                if (click.ButtonIndex == MouseButton.Left && CanSave)
+                if (click.ButtonIndex == MouseButton.Left && CanSave && ogAuto)
+                {
+                    Notice("このデータは保護されています", NoticeKind.Error);
+                }
+                else if (click.ButtonIndex == MouseButton.Left && CanSave)
                 {
                     Image? thumbnail = TakeThumbnail();
                     Confirm(18, () =>
@@ -1483,6 +1550,13 @@ public partial class ScenePlayer
             };
         }
     }
+
+    // Saves the quick bar walks through: the game's normal ones, then its AUTO ones.
+    private int QuickNormalSlots => ManualSlotCount();
+    private int QuickAutoFirst => _originalGame ? OgAutoFirst : AutoFirst;
+    private int QuickAutoSlots => _originalGame ? OgAutoSlots : AAutoSlots;
+
+    private int QuickSlot(int index) => index < QuickNormalSlots ? ManualSlot(index) : QuickAutoFirst + index - QuickNormalSlots;
 
     private readonly Dictionary<bool, AtlasTexture?> _quickBoxes = new();
 
@@ -1515,9 +1589,18 @@ public partial class ScenePlayer
     {
         HideQuickInfo();
         SaveData? data = ReadSlot(slot);
+        if (!_originalGame || !OgClassic)
+        {
+            // S and A series, as in the original: the plate left of the bar, level with the cell.
+            ShowSlotPreview(_quickBar, slot, data, new Vector2(-SlotPreviewSize.X, Mathf.Clamp(y - 27, 4, 600 - SlotPreviewSize.Y - 4)));
+            return;
+        }
+
         var info = new Control { MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(-166, Mathf.Clamp(y - 30, 4, 600 - 175)) };
         _quickBar.AddChild(info);
-        info.AddChild(new ColorRect { Size = new Vector2(160, 168), Position = new Vector2(-8, -8), Color = new Color(0.02f, 0.06f, 0.16f, 0.85f), MouseFilter = MouseFilterEnum.Ignore });
+        // In the original in Classic, like Steam, only the picture (no number, date or text).
+        bool pictureOnly = _originalGame && OgClassic;
+        info.AddChild(new ColorRect { Size = new Vector2(160, pictureOnly ? 124 : 168), Position = new Vector2(-8, -8), Color = new Color(0.02f, 0.06f, 0.16f, 0.85f), MouseFilter = MouseFilterEnum.Ignore });
         Image? thumbnail = data != null ? SlotThumbnail(slot) : null;
         if (thumbnail != null)
         {
@@ -1535,7 +1618,16 @@ public partial class ScenePlayer
         }
 
         UiPicture(info, UiAnim(83), Vector2.Zero);
-        UiLabel(info, $"No.{SlotNumber(slot):000}", new Vector2(0, 112), 12);
+        if (pictureOnly)
+        {
+            _quickInfo = info;
+            return;
+        }
+
+        string label = slot >= 200 ? $"QUICK {slot - 199:00}"
+            : slot >= QuickAutoFirst ? $"AUTO {slot - QuickAutoFirst + 1:00}"
+            : $"No.{slot + 1:00}";
+        UiLabel(info, label, new Vector2(0, 112), 12);
         if (data != null)
         {
             UiLabel(info, data.Date, new Vector2(0, 128), 12, new Vector2(144, 16));
@@ -1547,6 +1639,7 @@ public partial class ScenePlayer
 
     private void HideQuickInfo()
     {
+        HideSlotPreview();
         if (_quickInfo != null && IsInstanceValid(_quickInfo))
         {
             _quickInfo.QueueFree();
@@ -1590,7 +1683,12 @@ public partial class ScenePlayer
             return;
         }
 
+        ulong from = _jumpToChoice ? Time.GetTicksUsec() : 0;
         _lastMessagePoint = CaptureSave(ipAdjust: 1);
+        if (_jumpToChoice)
+        {
+            _jumpPointUsec += Time.GetTicksUsec() - from;
+        }
     }
 
     private void RememberChoicePoint()
@@ -1656,7 +1754,8 @@ public partial class ScenePlayer
     {
         UpdateQuickBar(delta);
         UpdateQuickConfig(delta);
-        bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen && _choiceBox.Visible == false;
+        // In the A series the button bar stays during choices, as in the original.
+        bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen && (_choiceBox.Visible == false || _a1Game);
         _controlBar.Visible = inGame && !_windowHidden;
         if (!inGame)
         {
@@ -1783,7 +1882,35 @@ public partial class ScenePlayer
             return;
         }
 
+        // Delete mode lasts while the menu is open; closing it turns it off.
+        Action? closed = onClosed;
+        onClosed = () =>
+        {
+            ResetSlotModes();
+            closed?.Invoke();
+        };
         Control menu = OpenMenu(onClosed);
+        _menuRightClick = () =>
+        {
+            if (!_moveMode && !_deleteMode && !_renameMode)
+            {
+                return false;
+            }
+
+            // With a save already picked to move, it is unpicked first; otherwise the mode is turned off.
+            if (_moveMode && _moveFrom >= 0)
+            {
+                _moveFrom = -1;
+            }
+            else
+            {
+                ResetSlotModes();
+            }
+
+            OpenSaveLoad(save, onClosed);
+            return true;
+        };
+        AddSlotModeHint(menu);
         UiPicture(menu, save ? 88 : 89, new Vector2(10, 5));
         var tabs = new Control { Position = new Vector2(10, 535), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(tabs);
@@ -1794,57 +1921,52 @@ public partial class ScenePlayer
             RowButton(tabs, 56 + i, Vector2.Zero, () =>
             {
                 _saveTab = tab;
-                _saveScroll = 0;
+                _saveScroll = Math.Min(tab < 4 ? tab * 25 : ManualSlotCount(), SaveListTotal - 10);
                 OpenSaveLoad(save, onClosed);
             }, alternate: false);
         }
 
-        if (!save)
+        // Move, delete and rename, when saving and loading, as in the original (rows 61-63).
+        RowButton(tabs, 61, SlotToolOrigin, () =>
         {
-            RowButton(tabs, 62, Vector2.Zero, () =>
-            {
-                _deleteMode = !_deleteMode;
-                OpenSaveLoad(save, onClosed);
-            }, alternate: !_deleteMode);
-        }
+            bool on = !_moveMode;
+            ResetSlotModes();
+            _moveMode = on;
+            OpenSaveLoad(save, onClosed);
+        }, alternate: !_moveMode);
+        RowButton(tabs, 62, SlotToolOrigin, () =>
+        {
+            bool on = !_deleteMode;
+            ResetSlotModes();
+            _deleteMode = on;
+            OpenSaveLoad(save, onClosed);
+        }, alternate: !_deleteMode);
+        RowButton(tabs, 63, SlotToolOrigin, () =>
+        {
+            bool on = !_renameMode;
+            ResetSlotModes();
+            _renameMode = on;
+            OpenSaveLoad(save, onClosed);
+        }, alternate: !_renameMode);
 
-        int first = _saveTab < 4 ? _saveTab * 25 : 100;
-        int count = _saveTab < 3 ? 25 : _saveTab == 3 ? ManualSlotCount() - first : AAutoSlots;
-        int step = count > 25 ? 10 : 5;
-        _saveScroll = Math.Clamp(_saveScroll, 0, Math.Max(0, count - 10));
+        // One list like the original (the normal saves, which grow as they fill up, then the AUTO slots) scrolled
+        // row by row with the wheel, the arrows or by dragging the bar; the tabs only jump to the start of each block.
+        int manual = ManualSlotCount();
+        int maxTop = SaveListTotal - 10;
+        _saveScroll = Math.Clamp(_saveScroll, 0, maxTop);
+        _saveTab = _saveScroll >= manual ? 4 : Math.Min(3, _saveScroll / 25);
         for (int row = 0; row < 10; row++)
         {
             int index = _saveScroll + row;
-            if (index >= count)
-            {
-                break;
-            }
-
-            int slot = _saveTab < 4 ? ManualSlot(first + index) : first + index;
-            AddSaveRow(menu, save, slot, new Vector2(15, 45 + row * 49), onClosed);
+            int slot = index < manual ? ManualSlot(index) : 100 + index - manual;
+            AddSaveRow(menu, save, slot, new Vector2(SaveRowX, 45 + row * 49), onClosed);
         }
 
-        void Scroll(int by)
+        AddAScrollColumn(menu, _saveScroll, maxTop, 10, SaveListTotal, to =>
         {
-            int to = Math.Clamp(_saveScroll + by, 0, Math.Max(0, count - 10));
-            if (to != _saveScroll)
-            {
-                _saveScroll = to;
-                OpenSaveLoad(save, onClosed);
-            }
-        }
-
-        UiButton(menu, 128, new Vector2(770, 45), () => Scroll(-step));
-        UiButton(menu, 129, new Vector2(770, 490), () => Scroll(step));
-        menu.GuiInput += @event =>
-        {
-            if (@event is InputEventMouseButton { Pressed: true } wheel &&
-                wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-            {
-                menu.AcceptEvent();
-                Scroll(wheel.ButtonIndex == MouseButton.WheelUp ? -3 : 3);
-            }
-        };
+            _saveScroll = to;
+            OpenSaveLoad(save, onClosed);
+        });
         AddSystemBar(menu);
     }
 
@@ -1852,11 +1974,54 @@ public partial class ScenePlayer
     // they can't be saved over or deleted, and they show red in the save menu.
     private int AAutoSlots => _a1Game ? 20 : 10;
 
+    // Slots in the save/load list: the normal ones (ManualSlotCount grows as they fill up), then the AUTO slots.
+    private int SaveListTotal => ManualSlotCount() + AAutoSlots;
+
+    // Move/delete/rename sit right above TITLE/EXIT/BACK (x 530/610/690), as in the original; the tab bar is at x 10.
+    private static readonly Vector2 SlotToolOrigin = new(-10, 0);
+
+    // Rows sit further left, as in the original, leaving a gap before the scroll column.
+    private float SaveRowX => _a1Game || SStyleGame ? 4 : 15;
+
     private void AddSaveRow(Control menu, bool save, int slot, Vector2 position, Action? onClosed)
     {
         SaveData? data = ReadSlot(slot);
         TextureRect row = UiButton(menu, 56, position, () =>
         {
+            if (_moveMode || _renameMode)
+            {
+                if (IsAutoSlot(slot))
+                {
+                    Notice("このデータは保護されています", NoticeKind.Error);
+                }
+                else if (_renameMode && data != null)
+                {
+                    AskSlotComment(slot, data, () => OpenSaveLoad(save, onClosed));
+                }
+                else if (_moveMode && _moveFrom < 0 && data != null)
+                {
+                    _moveFrom = slot;
+                    OpenSaveLoad(save, onClosed);
+                }
+                else if (_moveMode && _moveFrom >= 0 && slot != _moveFrom)
+                {
+                    int from = _moveFrom;
+                    Confirm(20, () =>
+                    {
+                        SwapSaveSlots(from, slot);
+                        _moveFrom = -1;
+                        OpenSaveLoad(save, onClosed);
+                    });
+                }
+
+                return;
+            }
+
+            if (_deleteMode && data == null && !IsAutoSlot(slot))
+            {
+                return;
+            }
+
             if (IsAutoSlot(slot) && (save || _deleteMode && data != null))
             {
                 Notice("このデータは保護されています", NoticeKind.Error);
@@ -1913,15 +2078,28 @@ public partial class ScenePlayer
         if (_a1Game || SStyleGame)
         {
             DrawASlot(menu, slot, data, position);
+            // On hover, the preview below the row (or above if it does not fit), aligned right.
+            float below = position.Y + 38;
+            float previewY = below + SlotPreviewSize.Y > 560 ? position.Y - SlotPreviewSize.Y + 6 : below;
+            row.MouseEntered += () => ShowSlotPreview(menu, slot, data, new Vector2(770 - SlotPreviewSize.X, previewY));
+            row.MouseExited += HideSlotPreview;
         }
         else
         {
             DrawSlotDefault(menu, slot, data, position);
         }
 
-        if (_deleteMode || save && IsAutoSlot(slot))
+        // AUTO slots are pink when saving and loading, as in the original, to tell them apart from normal ones.
+        // As in the original: rows do not change in delete mode; only AUTO slots are pink.
+        if (IsAutoSlot(slot))
         {
-            row.Modulate = save && IsAutoSlot(slot) ? new Color(1f, 0.62f, 0.68f) : new Color(1, 0.8f, 0.8f);
+            row.Modulate = new Color(1f, 0.62f, 0.68f);
+        }
+
+        // The save picked to move uses the "marked" plate of the interface (anim 57).
+        if (slot == _moveFrom && _moveMode && UiTexture(UiAnim(57)) is var marked && marked != null)
+        {
+            row.Texture = marked.Value.Texture;
         }
     }
 
@@ -1958,15 +2136,31 @@ public partial class ScenePlayer
     // A-series save slot like the original (SE): number on the tab, thumbnail
     // right next to it, the line in large message font and the date on the right in yellow;
     // empty ones show « NO DATA » centred in red.
+    // Horizontal centre of the number box (measured on A-3).
+    private const float SlotNumberCenter = 14f;
+
     private void DrawASlot(Control menu, int slot, SaveData? data, Vector2 position)
     {
-        Label number = SlotText(menu, IsAutoSlot(slot) ? $"A{SlotNumber(slot)}" : $"{SlotNumber(slot)}", position + new Vector2(4, 9), 15,
-            Colors.White, new Color(0.25f, 0.2f, 0.1f), new Vector2(26, 28));
-        number.HorizontalAlignment = HorizontalAlignment.Center;
+        // The number uses the same digit images as the quick bar; AUTO slots get "AUTO" above it.
+        bool auto = IsAutoSlot(slot);
+        string digits = SlotNumber(slot).ToString();
+        float digitX = position.X + SlotNumberCenter - (digits.Length - 1) * 4.5f;
+        float digitY = position.Y + (auto ? 31 : 24);
+        foreach (char digit in digits)
+        {
+            // Normal digits 58-67, AUTO (red) digits 68-77; 78 is the "AUTO" label.
+            UiPicture(menu, UiAnim((auto ? 68 : 58) + (digit - '0')), new Vector2(digitX, digitY));
+            digitX += 9;
+        }
+
+        if (auto)
+        {
+            UiPicture(menu, UiAnim(78), position + new Vector2(SlotNumberCenter, 16));
+        }
         if (data == null)
         {
             Label empty = SlotText(menu, "«  NO  DATA  »", position + new Vector2(36, 9), 19,
-                new Color(0.78f, 0.06f, 0.06f), new Color(1f, 0.97f, 0.9f), new Vector2(700, 28));
+                SlotNoDataColor, Colors.Black, new Vector2(700, 28));
             empty.HorizontalAlignment = HorizontalAlignment.Center;
             return;
         }
@@ -1978,16 +2172,24 @@ public partial class ScenePlayer
             menu.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(thumbnail), Position = position + new Vector2(36, 6), MouseFilter = MouseFilterEnum.Ignore });
         }
 
-        string line = data.Text.Replace("\n", " ").Replace("\u3000", " ").Trim();
+        string line = (data.Comment.Length > 0 ? data.Comment : data.Text).Replace("\n", " ").Replace("\u3000", " ").Trim();
         // The text is clipped before the date, like the original.
         var clip = new Control { Position = position + new Vector2(93, 7), Size = new Vector2(446, 34), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(clip);
-        Label text = SlotText(clip, line, new Vector2(4, 2), 21, Colors.White, new Color(0.12f, 0.1f, 0.06f), new Vector2(900, 30), MessageFont);
+        bool choice = line.StartsWith('【') || line.StartsWith('[');
+        // Choices in yellow; dialogue in the speaker colour; narration in white (as in the standalone A-3).
+        Color lineColour = choice ? SlotYellow
+            : SpeakerTextColor(data.NameKey.Length > 0 ? data.NameKey : data.Name) is Color speaker ? speaker : Colors.White;
+        Label text = SlotText(clip, line, new Vector2(4, 2), 21, lineColour, Colors.Black, new Vector2(900, 30), MessageFont);
         text.ClipText = false;
         Label date = SlotText(menu, data.Date, position + new Vector2(556, 11), 17,
-            new Color(1f, 0.9f, 0.25f), new Color(0.3f, 0.18f, 0f), new Vector2(175, 26), MessageFont);
+            SlotYellow, Colors.Black, new Vector2(175, 26), MessageFont);
         date.HorizontalAlignment = HorizontalAlignment.Right;
     }
+
+    // Slot colours measured on the originals (A-4 / Steam): yellow and an orange « NO DATA », black edge.
+    private static readonly Color SlotYellow = new(0.96f, 0.96f, 0.22f);
+    private static readonly Color SlotNoDataColor = new(0.93f, 0.48f, 0.17f);
 
     private Label SlotText(Control parent, string text, Vector2 position, int size, Color color, Color outline, Vector2 box, Font? font = null)
     {
@@ -2445,9 +2647,9 @@ public partial class ScenePlayer
 
         var bar = new Control
         {
-            Position = _originalGame ? new Vector2(SystemInt(196, 448), 570) : aMusic ? new Vector2(370, 2) : new Vector2(150, 570),
+            // In the original the tabs sit top right (x from system.dat 196), like on Steam.
+            Position = _originalGame ? new Vector2(SystemInt(196, 448), 0) : aMusic ? new Vector2(370, 2) : new Vector2(150, 570),
             MouseFilter = MouseFilterEnum.Ignore,
-            Visible = !(_originalGame && mode == 2),
         };
         menu.AddChild(bar);
         UiPicture(bar, UiAnim(55), Vector2.Zero);
@@ -2481,7 +2683,11 @@ public partial class ScenePlayer
 
         if (_originalGame)
         {
-            AddOriginalSystemBar(menu, false);
+            // No separate EXIT/BACK; the sound bar (✕, ◀◀, ▶, ▶▶, ■, BACK) like on Steam and in the A games.
+            if (mode != 2 || !AMusicMode)
+            {
+                AddASoundBar(menu);
+            }
         }
         else if (!aMusic)
         {
@@ -2500,6 +2706,12 @@ public partial class ScenePlayer
         {
             // A series: the right-hand column with arrows and bar, one page per step.
             AddAScrollColumn(menu, _extraPage, Math.Max(0, pages - 1), 1, Math.Max(1, pages), show);
+            return;
+        }
+
+        if (_originalGame)
+        {
+            AddExtraScroll(menu, _extraPage, Math.Max(0, pages - 1), 1, Math.Max(1, pages), show);
             return;
         }
 
@@ -2588,9 +2800,8 @@ public partial class ScenePlayer
     private void BuildCgMode(Control menu)
     {
         int rows = _game?.CgMode?.Rows.Count ?? 0;
-        ExtraGrid grid = _originalGame
-            ? new ExtraGrid(4, 3, new Vector2(38, 65), new Vector2(183, 164))
-            : ThumbnailGrid(276);
+        // The original uses the Steam grid (system.dat 276: 5x4 from 12,64).
+        ExtraGrid grid = ThumbnailGrid(276);
         int perPage = grid.PerPage;
         int pages = (rows + perPage - 1) / perPage;
         for (int i = 0; i < perPage; i++)
@@ -2613,8 +2824,32 @@ public partial class ScenePlayer
                 ImageTexture? thumb = Thumbnail($"cg:{open[0]}", open[0]);
                 var picture = new TextureRect { Texture = thumb, Position = at, Size = new Vector2(144, 108), MouseFilter = MouseFilterEnum.Stop };
                 menu.AddChild(picture);
-                picture.MouseEntered += () => picture.SelfModulate = new Color(1.25f, 1.25f, 1.25f);
-                picture.MouseExited += () => picture.SelfModulate = Colors.White;
+                Label? count = null;
+                Tween? blink = null;
+                picture.MouseEntered += () =>
+                {
+                    picture.SelfModulate = new Color(1.25f, 1.25f, 1.25f);
+                    // Like Steam: the thumbnail flashes and shows how many variants were seen.
+                    if (count != null)
+                    {
+                        count.Visible = true;
+                    }
+
+                    blink?.Kill();
+                    blink = picture.CreateTween().SetLoops();
+                    blink.TweenProperty(picture, "self_modulate", new Color(1.55f, 1.55f, 1.55f), 0.18);
+                    blink.TweenProperty(picture, "self_modulate", Colors.White, 0.18);
+                };
+                picture.MouseExited += () =>
+                {
+                    blink?.Kill();
+                    blink = null;
+                    picture.SelfModulate = Colors.White;
+                    if (count != null)
+                    {
+                        count.Visible = false;
+                    }
+                };
                 picture.GuiInput += @event =>
                 {
                     if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
@@ -2623,19 +2858,18 @@ public partial class ScenePlayer
                         ViewCg(open);
                     }
                 };
+                UiPicture(menu, UiAnim(257), at);
+                count = UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(0, 80), 20, new Vector2(138, 26));
+                count.HorizontalAlignment = HorizontalAlignment.Right;
+                count.AddThemeColorOverride("font_color", new Color(1f, 0.84f, 0.3f));
+                count.AddThemeColorOverride("font_outline_color", new Color(0.35f, 0.12f, 0.02f));
+                count.AddThemeConstantOverride("outline_size", 6);
+                count.MouseFilter = MouseFilterEnum.Ignore;
+                count.Visible = false;
+                continue;
             }
 
             UiPicture(menu, UiAnim(257), at);
-            if (_originalGame)
-            {
-                var count = UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(0, 111), 14, new Vector2(144, 24));
-                count.HorizontalAlignment = HorizontalAlignment.Center;
-                count.AddThemeConstantOverride("outline_size", 4);
-            }
-            else if (!AExtras)
-            {
-                UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(100, 110), 12);
-            }
         }
 
         PageButtons(menu, pages, ReopenExtra);
@@ -2855,9 +3089,8 @@ public partial class ScenePlayer
     {
         DatTable? scenes = _game?.Scenes;
         int count = scenes?.Rows.Count ?? 0;
-        ExtraGrid grid = _originalGame
-            ? new ExtraGrid(4, 3, new Vector2(38, 65), new Vector2(183, 164))
-            : ThumbnailGrid(288);
+        // Steam grid for Replay too (system.dat 288: 5x4).
+        ExtraGrid grid = ThumbnailGrid(288);
         int perPage = grid.PerPage;
         int pages = (count + perPage - 1) / perPage;
         for (int i = 0; i < perPage; i++)
@@ -2909,6 +3142,12 @@ public partial class ScenePlayer
     {
         DatTable? events = _game?.Events;
         int count = events?.Rows.Count ?? 0;
+        if (_originalGame && events != null)
+        {
+            BuildOgEventList(menu, events, count);
+            return;
+        }
+
         if (AExtras && events != null)
         {
             BuildAEventList(menu, events, count);
