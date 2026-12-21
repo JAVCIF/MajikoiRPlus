@@ -1426,6 +1426,11 @@ public partial class ScenePlayer
         }
 
         UiPicture(_quickBar, UiAnim(47), Vector2.Zero);
+        // Fork: en el original en Clásico, como Steam, la barra no tiene espacios propios: es un acceso directo a
+        // los guardados normales (1-99) y luego a los AUTO.
+        bool ogQuick = _originalGame && OgClassic;
+        int quickTotal = ogQuick ? OgNormalSlots + OgAutoSlots : 40;
+        _quickScroll = Math.Clamp(_quickScroll, 0, quickTotal - 10);
         RowButton(_quickBar, 14, Vector2.Zero, () =>
         {
             _quickScroll = Math.Max(0, _quickScroll - 10);
@@ -1433,7 +1438,7 @@ public partial class ScenePlayer
         });
         RowButton(_quickBar, UiRow(35), Vector2.Zero, () =>
         {
-            _quickScroll = Math.Min(30, _quickScroll + 10);
+            _quickScroll = Math.Min(quickTotal - 10, _quickScroll + 10);
             RefreshQuickBar();
         });
         RowButton(_quickBar, UiRow(36), Vector2.Zero, () =>
@@ -1441,21 +1446,27 @@ public partial class ScenePlayer
             _quickLocked = !_quickLocked;
             RefreshQuickBar();
         }, alternate: _quickLocked ^ (_a1Game || _originalGame)); // Fork: como el panel de botones, naranja = fijado en la serie A
-        int newest = NewestSlot(200, 240);
+        int newest = ogQuick ? NewestSlot(0, OgNormalSlots) : NewestSlot(200, 240);
         for (int i = 0; i < 10; i++)
         {
-            int slot = 200 + _quickScroll + i;
+            int slot = ogQuick ? OgListSlot(_quickScroll + i) : 200 + _quickScroll + i;
+            bool ogAuto = ogQuick && slot >= OgAutoFirst;
             object[] row = ButtonRow(15 + i);
             var at = new Vector2((int)row[0], (int)row[1]);
-            bool used = FileAccess.FileExists(SlotPath(slot, "json"));
+            bool used = ogQuick ? ReadSlot(slot) != null : FileAccess.FileExists(SlotPath(slot, "json"));
             var cell = new Control { Position = at, Size = new Vector2(30, 50), MouseFilter = MouseFilterEnum.Stop };
             _quickBar.AddChild(cell);
 
             TextureRect box = QuickBox(cell, false);
+            if (ogAuto)
+            {
+                box.SelfModulate = new Color(1f, 0.62f, 0.66f);
+                UiPicture(cell, 64, new Vector2(15, 12));
+            }
 
             var number = new Control { MouseFilter = MouseFilterEnum.Ignore };
             cell.AddChild(number);
-            string digits = (slot - 199).ToString();
+            string digits = (ogQuick ? ogAuto ? slot - OgAutoFirst + 1 : slot + 1 : slot - 199).ToString();
             float x = 15 - (digits.Length - 1) * 4.5f;
             foreach (char digit in digits)
             {
@@ -1489,7 +1500,11 @@ public partial class ScenePlayer
                 }
 
                 cell.AcceptEvent();
-                if (click.ButtonIndex == MouseButton.Left && CanSave)
+                if (click.ButtonIndex == MouseButton.Left && CanSave && ogAuto)
+                {
+                    Notice("このデータは保護されています", NoticeKind.Error);
+                }
+                else if (click.ButtonIndex == MouseButton.Left && CanSave)
                 {
                     Image? thumbnail = TakeThumbnail();
                     Confirm(18, () =>
@@ -1567,7 +1582,10 @@ public partial class ScenePlayer
         }
 
         UiPicture(info, UiAnim(83), Vector2.Zero);
-        UiLabel(info, $"QUICK {slot - 199:00}", new Vector2(0, 112), 12);
+        string label = slot >= 200 ? $"QUICK {slot - 199:00}"
+            : _originalGame && slot >= OgAutoFirst ? $"AUTO {slot - OgAutoFirst + 1:00}"
+            : $"No.{slot + 1:00}";
+        UiLabel(info, label, new Vector2(0, 112), 12);
         if (data != null)
         {
             UiLabel(info, data.Date, new Vector2(0, 128), 12, new Vector2(144, 16));
