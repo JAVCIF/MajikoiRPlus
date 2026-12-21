@@ -1586,6 +1586,13 @@ public partial class ScenePlayer
     {
         HideQuickInfo();
         SaveData? data = ReadSlot(slot);
+        if (!_originalGame)
+        {
+            // Fork: S y serie A, como el original: la placa a la izquierda de la barra, a la altura de la casilla.
+            ShowSlotPreview(_quickBar, slot, data, new Vector2(-SlotPreviewSize.X, Mathf.Clamp(y - 27, 4, 600 - SlotPreviewSize.Y - 4)));
+            return;
+        }
+
         var info = new Control { MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(-166, Mathf.Clamp(y - 30, 4, 600 - 175)) };
         _quickBar.AddChild(info);
         // Fork: en el original en Clásico, como Steam, solo la imagen (sin número, fecha ni texto).
@@ -1629,6 +1636,7 @@ public partial class ScenePlayer
 
     private void HideQuickInfo()
     {
+        HideSlotPreview();
         if (_quickInfo != null && IsInstanceValid(_quickInfo))
         {
             _quickInfo.QueueFree();
@@ -2074,6 +2082,11 @@ public partial class ScenePlayer
         if (_a1Game || SStyleGame)
         {
             DrawASlot(menu, slot, data, position);
+            // Fork: al pasar el ratón, la vista previa debajo de la fila (o encima si no cabe), pegada a la derecha.
+            float below = position.Y + 38;
+            float previewY = below + SlotPreviewSize.Y > 560 ? position.Y - SlotPreviewSize.Y + 6 : below;
+            row.MouseEntered += () => ShowSlotPreview(menu, slot, data, new Vector2(770 - SlotPreviewSize.X, previewY));
+            row.MouseExited += HideSlotPreview;
         }
         else
         {
