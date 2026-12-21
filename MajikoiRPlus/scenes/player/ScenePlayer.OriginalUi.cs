@@ -1266,8 +1266,8 @@ public partial class ScenePlayer
         int textWidth = SystemInt(121, 620);
         foreach (LogEntry entry in _backlog)
         {
-            // Fork: en Clásico, como Steam: sin nombre y con el color de quien habla ("Attacker" ya en morado).
-            bool named = entry.Name.Length > 0 && !entry.Choice && !OgClassic;
+            // Fork: en Clásico el nombre y el texto van con el color de quien habla, como Steam ("Attacker" en morado).
+            bool named = entry.Name.Length > 0 && !entry.Choice;
             var text = new Label
             {
                 Text = entry.Text,
@@ -1278,7 +1278,7 @@ public partial class ScenePlayer
             };
             StyleOriginalText(text, font);
             Color? colour = entry.Choice ? entry.Color
-                : OgClassic ? OriginalCharColor(entry.OgSpeaker)
+                : OgClassic && OriginalCharColor(entry.OgSpeaker) is Color speaker ? speaker
                 : entry.Name.Length > 0 ? OriginalSpeakerColor(entry.Name) : null;
             if (colour is Color tint)
             {
@@ -1311,7 +1311,7 @@ public partial class ScenePlayer
             {
                 Label name = OgLabel(box, entry.Name, new Vector2(textX - 4, 11), OriginalTextSize, font, textWidth);
                 name.Size = new Vector2(textWidth, OriginalLineHeight);
-                if (OriginalSpeakerColor(entry.Name) is Color nameColour)
+                if ((OgClassic ? OriginalCharColor(entry.OgSpeaker) ?? OriginalSpeakerColor(entry.Name) : OriginalSpeakerColor(entry.Name)) is Color nameColour)
                 {
                     name.AddThemeColorOverride("font_color", nameColour);
                     name.AddThemeColorOverride("font_outline_color", nameColour.Darkened(0.78f));
