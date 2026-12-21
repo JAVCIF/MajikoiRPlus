@@ -29,7 +29,7 @@ if errorlevel 1 goto failed
 if not exist "%OUT%\MajikoiRPlus-Android.apk" goto failed
 echo Listo: %OUT%\MajikoiRPlus-Android.apk
 
-rem Si adb esta disponible y hay un telefono conectado por USB, lo instala.
+rem Si adb esta disponible y hay un telefono conectado por USB, lo instala (-d: el de USB, aunque haya un emulador).
 where adb >nul 2>nul
 if not errorlevel 1 goto haveadb
 if not exist "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe" goto end
@@ -37,13 +37,13 @@ set "PATH=%LOCALAPPDATA%\Android\Sdk\platform-tools;%PATH%"
 :haveadb
 where adb >nul 2>nul
 if errorlevel 1 goto end
-adb get-state >nul 2>nul
+adb -d get-state >nul 2>nul
 if errorlevel 1 (
     echo No hay telefono conectado: instala el APK a mano o conecta el telefono y vuelve a correr esto.
     goto end
 )
 echo Instalando en el telefono conectado...
-adb install -r "%OUT%\MajikoiRPlus-Android.apk"
+adb -d install -r "%OUT%\MajikoiRPlus-Android.apk"
 goto end
 
 :failed
