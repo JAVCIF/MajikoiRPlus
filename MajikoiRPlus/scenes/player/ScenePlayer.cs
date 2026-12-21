@@ -2713,6 +2713,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         string choicePoint = _vm == null ? "" : $"{System.IO.Path.GetFileNameWithoutExtension(_vm.ScriptName)}:{_vm.InstructionPointer}:";
         bool keptWindow = KeepPromptWindow();
+        var shownChoices = new List<string>(_choices);
         float width = 560;
         if (_originalGame)
         {
@@ -2804,6 +2805,11 @@ public partial class ScenePlayer : Control, INexasHost
                     }
 
                     _choiceBox.Visible = false;
+                    if (_originalGame)
+                    {
+                        RecordChoice(shownChoices, picked);
+                    }
+
                     if (keptWindow)
                     {
                         CloseMessageWindow();

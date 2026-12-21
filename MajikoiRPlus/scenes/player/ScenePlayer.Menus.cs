@@ -476,6 +476,9 @@ public partial class ScenePlayer
 
         // Fork: tamaño de letra del mensaje (@sNN); 0 = normal.
         public int TextSize { get; set; }
+
+        // Fork: entrada de opciones del original ("[ Choice ]" y las opciones, la elegida con ">").
+        public bool Choice { get; set; }
     }
 
     private const int BacklogJumpPoints = 200;
@@ -1311,6 +1314,8 @@ public partial class ScenePlayer
         // Fork: el motor limpia la pantalla al volver al título; el script del título del Majikoi original
         // no borra las capas y el calendario de Effect.bin (EF_07_A.spm, "March 3") se quedaba encima.
         ResetScreen();
+        // Fork: una partida nueva empieza con el backlog vacío (antes se arrastraba la anterior).
+        _backlog.Clear();
         Callable.From(() => LoadScript("System.bin", TitleLabel)).CallDeferred();
     }
 
