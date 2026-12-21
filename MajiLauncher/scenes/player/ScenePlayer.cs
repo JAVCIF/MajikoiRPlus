@@ -1369,7 +1369,9 @@ public partial class ScenePlayer : Control, INexasHost
 
     private BuiltinResult LayersClearWhenDone(int id, int wait)
     {
-        if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer))
+        // A looping animation that already played a full loop (Zhui-Zhui lights in A-2) goes at once; waiting for
+        // the loop to end left it over the next portrait. Only the first loop is waited for.
+        if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer) || (layer.Loop && layer.Time >= Math.Max(layer.File.DurationMs, 1)))
         {
             ClearLayer(id);
             return BuiltinResult.Continue;
