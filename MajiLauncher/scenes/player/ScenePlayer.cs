@@ -2531,7 +2531,7 @@ public partial class ScenePlayer : Control, INexasHost
         // In Majikoi S the automatic face (-1) only applies when ShowMessage's first argument isn't 0
         // (102, 104, 120…); with 0 the original shows no face (the opening's "Girl", before she has a name).
         bool autoFace = faceStand == -1 && AStyleText && !SStyleGame;
-        ShowAFace(autoFace ? SpeakerFace(raw) : faceStand);
+        ShowAFace(autoFace ? SpeakerFace(raw) : FaceForSpeaker(faceStand, raw));
         _speaker = "";
         _speakerKey = "";
         SaveData? previousPoint = _lastMessagePoint;

@@ -124,6 +124,55 @@ public partial class ScenePlayer
 
     private static readonly Regex VoiceCharacter = new(@"@v(S\d{3})_", RegexOptions.Compiled);
 
+    // A series: the script passes the stand on screen also for narration and for lines of another character
+    // ("I also waved my hand." with the face of Benkei). The original only shows the face when it belongs to the speaker.
+    private int FaceForSpeaker(int face, string raw)
+    {
+        if (face < 0 || !AStyleText || SStyleGame || _game?.Stands == null || face >= _game.Stands.Rows.Count)
+        {
+            return face;
+        }
+
+        if (_speakerKey.Length == 0)
+        {
+            return -1;
+        }
+
+        string faceName = _game.Stands.Rows[face].Length > 2 ? _game.Stands.Rows[face][2]?.ToString() ?? "" : "";
+        Match faceCode = FaceCharacter.Match(faceName);
+        string? speaker = SpeakerCode(raw);
+        return faceCode.Success && speaker != null && !faceCode.Groups[1].Value.Equals(speaker, StringComparison.OrdinalIgnoreCase) ? -1 : face;
+    }
+
+    private static readonly Regex FaceCharacter = new(@"_(S\d{3})_", RegexOptions.Compiled);
+
+    // Code of the speaking character (S065…): from the voice or, without one, from its name in Char.dat.
+    private string? SpeakerCode(string raw)
+    {
+        Match voice = VoiceCharacter.Match(raw);
+        if (voice.Success)
+        {
+            return voice.Groups[1].Value;
+        }
+
+        if (_game?.Characters is not { } characters)
+        {
+            return null;
+        }
+
+        string? original = BaseImageName(_speakerKey);
+        for (int i = 0; i < characters.Rows.Count; i++)
+        {
+            if (characters.Rows[i].Length > 0 && characters.Rows[i][0] is string name &&
+                (name == _speakerKey || (original != null && name == original)))
+            {
+                return $"S{i:000}";
+            }
+        }
+
+        return null;
+    }
+
     // ShowMessage with face -1 (e.g. the SE's 120, -1 lines): the original shows the face of the
     // speaking character if their stand is on screen. The character comes from the voice code
     // (@vS067_...) and the stand is the one whose Stand.dat face is F_S067_....
