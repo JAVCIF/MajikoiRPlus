@@ -1124,6 +1124,13 @@ public partial class ScenePlayer
 
     private void AddExtraBackground(Control menu)
     {
+        // Fork: los modos extra de la serie A (standalone y SE) usan visual_mode.png de System.pac.
+        if (_a1Game && !_originalGame && _game?.LoadImage("visual_mode.png") is Image modeBackground)
+        {
+            menu.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(modeBackground), Size = Screen, MouseFilter = MouseFilterEnum.Ignore });
+            return;
+        }
+
         if (_originalGame && VisualImage(SystemInt(265, 725)) is Image picture)
         {
             menu.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(picture), MouseFilter = MouseFilterEnum.Ignore });
