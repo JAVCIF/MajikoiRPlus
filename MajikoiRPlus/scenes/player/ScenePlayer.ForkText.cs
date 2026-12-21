@@ -680,12 +680,11 @@ public partial class ScenePlayer
         label.Material = GradationMaterial(lineHeight, top, bottom);
     }
 
-    // Texto de prueba del tab MESSAGE, como el original: dentro de la barra ancha se escriben los dos
-    // textos de system.dat (campos 410 y 411; desplazados en la SE/A-3/A-2) a la velocidad de mensajes,
-    // con la pausa del modo auto entre uno y otro, y con el aspecto elegido (negrita, borde, sombra,
-    // degradado). Se lee la configuración en cada vuelta, así que los cambios se ven al momento.
-    // Barra del texto de prueba según la captura del original (coordenadas de la página del tab),
-    // para cuando no viene como fila de Button.dat sino dibujada en el fondo.
+    // Texto de prueba del tab MESSAGE, como el original: en la barra ancha se escriben los dos textos
+    // de prueba de system.dat a la velocidad de mensajes, con la pausa del modo auto entre uno y otro, y
+    // con el aspecto elegido (negrita, borde, sombra, degradado). La configuración se lee en cada vuelta,
+    // así que los cambios se ven al momento. La barra viene dibujada en el fondo del tab (no es una fila
+    // de Button.dat); su recuadro sale de la captura del original.
     private static readonly Rect2 AConfigSampleBox = new(24, 256, 708, 34);
 
     private void AddAConfigSample(Control page, TextureRect bar) =>
