@@ -2135,7 +2135,12 @@ public partial class ScenePlayer
                 }
                 else if ((int)data[3] >= 0 && !AddColorReset(page, row, data, () => OpenConfig(onClosed)))
                 {
-                    UiPicture(page, (int)data[3], new Vector2((int)data[0], (int)data[1])).TooltipText = (string)data[6];
+                    TextureRect picture = UiPicture(page, (int)data[3], new Vector2((int)data[0], (int)data[1]));
+                    picture.TooltipText = (string)data[6];
+                    if (_a1Game && _configTab == 1 && picture.Texture?.GetWidth() >= 600)
+                    {
+                        AddAConfigSample(page, picture);
+                    }
                 }
             }
         }

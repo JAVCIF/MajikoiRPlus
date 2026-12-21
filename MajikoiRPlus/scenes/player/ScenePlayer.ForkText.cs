@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Godot;
 using MajikoiRPlus.Game;
@@ -18,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #62 (autoguardado según la configuración; cuadro de la serie A en todos los idiomas)";
+    private const string ForkBuild = "2026-12-20 #63 (texto de prueba en el tab MESSAGE de la serie A)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -677,6 +678,82 @@ public partial class ScenePlayer
         label.AddThemeConstantOverride("shadow_offset_y", shadow);
         var (top, bottom) = AGradients[AOption(AGradientRow, 4, 2)];
         label.Material = GradationMaterial(lineHeight, top, bottom);
+    }
+
+    // Texto de prueba del tab MESSAGE, como el original: dentro de la barra ancha se escriben los dos
+    // textos de system.dat (campos 410 y 411; desplazados en la SE/A-3/A-2) a la velocidad de mensajes,
+    // con la pausa del modo auto entre uno y otro, y con el aspecto elegido (negrita, borde, sombra,
+    // degradado). Se lee la configuración en cada vuelta, así que los cambios se ven al momento.
+    private void AddAConfigSample(Control page, TextureRect bar)
+    {
+        if (page.HasMeta("a_sample"))
+        {
+            return;
+        }
+
+        page.SetMeta("a_sample", true);
+        int d = _seEngine || _a3Game ? -46 : _a2Game ? -59 : 0;
+        object[]? fields = _game?.SystemTable?.Rows.Count > 0 ? _game.SystemTable.Rows[0] : null;
+        var texts = new List<string>();
+        for (int field = 410 + d; field <= 411 + d; field++)
+        {
+            if (fields != null && field < fields.Length && fields[field] is string text && text.Trim().Length > 0)
+            {
+                texts.Add(text.Trim());
+            }
+        }
+
+        if (texts.Count == 0)
+        {
+            Trace($"## texto de prueba: no hay textos en los campos {410 + d}-{411 + d}");
+            return;
+        }
+
+        Vector2 size = bar.Texture!.GetSize();
+        int fontSize = (int)Math.Round(22 * TextScale);
+        var label = new Label
+        {
+            Position = bar.Position + new Vector2(14, 0),
+            Size = new Vector2(size.X - 28, size.Y),
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+            ClipText = true,
+        };
+        page.AddChild(label);
+        int index = 0;
+
+        void Show()
+        {
+            if (!GodotObject.IsInstanceValid(label) || !label.IsInsideTree())
+            {
+                return;
+            }
+
+            string text = texts[index];
+            index = (index + 1) % texts.Count;
+            label.Text = text;
+            ApplyALook(label, (int)size.Y);
+            label.AddThemeFontSizeOverride("font_size", fontSize);
+            label.AddThemeColorOverride("font_color", Colors.White);
+            float width = AFont.GetStringSize(text, HorizontalAlignment.Left, -1, fontSize).X;
+            float condense = width > label.Size.X ? Math.Max(AMinCondense, label.Size.X / width) : 1f;
+            label.Scale = new Vector2(condense, 1f);
+            label.Size = new Vector2((size.X - 28) / condense, size.Y);
+
+            double speed = TypeSpeed;
+            double typing = speed >= double.MaxValue ? 0 : text.Length / speed;
+            label.VisibleRatio = typing > 0 ? 0 : 1;
+            Tween tween = label.CreateTween();
+            if (typing > 0)
+            {
+                tween.TweenProperty(label, "visible_ratio", 1.0, typing);
+            }
+
+            tween.TweenInterval(AutoWaitSeconds(text.Length));
+            tween.TweenCallback(Callable.From(Show));
+        }
+
+        Show();
     }
 
     // Al cambiar una opción de fuente en el menú, re-aplicar al mensaje visible.
