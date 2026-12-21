@@ -445,7 +445,9 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         UpdateLockButton();
-        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game || _seEngine };
+        // S too: a nested call only takes its own arguments. On the S route map
+        // (LayerLoadImage(100, "Bar_A" + fn_077(43) + ".png", …)) the fn_077 call wiped the layer and the lines did not show.
+        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame || SStyleGame, A4Ops = _a4Game || _seEngine };
         LoadSystemData();
         if (_originalGame)
         {
