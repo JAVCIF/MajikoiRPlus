@@ -415,6 +415,8 @@ public partial class ScenePlayer
             Name = OgStateText(slot.State, OgSpeaker, 64),
             Text = OgTextCodes.Replace(text, "").Replace(" |", " /").Trim().TrimEnd('/').Trim(),
             Date = $"{Date(0):0000}/{Date(1):00}/{Date(2):00} {Date(3):00}:{Date(4):00}",
+            OgSlotText = OgTextCodes.Replace(text, ""),
+            OgDate = $"{Date(0):0000}/{Date(1):00}/{Date(2):00} {Date(3):00}:{Date(4):00}:{Date(5):00}",
         };
     }
 

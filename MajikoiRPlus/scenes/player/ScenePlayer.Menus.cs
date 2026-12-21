@@ -602,6 +602,10 @@ public partial class ScenePlayer
         public string OriginalLine { get; set; } = "";
         public string OgFile { get; set; } = "";
 
+        // Fork: texto y fecha del slot del original tal cual los muestra Steam (con " |" y segundos).
+        public string OgSlotText { get; set; } = "";
+        public string OgDate { get; set; } = "";
+
         // Fork: tamaño @sNN del mensaje (0 = normal); el texto guardado ya va sin la etiqueta.
         public int TextSize { get; set; }
 
