@@ -1466,8 +1466,7 @@ public partial class ScenePlayer
                 }
                 else
                 {
-                    Label autoLabel = UiLabel(cell, "AUTO", new Vector2(0, 6), 9, new Vector2(30, 12));
-                    autoLabel.HorizontalAlignment = HorizontalAlignment.Center;
+                    UiPicture(cell, UiAnim(78), new Vector2(15, 14));
                 }
             }
 
@@ -1477,7 +1476,7 @@ public partial class ScenePlayer
             float x = 15 - (digits.Length - 1) * 4.5f;
             foreach (char digit in digits)
             {
-                UiPicture(number, UiAnim(58 + (digit - '0')), new Vector2(x, 25));
+                UiPicture(number, UiAnim((ogAuto && !_originalGame ? 68 : 58) + (digit - '0')), new Vector2(x, ogAuto && !_originalGame ? 31 : 25));
                 x += 9;
             }
 
@@ -2036,18 +2035,17 @@ public partial class ScenePlayer
         bool auto = IsAutoSlot(slot);
         string digits = (auto ? slot - 99 : slot + 1).ToString();
         float digitX = position.X + 17 - (digits.Length - 1) * 4.5f;
-        float digitY = position.Y + (auto ? 30 : 24);
+        float digitY = position.Y + (auto ? 31 : 24);
         foreach (char digit in digits)
         {
-            UiPicture(menu, UiAnim(58 + (digit - '0')), new Vector2(digitX, digitY));
+            // Cifras normales 58-67 y de AUTO (rojas) 68-77; 78 es la etiqueta "AUTO".
+            UiPicture(menu, UiAnim((auto ? 68 : 58) + (digit - '0')), new Vector2(digitX, digitY));
             digitX += 9;
         }
 
         if (auto)
         {
-            Label autoLabel = UiLabel(menu, "AUTO", position + new Vector2(4, 8), 9, new Vector2(26, 12));
-            autoLabel.HorizontalAlignment = HorizontalAlignment.Center;
-            autoLabel.AddThemeColorOverride("font_color", new Color(0.85f, 0.2f, 0.25f));
+            UiPicture(menu, UiAnim(78), position + new Vector2(17, 16));
         }
 
         if (data == null)
