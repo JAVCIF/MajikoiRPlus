@@ -1740,7 +1740,8 @@ public partial class ScenePlayer
     {
         UpdateQuickBar(delta);
         UpdateQuickConfig(delta);
-        bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen && _choiceBox.Visible == false;
+        // In the A series the button bar stays during choices, as in the original.
+        bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen && (_choiceBox.Visible == false || _a1Game);
         _controlBar.Visible = inGame && !_windowHidden;
         if (!inGame)
         {
