@@ -3202,7 +3202,48 @@ public partial class ScenePlayer : Control, INexasHost
     }
 
     // In the editor res://debug_run is used; in exported builds, user://debug_run.
-    private static string DebugDir => OS.HasFeature("editor") ? "res://debug_run" : "user://debug_run";
+    private static string DebugDir => OS.HasFeature("editor") ? "res://debug_run" : AndroidDebugDir ?? "user://debug_run";
+
+    // On Android the logs go to the app folder visible when the phone is plugged into a PC
+    // (Internal storage › Android › data › <package> › files › debug), one folder per game,
+    // so they can be copied without adb. user:// is internal and only reachable with adb.
+    private static string? _androidDebugDir;
+    private static bool _androidDebugDirChecked;
+
+    private static string? AndroidDebugDir
+    {
+        get
+        {
+            if (_androidDebugDirChecked)
+            {
+                return _androidDebugDir;
+            }
+
+            _androidDebugDirChecked = true;
+            if (!OS.HasFeature("android"))
+            {
+                return null;
+            }
+
+            // user:// is /data/user/0/<package>/files; Documents is /storage/emulated/0/Documents.
+            string internalDir = OS.GetUserDataDir().TrimEnd('/');
+            string package = internalDir.EndsWith("/files", StringComparison.Ordinal) ? internalDir[..^6].GetFile() : "";
+            string shared = OS.GetSystemDir(OS.SystemDir.Documents).TrimEnd('/').GetBaseDir();
+            if (package.Length == 0 || shared.Length == 0)
+            {
+                return null;
+            }
+
+            string dir = shared + "/Android/data/" + package + "/files/debug";
+            if (DirAccess.MakeDirRecursiveAbsolute(dir) != Error.Ok && !DirAccess.DirExistsAbsolute(dir))
+            {
+                return null;
+            }
+
+            _androidDebugDir = dir;
+            return dir;
+        }
+    }
 
     private const bool DebugCapture = false;
 
@@ -3294,7 +3335,10 @@ public partial class ScenePlayer : Control, INexasHost
         _trace?.Close();
         string key = TraceKey();
         bool again = !_tracedThisSession.Add(key);
-        _traceBase = DebugDir + "/trace_" + key;
+        // On Android, one folder per game (debug/s/trace_s.txt, debug/a2/trace_a2.txt…).
+        string traceDir = AndroidDebugDir != null ? DebugDir + "/" + key : DebugDir;
+        DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(traceDir));
+        _traceBase = traceDir + "/trace_" + key;
         if (!again || !_traceSegments.TryGetValue(key, out _traceSegment))
         {
             _traceSegment = 1;
