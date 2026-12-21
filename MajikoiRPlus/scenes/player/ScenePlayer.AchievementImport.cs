@@ -46,12 +46,9 @@ public partial class ScenePlayer
             entries = null;
         }
 
-        if (entries == null)
-        {
-            return;
-        }
-
+        entries ??= new List<OgScriptEntry>();
         int used = 0, skipped = 0, unlocked = 0;
+        var exactScripts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (OgScriptEntry entry in entries)
         {
             if (entry.Executed.Length == 0 || _game.LoadScript(entry.Name) is not NexasScript script)
@@ -68,6 +65,7 @@ public partial class ScenePlayer
             }
 
             used++;
+            exactScripts.Add(entry.Name);
             int lastLine = -1;
             foreach (var (checkpoint, voice) in lines)
             {
@@ -106,7 +104,8 @@ public partial class ScenePlayer
             }
         }
 
-        Trace($"## logros retroactivos {game}: {used} scripts usados, {skipped} de otra edición (saltados), {unlocked} desbloqueados");
+        int fromScenes = ImportEndingsFromScenes(game, exactScripts);
+        Trace($"## logros retroactivos {game}: {used} scripts usados, {skipped} de otra edición (saltados), {unlocked} desbloqueados, {fromScenes} por escenas vistas");
     }
 
     // Líneas del script: punto de control (op 29) en que empieza cada texto y la voz que lleva (si la hay).

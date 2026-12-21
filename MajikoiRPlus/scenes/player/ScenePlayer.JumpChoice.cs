@@ -11,7 +11,9 @@ public partial class ScenePlayer
 
     private void SkipToNextChoice()
     {
-        if (_choiceBox.Visible && !_jumpToChoice && !_menuOpen)
+        // En la fase de selección (elegir con quién salir, mapas) tampoco se puede, como en el original.
+        bool selecting = OgSelecting || (_waitingButton && _vm != null && !IsSystemScript(_vm.ScriptName));
+        if ((_choiceBox.Visible || selecting) && !_jumpToChoice && !_menuOpen)
         {
             Notice("選択肢ではジャンプできません");
             return;
@@ -22,11 +24,24 @@ public partial class ScenePlayer
             return;
         }
 
-        // Como el original: si la línea actual no está leída, el salto no arranca (solo el aviso);
-        // antes avanzaba una línea y recién ahí se detenía.
-        if (_waitingClick && !_system.Read.Contains(_currentReadKey))
+        // Como el original: con "saltar solo lo leído", si la línea actual no está leída el salto no
+        // arranca (solo el aviso). Con "saltar todo" pide confirmación y salta también lo no leído.
+        if (!JumpSkipsUnread && _waitingClick && !_system.Read.Contains(_currentReadKey))
         {
             Notice("未読文はジャンプできません");
+            return;
+        }
+
+        // La foto que tapa la pantalla se toma un momento después, sin la ventana de confirmación.
+        Confirm(24, () => GetTree().CreateTimer(0.05).Timeout += StartJump, AskNextChoice);
+    }
+
+    private bool JumpSkipsUnread => !SkipReadOnly || _skipAll;
+
+    private void StartJump()
+    {
+        if (_jumpToChoice || _vm == null || _menuOpen || _choiceBox.Visible)
+        {
             return;
         }
 
@@ -93,7 +108,7 @@ public partial class ScenePlayer
 
             if (_waitingClick)
             {
-                if (!_jumpFirstClick && !_system.Read.Contains(_currentReadKey))
+                if (!_jumpFirstClick && !JumpSkipsUnread && !_system.Read.Contains(_currentReadKey))
                 {
                     EndJump(true);
                     return;
