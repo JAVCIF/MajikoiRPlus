@@ -26,7 +26,9 @@ public partial class ScenePlayer
 
         // Like the original: with "skip read text only", an unread current line stops the jump before it
         // starts (notice only). With "skip all" it asks for confirmation and also skips unread text.
-        if (!JumpSkipsUnread && _waitingClick && !_system.Read.Contains(_currentReadKey))
+        // With "skip read text only" it does not start between lines either (transitions, effects): what
+        // follows may be unread and the jump would move the scene before stopping.
+        if (!JumpSkipsUnread && (!_waitingClick || !_system.Read.Contains(_currentReadKey)))
         {
             Notice("未読文はジャンプできません");
             return;
