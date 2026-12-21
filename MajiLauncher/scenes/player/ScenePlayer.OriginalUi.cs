@@ -1030,6 +1030,15 @@ public partial class ScenePlayer
                     RestoreSave(data);
                 });
             }
+            else if (!OgClassic && auto && (save || _ogDeleteMode && data != null))
+            {
+                Notice("このデータは保護されています", NoticeKind.Error);
+            }
+            else if (!OgClassic && !save && data == null)
+            {
+                Notice(auto ? "AUTO %d番にはセーブされていません" : "%d番にはセーブされていません", NoticeKind.Error,
+                    auto ? slot - OgAutoFirst + 1 : slot + 1);
+            }
         });
         if ((_ogDeleteMode && !auto) || slot == _ogMoveFrom)
         {
@@ -1072,15 +1081,9 @@ public partial class ScenePlayer
                 OgMonoText(list, data.OgDate.Length > 0 ? data.OgDate : data.Date, at + new Vector2(559, 30));
             }
         }
-        else if (data != null)
-        {
-            OgLabel(list, data.Date, at + new Vector2(45, 5), 14, font, 300);
-            string line = (data.Name.Length > 0 ? $"[{data.Name}] " : "") + data.Text.Replace("\n", " ");
-            OgLabel(list, line, at + new Vector2(45, 24), 15, font, 700);
-        }
         else
         {
-            OgLabel(list, "NO DATA", at + new Vector2(45, 14), 15, font, 300);
+            DrawOgModernSlot(list, slot, data, at);
         }
 
         if (newest && !OgClassic)
@@ -1088,8 +1091,47 @@ public partial class ScenePlayer
             UiPicture(list, 65, at + new Vector2(770, 26));
         }
 
-        strip.MouseEntered += () => ShowOriginalSavePreview(preview, slot, data != null, at);
+        if (!OgClassic && save && auto)
+        {
+            strip.Modulate = new Color(1f, 0.62f, 0.68f);
+        }
+
+        if (OgClassic)
+        {
+            strip.MouseEntered += () => ShowOriginalSavePreview(preview, slot, data != null, at);
+        }
+
         strip.MouseExited += () => preview.Visible = false;
+    }
+
+    // Modern-mode slot like S and the A games: thumbnail next to the number, the line in large text-font
+    // letters, the date on the right in yellow, and empty ones with a centred red « NO DATA ».
+    private void DrawOgModernSlot(Control list, int slot, SaveData? data, Vector2 at)
+    {
+        if (data == null)
+        {
+            Label empty = SlotText(list, "«  NO  DATA  »", at + new Vector2(40, 11), 19,
+                new Color(0.78f, 0.06f, 0.06f), new Color(1f, 0.97f, 0.9f), new Vector2(690, 28), OriginalTextFont);
+            empty.HorizontalAlignment = HorizontalAlignment.Center;
+            return;
+        }
+
+        if (SlotThumbnail(slot) is Image thumbnail)
+        {
+            thumbnail = (Image)thumbnail.Duplicate();
+            thumbnail.Resize(50, 38, Image.Interpolation.Bilinear);
+            list.AddChild(new ColorRect { Color = new Color(0.05f, 0.22f, 0.2f), Position = at + new Vector2(39, 5), Size = new Vector2(52, 40), MouseFilter = MouseFilterEnum.Ignore });
+            list.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(thumbnail), Position = at + new Vector2(40, 6), MouseFilter = MouseFilterEnum.Ignore });
+        }
+
+        string line = (data.Name.Length > 0 ? $"【{data.Name}】" : "") + data.Text.Replace("\n", " ").Replace("\u3000", " ").Trim();
+        var clip = new Control { Position = at + new Vector2(97, 7), Size = new Vector2(450, 36), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+        list.AddChild(clip);
+        Label text = SlotText(clip, line, new Vector2(4, 2), 21, Colors.White, new Color(0.04f, 0.2f, 0.18f), new Vector2(900, 32), OriginalTextFont);
+        text.ClipText = false;
+        Label date = SlotText(list, data.Date, at + new Vector2(552, 12), 17,
+            new Color(1f, 0.9f, 0.25f), new Color(0.3f, 0.18f, 0f), new Vector2(160, 26), OriginalTextFont);
+        date.HorizontalAlignment = HorizontalAlignment.Right;
     }
 
     private void ShowOriginalSavePreview(Control preview, int slot, bool used, Vector2 stripAt)
