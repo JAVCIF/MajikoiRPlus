@@ -604,6 +604,7 @@ public partial class ScenePlayer
 
         // Original slot text and date exactly as Steam shows them (with " |" and seconds).
         public string OgSlotText { get; set; } = "";
+        public int OgSpeaker { get; set; } = -1;
         public string OgDate { get; set; } = "";
 
         // The message's @sNN size (0 = normal); the saved text no longer carries the tag.
@@ -667,6 +668,7 @@ public partial class ScenePlayer
             OriginalLine = _originalGame && !OgSelecting ? _ogLineText : "",
             TextSize = ATagged ? _aTagW * 100 + _aTagH : 0,
             ContinueTail = _originalGame ? "" : ContinuationEnd.Match(_shownRaw).Value.Trim(),
+            OgSpeaker = _originalGame ? _ogColorChar : -1,
         };
         foreach (var (id, sprite) in _layerSprites)
         {
@@ -832,6 +834,12 @@ public partial class ScenePlayer
 
         _speaker = data.Name;
         _speakerKey = data.NameKey;
+        if (_originalGame)
+        {
+            // Who speaks in the restored line (otherwise the Classic colour stayed from the last message).
+            _ogColorChar = data.OgSpeaker;
+        }
+
         _restoring = true;
         _messageBegun = !data.FreeText;
         // Put the @sNN tag back so the restored message keeps its size.
