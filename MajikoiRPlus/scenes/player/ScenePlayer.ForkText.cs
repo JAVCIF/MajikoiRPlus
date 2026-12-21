@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #73 (@sWWHH: subida según el alto y renglón pegado a la letra)";
+    private const string ForkBuild = "2026-12-20 #74 (fn_094 de A-1: texto añadido con la cara de @h)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -189,6 +189,33 @@ public partial class ScenePlayer
     }
 
     // Primera fila de Stand.dat con cara de ese personaje; si hay, la de expresión neutra (_000_N).
+    // Cara de una etiqueta @hNOMBRE (p. ej. @hS065_1AA1BA_060_N): la fila de Stand.dat cuyo rostro es
+    // F_NOMBRE; -1 si no hay etiqueta o no se encuentra.
+    private static readonly Regex HFaceTag = new(@"@h([A-Za-z0-9_]+)", RegexOptions.Compiled);
+
+    private int FaceFromHTag(string raw)
+    {
+        if (_game?.Stands == null || HFaceTag.Match(raw) is not { Success: true } tag)
+        {
+            return -1;
+        }
+
+        string wanted = "F_" + tag.Groups[1].Value;
+        for (int i = 0; i < _game.Stands.Rows.Count; i++)
+        {
+            string face = _game.Stands.Rows[i].Length > 2 ? _game.Stands.Rows[i][2]?.ToString() ?? "" : "";
+            if (face.Equals(wanted, StringComparison.OrdinalIgnoreCase) ||
+                face.Equals(wanted + ".png", StringComparison.OrdinalIgnoreCase))
+            {
+                Trace($"## @h{tag.Groups[1].Value}: cara {i}");
+                return i;
+            }
+        }
+
+        Trace($"## @h{tag.Groups[1].Value}: sin cara en Stand.dat");
+        return -1;
+    }
+
     private int DefaultFace(string key)
     {
         if (_game?.Stands == null)
