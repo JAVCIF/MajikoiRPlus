@@ -2724,19 +2724,16 @@ public partial class ScenePlayer
                 picture.MouseEntered += () =>
                 {
                     picture.SelfModulate = new Color(1.25f, 1.25f, 1.25f);
-                    if (_originalGame)
+                    // Like Steam: the thumbnail flashes and shows how many variants were seen.
+                    if (count != null)
                     {
-                        // Like Steam: the thumbnail flashes and shows how many variants were seen.
-                        if (count != null)
-                        {
-                            count.Visible = true;
-                        }
-
-                        blink?.Kill();
-                        blink = picture.CreateTween().SetLoops();
-                        blink.TweenProperty(picture, "self_modulate", new Color(1.55f, 1.55f, 1.55f), 0.18);
-                        blink.TweenProperty(picture, "self_modulate", Colors.White, 0.18);
+                        count.Visible = true;
                     }
+
+                    blink?.Kill();
+                    blink = picture.CreateTween().SetLoops();
+                    blink.TweenProperty(picture, "self_modulate", new Color(1.55f, 1.55f, 1.55f), 0.18);
+                    blink.TweenProperty(picture, "self_modulate", Colors.White, 0.18);
                 };
                 picture.MouseExited += () =>
                 {
@@ -2756,25 +2753,18 @@ public partial class ScenePlayer
                         ViewCg(open);
                     }
                 };
-                if (_originalGame)
-                {
-                    UiPicture(menu, UiAnim(257), at);
-                    count = UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(0, 80), 20, new Vector2(138, 26));
-                    count.HorizontalAlignment = HorizontalAlignment.Right;
-                    count.AddThemeColorOverride("font_color", new Color(1f, 0.84f, 0.3f));
-                    count.AddThemeColorOverride("font_outline_color", new Color(0.35f, 0.12f, 0.02f));
-                    count.AddThemeConstantOverride("outline_size", 6);
-                    count.MouseFilter = MouseFilterEnum.Ignore;
-                    count.Visible = false;
-                    continue;
-                }
+                UiPicture(menu, UiAnim(257), at);
+                count = UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(0, 80), 20, new Vector2(138, 26));
+                count.HorizontalAlignment = HorizontalAlignment.Right;
+                count.AddThemeColorOverride("font_color", new Color(1f, 0.84f, 0.3f));
+                count.AddThemeColorOverride("font_outline_color", new Color(0.35f, 0.12f, 0.02f));
+                count.AddThemeConstantOverride("outline_size", 6);
+                count.MouseFilter = MouseFilterEnum.Ignore;
+                count.Visible = false;
+                continue;
             }
 
             UiPicture(menu, UiAnim(257), at);
-            if (!_originalGame && !AExtras)
-            {
-                UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(100, 110), 12);
-            }
         }
 
         PageButtons(menu, pages, ReopenExtra);
