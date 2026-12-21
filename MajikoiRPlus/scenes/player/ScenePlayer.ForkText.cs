@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #64 (texto de prueba: textos por contenido y barra del fondo)";
+    private const string ForkBuild = "2026-12-20 #65 (GrisaiaCustom también en español; todo lo de la serie A sin depender del idioma)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
