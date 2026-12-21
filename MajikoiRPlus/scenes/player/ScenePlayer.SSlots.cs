@@ -388,8 +388,24 @@ public partial class ScenePlayer
         // Fork: el punto de control cae después del BeginMessage de la línea guardada; sin esto la primera línea
         // salía como texto libre (grande, centrado y sin caja) en la serie A.
         _messageBegun = true;
-        _vm.Resume(ScriptValue.Zero);
         Trace($"## original save {Path.GetFileName(path)}: {scriptName} checkpoint {checkpoint} -> {ip}");
+        // Fork: el original vuelve a mostrar la línea guardada (メッセージ) y sigue desde el punto de control al
+        // hacer clic. A veces ese punto ya está después de la línea (Save007 de la A-3: la narración salía
+        // saltada y se pasaba directo a Margit). Si la primera línea del script es la misma, no se repite.
+        string savedLine = state.Str("メッセージ");
+        if (AStyleText && savedLine.Length > 0)
+        {
+            _restoredLine = savedLine;
+            SetSpeakerName(state.Str("名前"));
+            _restoring = true;
+            ShowMessage(-1, savedLine, 0);
+            _restoring = false;
+            FinishTyping();
+            _waitingClick = true;
+            return;
+        }
+
+        _vm.Resume(ScriptValue.Zero);
     }
 }
 

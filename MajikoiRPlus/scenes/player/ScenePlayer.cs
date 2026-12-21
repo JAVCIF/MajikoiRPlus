@@ -852,6 +852,16 @@ public partial class ScenePlayer : Control, INexasHost
                 _messageBegun = true;
                 return BuiltinResult.Continue;
             case Builtins.ShowMessage:
+                if (_restoredLine != null)
+                {
+                    bool already = Str(a, 3) == _restoredLine;
+                    _restoredLine = null;
+                    if (already)
+                    {
+                        return BuiltinResult.Continue;
+                    }
+                }
+
                 _messageArg0 = Int(a, 0);
                 if (Str(a, 2).Length > 0)
                 {
@@ -1366,6 +1376,9 @@ public partial class ScenePlayer : Control, INexasHost
     // Fork: capas con un borrado pendiente (LayersClear(id, 1) o LayerClear de un NMV que espera a
     // terminar). No se guardan: al volver a ese punto la luz de S quedaba encendida para siempre.
     private readonly HashSet<int> _leavingLayers = new();
+
+    // Línea que se volvió a mostrar al cargar un guardado del original; si el script la repite, no se vuelve a esperar.
+    private string? _restoredLine;
 
     private BuiltinResult LayersClearWhenDone(int id, int wait)
     {
