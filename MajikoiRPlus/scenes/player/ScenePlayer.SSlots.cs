@@ -229,6 +229,7 @@ public partial class ScenePlayer
             Vm = new NexasVm.State { Script = slot.State.Str("スクリプトファイル名") },
             Name = slot.State.Str("名前"),
             Text = text,
+            Comment = info.Str("セーブタグ").Trim(),
             Date = $"{info.Int("セーブ年", 0):0000}/{info.Int("セーブ月", 0):00}/{info.Int("セーブ日", 0):00} " +
                    $"{info.Int("セーブ時", 0):00}:{info.Int("セーブ分", 0):00}",
         };
@@ -369,7 +370,21 @@ public partial class ScenePlayer
 
         if (state.Group("立ちキャラ") is SVarMap stands)
         {
-            foreach (var (key, stand) in stands.Groups)
+            // Fork: en la serie A las stands van un nivel más adentro (plano 0 → espacio → stand), como las capas.
+            var standGroups = new List<KeyValuePair<string, SVarMap>>();
+            foreach (var (key, group) in stands.Groups)
+            {
+                if (group.Has("番号"))
+                {
+                    standGroups.Add(new(key, group));
+                }
+                else
+                {
+                    standGroups.AddRange(group.Groups);
+                }
+            }
+
+            foreach (var (key, stand) in standGroups)
             {
                 if (int.TryParse(key, out int standSlot) && stand.Int("番号", -1) is int standId and >= 0)
                 {
@@ -385,6 +400,18 @@ public partial class ScenePlayer
 
         _lastMessagePoint = null;
         _waitingClick = false;
+        // Fork: guardado en una elección: las opciones van en el guardado (選択肢) y el punto cae justo antes del ChoiceShow.
+        if (state.Group("選択肢") is SVarMap savedChoices)
+        {
+            _choices.Clear();
+            foreach (var (key, text) in savedChoices.Strings)
+            {
+                if (int.TryParse(key, out int index) && index >= 0)
+                {
+                    AddChoice(index, text);
+                }
+            }
+        }
         // Fork: el punto de control cae después del BeginMessage de la línea guardada; sin esto la primera línea
         // salía como texto libre (grande, centrado y sin caja) en la serie A.
         _messageBegun = true;
