@@ -28,6 +28,10 @@ public partial class ScenePlayer
         public Dictionary<int, Dictionary<int, int>> Arrays { get; set; } = new();
 
         public string Language { get; set; } = "";
+
+        public string MessageFontName { get; set; } = "";
+
+        public string MessageFontNameJa { get; set; } = "";
     }
 
     private static bool _originalGame;
@@ -509,7 +513,7 @@ public partial class ScenePlayer
             }
 
             RestoreSave(point);
-            if (_seEngine)
+            if (_seEngine || SStyleGame)
             {
                 Notice("クイックジャンプしました", NoticeKind.Save);
             }
@@ -597,6 +601,9 @@ public partial class ScenePlayer
 
         // The message's @sNN size (0 = normal); the saved text no longer carries the tag.
         public int TextSize { get; set; }
+
+        // The message's @tNNNN@k tail (it continues by itself); the saved text has no tags.
+        public string ContinueTail { get; set; } = "";
         public int[]? OgRegisters { get; set; }
         public SelectState? OgSelect { get; set; }
 
@@ -652,10 +659,11 @@ public partial class ScenePlayer
             Edition = _game?.Edition ?? OriginalEdition.Unknown,
             OriginalLine = _originalGame && !OgSelecting ? _ogLineText : "",
             TextSize = ATagged ? _aTagW * 100 + _aTagH : 0,
+            ContinueTail = _originalGame ? "" : ContinuationEnd.Match(_shownRaw).Value.Trim(),
         };
         foreach (var (id, sprite) in _layerSprites)
         {
-            if (!_layerFiles.TryGetValue(id, out var file))
+            if (!_layerFiles.TryGetValue(id, out var file) || _leavingLayers.Contains(id))
             {
                 continue;
             }
@@ -824,6 +832,11 @@ public partial class ScenePlayer
             : data.TextSize > 0 && !data.FreeText
                 ? (data.TextSize < 100 ? $"@s{data.TextSize:00}{data.TextSize:00}" : $"@s{data.TextSize:0000}") + data.Text
                 : data.Text;
+        if (data.OriginalLine.Length == 0 && data.ContinueTail.Length > 0)
+        {
+            restored += data.ContinueTail;
+        }
+
         ShowMessage(data.FaceStand, restored, data.FreeText ? FreeTextMode : 0);
         if (data.Voice.Length > 0 && _lastVoice != data.Voice)
         {
@@ -1897,7 +1910,7 @@ public partial class ScenePlayer
             }
         });
 
-        if (_a1Game)
+        if (_a1Game || SStyleGame)
         {
             DrawASlot(menu, slot, data, position);
         }
@@ -2077,13 +2090,13 @@ public partial class ScenePlayer
     {
         TextureRect background = UiPicture(page, 84 + _configTab, Vector2.Zero);
         float height = background.Texture?.GetHeight() ?? 525;
-        if (_configTab == 1 && !_a1Game)
+        if (_configTab == 1 && !_a1Game && !SStyleGame)
         {
             AddTextSizeRowS(page, () => OpenConfig(onClosed));
         }
         else if (_configTab == 1)
         {
-            AddFontNameRowA(page);
+            AddFontNameRowA(page, () => OpenConfig(onClosed));
         }
 
         if (_configTab == 0 && !_a1Game)
@@ -2142,10 +2155,22 @@ public partial class ScenePlayer
 
                     group.Add(row);
                 }
+                // In S the sample-text bar is a row with no picture of its own (only the hover one,
+                // 249); the box comes from that picture placed at the row's position.
+                else if (SStyleGame && _configTab == 1 && (int)data[3] < 0 && (int)data[4] < 0 && (int)data[1] != 640 &&
+                         UiTexture((int)data[5]) is { } bar)
+                {
+                    AddAConfigSample(page, new Rect2(new Vector2((int)data[0], (int)data[1]) + bar.Origin, bar.Texture.GetSize()));
+                }
                 else if ((int)data[3] >= 0 && !AddColorReset(page, row, data, () => OpenConfig(onClosed)))
                 {
                     TextureRect picture = UiPicture(page, (int)data[3], new Vector2((int)data[0], (int)data[1]));
                     picture.TooltipText = (string)data[6];
+                    if (_configTab == 1 && (int)data[1] == 640 && CanPickFont)
+                    {
+                        int step = (int)data[0] < 470 ? -1 : 1;
+                        OnLeftClick(picture, () => StepMessageFont(step, () => OpenConfig(onClosed)));
+                    }
                     if (_a1Game && _configTab == 1 && picture.Texture?.GetWidth() >= 600)
                     {
                         AddAConfigSample(page, picture);
@@ -2288,7 +2313,8 @@ public partial class ScenePlayer
             return;
         }
 
-        if (_a1Game)
+        // Majikoi S has the same backlog as the A games (rows, 【name】, voice icon, scroll bar).
+        if (_a1Game || SStyleGame)
         {
             OpenABacklog();
             return;

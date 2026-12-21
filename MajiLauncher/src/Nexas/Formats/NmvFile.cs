@@ -162,6 +162,49 @@ public sealed class NmvFile
     // 4 variant 0: zlib BGRA bottom to top, rows padded to 4 pixels, every channel as horizontal
     // differences per row. The differences were worked out from real files (values clustered at
     // 0..3 and 252..255).
+    private bool? _fullRangeMask;
+
+    // True if every frame's mask (variant 4) reaches 250 or more; checked once per file so all frames
+    // are treated alike and nothing flickers.
+    private bool FullRangeMask()
+    {
+        if (_fullRangeMask is bool known)
+        {
+            return known;
+        }
+
+        bool full = Frames.Count > 0;
+        foreach (FrameInfo info in Frames)
+        {
+            try
+            {
+                byte[] payload = _bytes.AsSpan(info.Offset, info.Size).ToArray();
+                int size = BinaryPrimitives.ReadInt32LittleEndian(payload);
+                Image mask = Jpeg(payload[4..(4 + size)], "mask");
+                mask.Convert(Image.Format.L8);
+                byte peak = 0;
+                foreach (byte value in mask.GetData())
+                {
+                    peak = Math.Max(peak, value);
+                }
+
+                if (peak < 250)
+                {
+                    full = false;
+                    break;
+                }
+            }
+            catch (Exception)
+            {
+                full = false;
+                break;
+            }
+        }
+
+        _fullRangeMask = full;
+        return full;
+    }
+
     public int Variant => _bytes.Length >= 2 ? BinaryPrimitives.ReadUInt16LittleEndian(_bytes) : 0;
 
     public DecodedFrame? DecodeFrame(int index)
@@ -193,10 +236,15 @@ public sealed class NmvFile
                 Image mask = Jpeg(payload[4..(4 + maskSize)], "mask");
                 mask.Convert(Image.Format.L8);
                 byte[] a = mask.GetData();
-                // Direct mask on a 0..128 scale (checked with スピード線1_H.nmv), stretched to 0..255.
-                for (int i = 0; i < a.Length; i++)
+                // The mask is doubled (スピード線1_H.nmv, 打撃15_H.nmv), except in files that reach 255 in
+                // every frame (S's 日差し1左上_H.nmv light): doubling it saturated everything and the
+                // light came out much stronger than in the original.
+                if (!FullRangeMask())
                 {
-                    a[i] = (byte)Math.Min(255, a[i] * 255 / 128);
+                    for (int i = 0; i < a.Length; i++)
+                    {
+                        a[i] = (byte)Math.Min(255, a[i] * 255 / 128);
+                    }
                 }
 
                 byte[] colorJpeg = payload[(4 + maskSize)..];

@@ -182,6 +182,33 @@ public partial class ScenePlayer
     }
 
     // First Stand.dat row with a face for that character; the neutral one (_000_N) if there is one.
+    // Face from a @hNAME tag (e.g. @hS065_1AA1BA_060_N): the Stand.dat row whose face is F_NAME;
+    // -1 when there is no tag or no match.
+    private static readonly Regex HFaceTag = new(@"@h([A-Za-z0-9_]+)", RegexOptions.Compiled);
+
+    private int FaceFromHTag(string raw)
+    {
+        if (_game?.Stands == null || HFaceTag.Match(raw) is not { Success: true } tag)
+        {
+            return -1;
+        }
+
+        string wanted = "F_" + tag.Groups[1].Value;
+        for (int i = 0; i < _game.Stands.Rows.Count; i++)
+        {
+            string face = _game.Stands.Rows[i].Length > 2 ? _game.Stands.Rows[i][2]?.ToString() ?? "" : "";
+            if (face.Equals(wanted, StringComparison.OrdinalIgnoreCase) ||
+                face.Equals(wanted + ".png", StringComparison.OrdinalIgnoreCase))
+            {
+                Trace($"## @h{tag.Groups[1].Value}: face {i}");
+                return i;
+            }
+        }
+
+        Trace($"## @h{tag.Groups[1].Value}: no face in Stand.dat");
+        return -1;
+    }
+
     private int DefaultFace(string key)
     {
         if (_game?.Stands == null)
@@ -558,7 +585,10 @@ public partial class ScenePlayer
 
     // Every A game, A Plus included, in any language: the patches were built on the Japanese release,
     // so the box is the original's (face at the bottom left, large text, ruled lines, speaker colour).
-    private bool AStyleText => !_originalGame && _a1Game;
+    // Majikoi S too: its system.dat has the same box as the A games (fields 12 places earlier) and the
+    // original draws it the same way (name, large speaker-coloured text, ruled lines, @s).
+    private bool SStyleGame => !_originalGame && !_a1Game && _game != null;
+    private bool AStyleText => !_originalGame && (_a1Game || SStyleGame);
 
     private static string HangingIndentFull(string text)
     {
@@ -793,11 +823,9 @@ public partial class ScenePlayer
     }
 
     // Font name between the "Font Type" arrows (MESSAGE tab), where the size buttons used to be.
-    private void AddFontNameRowA(Control page)
+    private void AddFontNameRowA(Control page, Action refresh)
     {
-        string name = UseGrisaia && GrisaiaFont != null ? "GrisaiaCustom"
-            : _game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0].Length > 163 &&
-              _game.SystemTable.Rows[0][163] is string own && own.Length > 0 ? own : "MS Gothic";
+        string name = CanPickFont ? ChosenFontName : UseGrisaia ? GrisaiaName : JapaneseDefaultName;
         var label = new Label
         {
             Text = name,
@@ -813,6 +841,11 @@ public partial class ScenePlayer
         label.AddThemeColorOverride("font_outline_color", AEdge);
         label.AddThemeConstantOverride("outline_size", 3);
         page.AddChild(label);
+        if (CanPickFont)
+        {
+            label.TooltipText = "Font Type";
+            OnLeftClick(label, () => OpenFontPicker(refresh));
+        }
     }
 
     private void EnsureARules()
@@ -918,7 +951,7 @@ public partial class ScenePlayer
         {
             ApplyOriginalLayout();
         }
-        else if (_a1Game)
+        else if (_a1Game || SStyleGame)
         {
             ApplyA1Layout();
         }

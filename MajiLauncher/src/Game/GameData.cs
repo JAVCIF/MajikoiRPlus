@@ -599,6 +599,15 @@ public sealed class GameData : IDisposable
 
         SpmFile? spm = null;
         byte[]? bytes = Read(name);
+        if (bytes != null && EventNameSpm.Applies(name))
+        {
+            bytes = EventNameSpm.FreeSlots(bytes, out int widened);
+            if (widened > 0)
+            {
+                GD.Print($"[player] EventName.spm: {widened} titles widened to their cell");
+            }
+        }
+
         if (bytes != null)
         {
             spm = new SpmFile();

@@ -60,7 +60,8 @@ public partial class ScenePlayer : Control, INexasHost
 
     private bool PlusEnglish => _plusGame && _system.Language == LanguagePacks.English;
 
-    private Font MessageFont => UseGrisaia && GrisaiaFont is Font grisaia ? grisaia
+    private Font MessageFont => UserFont is Font chosen ? chosen
+        : UseGrisaia && GrisaiaFont is Font grisaia ? grisaia
         : PlusEnglish ? _proportionalFont ??= LoadProportionalFont() : _font;
 
     // GrisaiaCustom for English and Spanish text (Japanese keeps the game's font). Spanish patches
@@ -194,6 +195,7 @@ public partial class ScenePlayer : Control, INexasHost
     private readonly List<Tween> _waitTweens = new();
     private readonly List<string> _choices = new();
     private readonly HashSet<int> _unhandled = new();
+    private int _messageArg0;
     private readonly List<string> _logLines = new();
 
     private string _speaker = "";
@@ -434,6 +436,10 @@ public partial class ScenePlayer : Control, INexasHost
             ApplyA1Layout();
             // Like the original game, the button bar starts locked (orange button).
             _barLocked = true;
+        }
+        else if (SStyleGame)
+        {
+            ApplyA1Layout();
         }
 
         _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game || _seEngine };
@@ -843,6 +849,7 @@ public partial class ScenePlayer : Control, INexasHost
                 _messageBegun = true;
                 return BuiltinResult.Continue;
             case Builtins.ShowMessage:
+                _messageArg0 = Int(a, 0);
                 if (Str(a, 2).Length > 0)
                 {
                     SetSpeakerName(Str(a, 2));
@@ -1111,11 +1118,24 @@ public partial class ScenePlayer : Control, INexasHost
             case 309:
                 return StartShake(Layer(Int(a, 0)), Int(a, 1) & 0xFFFF, Int(a, 3) / 2f + 1, Int(a, 6) != 0);
             case 306:
-                return LayerFlip(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
+            // LayerRotate3D(id, time, Y turn, X turn…): the first angle mirrors left to right (A-4 portraits
+            // with 180, 0; S's 日差し1左上 light comes in from the right) and the second top to bottom (speed
+            // lines with 0, 180).
+                return LayerFlip(Int(a, 0), Int(a, 1), Int(a, 3), Int(a, 2), Int(a, 5));
             case 178:
                 return ScreenFadeMode(2, Int(a, 0), Int(a, 1), Int(a, 2));
             case 392 when _seEngine || _plusGame:
                 return SeDefaultBgm();
+            // A-series fn_094 (A-1): text appended to the open message (the previous one ends in @tNNNN@k),
+            // with the face from @hNAME; it waits for a click like a normal message.
+            case 94 when _a1Game || SStyleGame:
+            {
+                string extra = Str(a, 0);
+                _messageContinues = _window.Visible && _shownRaw.Length > 0;
+                ShowMessage(FaceFromHTag(extra), extra);
+                _waitingClick = true;
+                return BuiltinResult.Wait;
+            }
             case 0: case 1: case 9: case 13: case 14: case 15: case 17: case 25: case 31: case 53:
             case 55: case 56: case 74: case 75: case 84: case 85: case 104: case 105: case 106:
             case 110: case 121: case 159: case 160: case 175: case 254: case 353: case 354:
@@ -1339,6 +1359,10 @@ public partial class ScenePlayer : Control, INexasHost
 
     // LayersClear(id, 1) on an .nmv animation removes it when the current loop ends. Before, it was
     // removed at once and "エア・吹上" never showed.
+    // Layers with a pending clear (LayersClear(id, 1), or LayerClear on an NMV that waits to finish).
+    // They are not saved: returning to that point left S's light on for good.
+    private readonly HashSet<int> _leavingLayers = new();
+
     private BuiltinResult LayersClearWhenDone(int id, int wait)
     {
         if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer))
@@ -1357,6 +1381,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         // Does not block: in the original the dust stays on screen while the script goes on
         // (flash).
+        _leavingLayers.Add(id);
         Tween tween = CreateTween();
         tween.TweenInterval(remaining);
         tween.TweenCallback(Callable.From(() =>
@@ -1661,6 +1686,7 @@ public partial class ScenePlayer : Control, INexasHost
             return BuiltinResult.Continue;
         }
 
+        _leavingLayers.Add(id);
         Tween tween = layer.Sprite.CreateTween();
         tween.TweenInterval(remaining);
         tween.TweenCallback(Callable.From(() =>
@@ -2028,6 +2054,7 @@ public partial class ScenePlayer : Control, INexasHost
             _buttons.Clear();
             _layerImages.Clear();
             _layerFiles.Clear();
+            _leavingLayers.Clear();
             ForgetOriginalLayer(-1);
             return;
         }
@@ -2036,6 +2063,7 @@ public partial class ScenePlayer : Control, INexasHost
         _buttons.Remove(id);
         _layerImages.Remove(id);
         _layerFiles.Remove(id);
+        _leavingLayers.Remove(id);
         ForgetOriginalLayer(id);
         if (_layerSprites.Remove(id, out Sprite2D? one))
         {
@@ -2351,6 +2379,10 @@ public partial class ScenePlayer : Control, INexasHost
         AchievementMessage(raw);
         bool append = _messageContinues && _window.Visible && _shownRaw.Length > 0;
         _messageContinues = false;
+        if (!append)
+        {
+            _messageStartMs = Time.GetTicksMsec();
+        }
         int shownBefore = append ? TypedTotal : 0;
         Match voice = VoiceTag.Match(raw);
         if (!append || voice.Success)
@@ -2453,7 +2485,10 @@ public partial class ScenePlayer : Control, INexasHost
         _clickFrame = 0;
         _clickTime = 0;
         ApplyMessageMode(mode, raw);
-        ShowAFace(faceStand == -1 && AStyleText ? SpeakerFace(raw) : faceStand);
+        // In Majikoi S the automatic face (-1) only applies when ShowMessage's first argument isn't 0
+        // (102, 104, 120…); with 0 the original shows no face (the opening's "Girl", before she has a name).
+        bool autoFace = faceStand == -1 && AStyleText && !SStyleGame;
+        ShowAFace(autoFace ? SpeakerFace(raw) : faceStand);
         _speaker = "";
         _speakerKey = "";
         SaveData? previousPoint = _lastMessagePoint;

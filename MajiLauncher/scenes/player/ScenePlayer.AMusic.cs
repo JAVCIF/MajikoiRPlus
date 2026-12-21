@@ -18,7 +18,7 @@ public partial class ScenePlayer
 
     private bool _aMusicGridTraced;
 
-    private bool AMusicMode => _a1Game && !_originalGame && _game?.LoadSpm(BgmNameSpm) != null;
+    private bool AMusicMode => (_a1Game || SStyleGame) && !_originalGame && _game?.LoadSpm(BgmNameSpm) != null;
 
     // List grid in system.dat: columns, rows, origin x/y, step x/y.
     private ExtraGrid AMusicGrid()
@@ -46,7 +46,7 @@ public partial class ScenePlayer
 
     // A-series extra modes with the original layout: title at the top left,
     // tabs at the top right, scroll column and sound bar at the bottom (no EXIT).
-    private bool AExtras => _a1Game && !_originalGame;
+    private bool AExtras => (_a1Game || SStyleGame) && !_originalGame;
 
     private static readonly Vector2 ASoundBarAt = new(485, 570);
 
@@ -156,7 +156,12 @@ public partial class ScenePlayer
                     MouseFilter = MouseFilterEnum.Ignore,
                     Size = new Vector2(name.GetWidth(), name.GetHeight()),
                 };
-                picture.Position = bar.Position + ((barSize - picture.Size) / 2).Floor();
+                // The title goes at the bar's centre plus the pattern's origin, like the engine. With
+                // EventName.spm widened the image is the whole 360 px cell and the text is not at its
+                // centre (S English: x≈202); centring the image pushed it about 22 px to the right.
+                picture.Position = SpmOrigin(EventNameSpm, index) is Vector2 nameOrigin
+                    ? bar.Position + (barSize / 2).Floor() + nameOrigin
+                    : bar.Position + ((barSize - picture.Size) / 2).Floor();
                 menu.AddChild(picture);
             }
 
@@ -481,6 +486,20 @@ public partial class ScenePlayer
         }
 
         return cached;
+    }
+
+    private Vector2? SpmOrigin(string file, int animation)
+    {
+        SpmFile? spm = _game?.LoadSpm(file);
+        if (spm == null || animation < 0 || animation >= spm.Animations.Count || spm.Animations[animation].Frames.Count == 0)
+        {
+            return null;
+        }
+
+        int[] patterns = spm.Animations[animation].Frames[0].Patterns;
+        return patterns.Length > 0 && patterns[0] >= 0 && patterns[0] < spm.Patterns.Count
+            ? spm.Patterns[patterns[0]].Bounds.Position
+            : null;
     }
 
     private Image? RenderSpmImage(string file, int animation)

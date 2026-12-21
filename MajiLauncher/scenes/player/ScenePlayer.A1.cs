@@ -199,7 +199,7 @@ public partial class ScenePlayer
     {
         // The Special Edition's system.dat has the A-3/A-4 layout in all five games
         // (with the A-1 offset the A-1 box ended up at the top, y=19, and the name off screen).
-        int d = _seEngine || _a3Game ? -46 : _a2Game ? -59 : 0;
+        int d = !_a1Game ? -12 : _seEngine || _a3Game ? -46 : _a2Game ? -59 : 0;
         var window = new Vector2(0, SystemInt(299 + d, 436));
         _window.Position = window;
         _messageText.Position = window + new Vector2(SystemInt(300 + d, 170), SystemInt(301 + d, 34));
