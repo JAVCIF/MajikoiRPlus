@@ -451,6 +451,10 @@ public partial class ScenePlayer : Control, INexasHost
         {
             ImportOriginalProgress();
         }
+        else
+        {
+            ImportAchievementProgress();
+        }
 
         BuildBars();
         _bgm.Bus = "BGM";
