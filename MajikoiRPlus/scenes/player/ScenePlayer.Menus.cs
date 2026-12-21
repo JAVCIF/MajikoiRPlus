@@ -1564,7 +1564,9 @@ public partial class ScenePlayer
         SaveData? data = ReadSlot(slot);
         var info = new Control { MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(-166, Mathf.Clamp(y - 30, 4, 600 - 175)) };
         _quickBar.AddChild(info);
-        info.AddChild(new ColorRect { Size = new Vector2(160, 168), Position = new Vector2(-8, -8), Color = new Color(0.02f, 0.06f, 0.16f, 0.85f), MouseFilter = MouseFilterEnum.Ignore });
+        // Fork: en el original en Clásico, como Steam, solo la imagen (sin número, fecha ni texto).
+        bool pictureOnly = _originalGame && OgClassic;
+        info.AddChild(new ColorRect { Size = new Vector2(160, pictureOnly ? 124 : 168), Position = new Vector2(-8, -8), Color = new Color(0.02f, 0.06f, 0.16f, 0.85f), MouseFilter = MouseFilterEnum.Ignore });
         Image? thumbnail = data != null ? SlotThumbnail(slot) : null;
         if (thumbnail != null)
         {
@@ -1582,6 +1584,12 @@ public partial class ScenePlayer
         }
 
         UiPicture(info, UiAnim(83), Vector2.Zero);
+        if (pictureOnly)
+        {
+            _quickInfo = info;
+            return;
+        }
+
         string label = slot >= 200 ? $"QUICK {slot - 199:00}"
             : _originalGame && slot >= OgAutoFirst ? $"AUTO {slot - OgAutoFirst + 1:00}"
             : $"No.{slot + 1:00}";
