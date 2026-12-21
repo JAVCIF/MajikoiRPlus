@@ -385,6 +385,9 @@ public partial class ScenePlayer
 
         _lastMessagePoint = null;
         _waitingClick = false;
+        // Fork: el punto de control cae después del BeginMessage de la línea guardada; sin esto la primera línea
+        // salía como texto libre (grande, centrado y sin caja) en la serie A.
+        _messageBegun = true;
         _vm.Resume(ScriptValue.Zero);
         Trace($"## original save {Path.GetFileName(path)}: {scriptName} checkpoint {checkpoint} -> {ip}");
     }
