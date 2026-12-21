@@ -63,10 +63,10 @@ public partial class ScenePlayer : Control, INexasHost
     private Font MessageFont => UseGrisaia && GrisaiaFont is Font grisaia ? grisaia
         : PlusEnglish ? _proportionalFont ??= LoadProportionalFont() : _font;
 
-    // Fork: soporte nativo de GrisaiaCustom para el inglés. En español no: GameData ya pasa el
-    // katakana de medio ancho (ｧ ｪ ﾃ ﾚ…) a letras reales (LanguagePacks.SpanishText) y GrisaiaCustom
-    // no las trae, así que el español se dibuja con la fuente normal.
-    private bool UseGrisaia => !_originalGame && _system.Language == LanguagePacks.English;
+    // Fork: GrisaiaCustom en inglés y español (en japonés, la fuente del juego). Los parches en español
+    // codifican tildes, ñ y ¡¿ como katakana de medio ancho (ｧ ｪ ﾃ ﾚ…) y GameData los pasa a letras
+    // reales; la fuente trae las dos formas apuntando al mismo dibujo, así que sale bien de ambas.
+    private bool UseGrisaia => !_originalGame && _system.Language is LanguagePacks.English or LanguagePacks.Spanish;
 
     private Font? _grisaiaFont;
     private bool _grisaiaTried;
