@@ -578,9 +578,9 @@ public partial class ScenePlayer
         return string.Join('\n', lines);
     }
 
-    // Message scale from its @sNNMM tag (NN = font size; 22 is normal). The original scales the line
-    // pitch, the first line's position and the ruled lines with it: a @s1823 text (A-2) fits four
-    // 18 px lines about 27 px apart where three normal ones fit.
+    // Message scale from its @sNNMM tag (NN = font size; 22 is normal). The original keeps the text's
+    // top where it always is and scales the line pitch and ruled lines: @s1823 (A-2) fits four 18 px
+    // lines about 27 px apart; @s5050 puts one large line right under the name.
     private float _aSizeScale = 1f;
     private float APitch => ALinePitch * _aSizeScale;
 
@@ -600,7 +600,7 @@ public partial class ScenePlayer
         _messageText.AddThemeConstantOverride("line_spacing",
             Math.Max(0, (int)Math.Round(APitch * TextScale) - (int)font.GetHeight(size)));
         _messageText.Scale = new Vector2(condense, 1f);
-        _messageText.Position = new Vector2(_messageText.Position.X, _window.Position.Y + ATextTop * _aSizeScale);
+        _messageText.Position = new Vector2(_messageText.Position.X, _window.Position.Y + ATextTop);
         Trace($"## A-series text: condensed {condense:0.00}, longest line {longest:0} px" +
             (_aSizeScale != 1f ? $", size {size} every {APitch:0.#} px (@s)" : ""));
         _messageText.Size = new Vector2(ATextWidth / condense + 2, _messageText.Size.Y);
@@ -869,7 +869,7 @@ public partial class ScenePlayer
             // One ruled line per message line, like the original (it used to be always three).
             // With @s the ruled lines follow the message's line pitch (and there can be more than three).
             int lines = Math.Clamp(_messageText.Text.TrimEnd('\n').Split('\n').Length, 1, _aSizeScale < 1f ? ARuleMax : ARuleOffsets.Length);
-            float first = ARuleOffsets[0] - (ATextTop + ALineFirstRule) + (ATextTop + ALineFirstRule) * _aSizeScale;
+            float first = ATextTop + ALineFirstRule * _aSizeScale;
             for (int i = 0; i < _aRules.GetChildCount(); i++)
             {
                 var rule = (Control)_aRules.GetChild(i);
