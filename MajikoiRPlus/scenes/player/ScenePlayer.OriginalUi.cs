@@ -1274,6 +1274,26 @@ public partial class ScenePlayer
         _backlog.Add(new LogEntry("", lines.ToString(), "") { Choice = true, Color = OgChoiceColor });
     }
 
+    // S y serie A: la opción elegida en el backlog como en el original (【選択肢】, las opciones en amarillo y la
+    // elegida con ">").
+    private void RecordAChoice(List<string> options, int picked)
+    {
+        var lines = new System.Text.StringBuilder();
+        for (int i = 0; i < options.Count; i++)
+        {
+            if (options[i].Length > 0)
+            {
+                lines.Append(lines.Length > 0 ? "\n" : "").Append(i == picked ? ">" : " ").Append(options[i]);
+            }
+        }
+
+        _backlog.Add(new LogEntry("選択肢", lines.ToString(), "") { Choice = true, Color = OgChoiceColor });
+        if (_backlog.Count > 500)
+        {
+            _backlog.RemoveAt(0);
+        }
+    }
+
     private bool _ogUiDumped;
 
     private void DumpOriginalUi()
