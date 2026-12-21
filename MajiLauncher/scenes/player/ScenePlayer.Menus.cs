@@ -2029,12 +2029,15 @@ public partial class ScenePlayer
     // A-series save slot like the original (SE): number on the tab, thumbnail
     // right next to it, the line in large message font and the date on the right in yellow;
     // empty ones show « NO DATA » centred in red.
+    // Horizontal centre of the number box (measured on A-3).
+    private const float SlotNumberCenter = 12.5f;
+
     private void DrawASlot(Control menu, int slot, SaveData? data, Vector2 position)
     {
         // The number uses the same digit images as the quick bar; AUTO slots get "AUTO" above it.
         bool auto = IsAutoSlot(slot);
         string digits = (auto ? slot - 99 : slot + 1).ToString();
-        float digitX = position.X + 17 - (digits.Length - 1) * 4.5f;
+        float digitX = position.X + SlotNumberCenter - (digits.Length - 1) * 4.5f;
         float digitY = position.Y + (auto ? 31 : 24);
         foreach (char digit in digits)
         {
@@ -2045,7 +2048,7 @@ public partial class ScenePlayer
 
         if (auto)
         {
-            UiPicture(menu, UiAnim(78), position + new Vector2(17, 16));
+            UiPicture(menu, UiAnim(78), position + new Vector2(SlotNumberCenter, 16));
         }
 
         if (data == null)
