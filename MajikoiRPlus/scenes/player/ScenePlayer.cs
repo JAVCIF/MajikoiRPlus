@@ -2393,11 +2393,7 @@ public partial class ScenePlayer : Control, INexasHost
         StartTyping();
         _nameText.Text = _speaker;
         _nameText.Visible = _speaker.Length > 0;
-        if (PlusEnglish)
-        {
-            FitPlusEnglish();
-        }
-        else if (AStyleText)
+        if (AStyleText)
         {
             FitAStyleLines();
         }
