@@ -1421,6 +1421,7 @@ public partial class ScenePlayer
     private Control _quickBar = null!;
     private int _quickScroll;
     private bool _quickLocked;
+    private bool _quickStale = true;
 
     private void BuildQuickBar()
     {
@@ -1456,14 +1457,15 @@ public partial class ScenePlayer
             _quickLocked = !_quickLocked;
             RefreshQuickBar();
         }, alternate: _quickLocked ^ (_a1Game || _originalGame)); // like the button bar, orange = pinned in the A series
-        int newest = NewestSlot(0, QuickNormalSlots);
+        int newest = NewestSlot();
+        string? folder = OriginalSaveFolder();
         for (int i = 0; i < 10; i++)
         {
             int slot = QuickSlot(_quickScroll + i);
             bool ogAuto = slot >= QuickAutoFirst;
             object[] row = ButtonRow(15 + i);
             var at = new Vector2((int)row[0], (int)row[1]);
-            bool used = ReadSlot(slot) != null;
+            bool used = SlotUsed(slot, folder);
             var cell = new Control { Position = at, Size = new Vector2(30, 50), MouseFilter = MouseFilterEnum.Stop };
             _quickBar.AddChild(cell);
 
@@ -1483,7 +1485,7 @@ public partial class ScenePlayer
 
             var number = new Control { MouseFilter = MouseFilterEnum.Ignore };
             cell.AddChild(number);
-            string digits = (ogAuto ? slot - QuickAutoFirst + 1 : slot + 1).ToString();
+            string digits = SlotNumber(slot).ToString();
             float x = 15 - (digits.Length - 1) * 4.5f;
             foreach (char digit in digits)
             {
@@ -1549,11 +1551,11 @@ public partial class ScenePlayer
     }
 
     // Saves the quick bar walks through: the game's normal ones, then its AUTO ones.
-    private int QuickNormalSlots => _originalGame ? OgNormalSlots : 100;
+    private int QuickNormalSlots => ManualSlotCount();
     private int QuickAutoFirst => _originalGame ? OgAutoFirst : AutoFirst;
     private int QuickAutoSlots => _originalGame ? OgAutoSlots : AAutoSlots;
 
-    private int QuickSlot(int index) => index < QuickNormalSlots ? index : QuickAutoFirst + index - QuickNormalSlots;
+    private int QuickSlot(int index) => index < QuickNormalSlots ? ManualSlot(index) : QuickAutoFirst + index - QuickNormalSlots;
 
     private readonly Dictionary<bool, AtlasTexture?> _quickBoxes = new();
 
@@ -1645,34 +1647,21 @@ public partial class ScenePlayer
         _quickInfo = null;
     }
 
-    private static int NewestSlot(int first, int end)
-    {
-        int newest = -1;
-        ulong time = 0;
-        for (int slot = first; slot < end; slot++)
-        {
-            string path = SlotPath(slot, "json");
-            if (FileAccess.FileExists(path))
-            {
-                ulong modified = FileAccess.GetModifiedTime(path);
-                if (modified >= time)
-                {
-                    time = modified;
-                    newest = slot;
-                }
-            }
-        }
-
-        return newest;
-    }
-
     private void UpdateQuickBar(double delta)
     {
         bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen;
         _quickBar.Visible = inGame && !_windowHidden && QuickSaveBarEnabled;
         if (!inGame)
         {
+            _quickStale = true;
             return;
+        }
+
+        if (_quickStale)
+        {
+            _quickStale = false;
+            HideQuickInfo();
+            RefreshQuickBar();
         }
 
         Vector2 mouse = _stage.GetLocalMousePosition();
@@ -1926,7 +1915,7 @@ public partial class ScenePlayer
             RowButton(tabs, 56 + i, Vector2.Zero, () =>
             {
                 _saveTab = tab;
-                _saveScroll = Math.Min(tab < 4 ? tab * 25 : 100, SaveListTotal - 10);
+                _saveScroll = Math.Min(tab < 4 ? tab * 25 : ManualSlotCount(), SaveListTotal - 10);
                 OpenSaveLoad(save, onClosed);
             }, alternate: false);
         }
@@ -1954,14 +1943,16 @@ public partial class ScenePlayer
             OpenSaveLoad(save, onClosed);
         }, alternate: !_renameMode);
 
-        // One list like the original (1-100, then the AUTO slots) scrolled row by row with the wheel, the
-        // arrows or by dragging the bar; the tabs only jump to the start of each block.
+        // One list like the original (the normal saves, which grow as they fill up, then the AUTO slots) scrolled
+        // row by row with the wheel, the arrows or by dragging the bar; the tabs only jump to the start of each block.
+        int manual = ManualSlotCount();
         int maxTop = SaveListTotal - 10;
         _saveScroll = Math.Clamp(_saveScroll, 0, maxTop);
-        _saveTab = _saveScroll >= 100 ? 4 : _saveScroll / 25;
+        _saveTab = _saveScroll >= manual ? 4 : Math.Min(3, _saveScroll / 25);
         for (int row = 0; row < 10; row++)
         {
-            int slot = _saveScroll + row;
+            int index = _saveScroll + row;
+            int slot = index < manual ? ManualSlot(index) : 100 + index - manual;
             AddSaveRow(menu, save, slot, new Vector2(SaveRowX, 45 + row * 49), onClosed);
         }
 
@@ -1977,15 +1968,14 @@ public partial class ScenePlayer
     // they can't be saved over or deleted, and they show red in the save menu.
     private int AAutoSlots => _a1Game ? 20 : 10;
 
-    // Slots in the save/load list: 100 normal ones, then the AUTO slots (slots 100+).
-    private int SaveListTotal => 100 + AAutoSlots;
+    // Slots in the save/load list: the normal ones (ManualSlotCount grows as they fill up), then the AUTO slots.
+    private int SaveListTotal => ManualSlotCount() + AAutoSlots;
 
     // Move/delete/rename sit right above TITLE/EXIT/BACK (x 530/610/690), as in the original; the tab bar is at x 10.
     private static readonly Vector2 SlotToolOrigin = new(-10, 0);
 
     // Rows sit further left, as in the original, leaving a gap before the scroll column.
     private float SaveRowX => _a1Game || SStyleGame ? 4 : 15;
-    private static bool IsAutoSlot(int slot) => slot >= 100 && slot < 200;
 
     private void AddSaveRow(Control menu, bool save, int slot, Vector2 position, Action? onClosed)
     {
@@ -2068,7 +2058,7 @@ public partial class ScenePlayer
                     LoadedNotice(slot);
                 });
             }
-            else if (slot >= 100)
+            else if (IsAutoSlot(slot))
             {
                 // Like the original, loading an empty slot shows a notice instead of doing nothing.
                 Notice("AUTO %d番にはセーブされていません", NoticeKind.Error, SlotNumber(slot));
@@ -2109,7 +2099,7 @@ public partial class ScenePlayer
 
     private void DrawSlotDefault(Control menu, int slot, SaveData? data, Vector2 position)
     {
-        string number = slot >= 100 ? $"AUTO {slot - 99:00}" : $"No.{slot + 1:000}";
+        string number = IsAutoSlot(slot) ? $"AUTO {SlotNumber(slot):00}" : $"No.{SlotNumber(slot):000}";
         UiLabel(menu, number, position + new Vector2(14, 16), 14);
         Image? thumbnail = data != null ? SlotThumbnail(slot) : null;
         Vector2 thumbAt = position + new Vector2(110, 7);
@@ -2147,7 +2137,7 @@ public partial class ScenePlayer
     {
         // The number uses the same digit images as the quick bar; AUTO slots get "AUTO" above it.
         bool auto = IsAutoSlot(slot);
-        string digits = (auto ? slot - 99 : slot + 1).ToString();
+        string digits = SlotNumber(slot).ToString();
         float digitX = position.X + SlotNumberCenter - (digits.Length - 1) * 4.5f;
         float digitY = position.Y + (auto ? 31 : 24);
         foreach (char digit in digits)
@@ -2161,7 +2151,6 @@ public partial class ScenePlayer
         {
             UiPicture(menu, UiAnim(78), position + new Vector2(SlotNumberCenter, 16));
         }
-
         if (data == null)
         {
             Label empty = SlotText(menu, "«  NO  DATA  »", position + new Vector2(36, 9), 19,

@@ -705,7 +705,6 @@ public partial class ScenePlayer
 
 public partial class ScenePlayer
 {
-    private const int OgNormalSlots = OgAutosaveFirst;
     private const int OgAutoFirst = OgAutosaveFirst;
     private const int OgAutoSlots = OgAutosaveCount;
     private int _ogSaveScroll;
@@ -713,12 +712,11 @@ public partial class ScenePlayer
     private bool _ogMoveMode;
     private int _ogMoveFrom = -1;
 
-    private static int OgListSlot(int index) => index < OgNormalSlots ? index : OgAutoFirst + index - OgNormalSlots;
-
     private void OpenOriginalSaveLoad(bool save, Action? onClosed)
     {
         Control menu = OpenMenu(onClosed);
-        int total = OgNormalSlots + OgAutoSlots;
+        int manual = ManualSlotCount();
+        int total = manual + OgAutoSlots;
         int maxScroll = total - 10;
         _ogSaveScroll = Math.Clamp(_ogSaveScroll, 0, maxScroll);
 
@@ -741,11 +739,11 @@ public partial class ScenePlayer
             }
 
             preview.Visible = false;
-            int newest = NewestSlot(0, OgNormalSlots);
+            int newest = NewestSlot();
             for (int i = 0; i < 10; i++)
             {
                 int index = _ogSaveScroll + i;
-                int slot = OgListSlot(index);
+                int slot = index < manual ? ManualSlot(index) : OgAutoFirst + index - manual;
                 object[] row = ButtonRow(15 + i);
                 AddOriginalSaveStrip(list, preview, save, slot, new Vector2((int)row[0], (int)row[1]), slot == newest, onClosed, Reopen);
             }
@@ -791,7 +789,7 @@ public partial class ScenePlayer
             return button;
         }
 
-        int[] jumps = { 0, 24, 49, 74, OgNormalSlots };
+        int[] jumps = { 0, 24, 49, 74, manual };
         for (int i = 0; i < jumps.Length; i++)
         {
             int to = Math.Min(jumps[i], maxScroll);
@@ -1017,7 +1015,7 @@ public partial class ScenePlayer
         Action? onClosed, Action reopen)
     {
         SaveData? data = ReadSlot(slot);
-        bool auto = slot >= OgAutoFirst;
+        bool auto = IsAutoSlot(slot);
         TextureRect strip = UiButton(list, SystemInt(203, 42), at, () =>
         {
             if (_ogMoveMode)
@@ -1094,7 +1092,7 @@ public partial class ScenePlayer
             }
         }
 
-        int number = auto ? slot - OgAutoFirst + 1 : slot + 1;
+        int number = SlotNumber(slot);
         int digitBase = auto ? 54 : 44;
         string digits = number.ToString();
         float y = at.Y + 25;
@@ -1104,11 +1102,12 @@ public partial class ScenePlayer
         }
         else
         {
-            float x = at.X + 19 - (digits.Length - 1) * 9;
+            int width = digits.Length == 2 ? 9 : 7;
+            float x = digits.Length == 2 ? at.X + 10 : at.X + 14 - (digits.Length - 1) * width / 2f;
             foreach (char digit in digits)
             {
                 UiPicture(list, digitBase + (digit - '0'), new Vector2(x, y));
-                x += 9;
+                x += width;
             }
         }
 

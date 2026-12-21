@@ -493,26 +493,7 @@ public partial class ScenePlayer
             return;
         }
 
-        // No separate quick slots: it goes to the first free normal save or, if all are taken, the oldest
-        // (with confirmation).
-        int slot = -1;
-        DateTime oldest = DateTime.MaxValue;
-        for (int s = 0; s < QuickNormalSlots; s++)
-        {
-            if (ReadSlot(s) == null)
-            {
-                slot = s;
-                break;
-            }
-
-            DateTime modified = AutoSlotTime(s);
-            if (modified < oldest)
-            {
-                oldest = modified;
-                slot = s;
-            }
-        }
-
+        int slot = FirstFreeSlot();
         Image? thumbnail = TakeThumbnail();
         Confirm(18, () =>
         {
@@ -523,11 +504,14 @@ public partial class ScenePlayer
 
     private void MobileQuickLoad()
     {
-        int newest = NewestSlot(0, QuickNormalSlots);
-        int newestAuto = NewestSlot(QuickAutoFirst, QuickAutoFirst + QuickAutoSlots);
-        if (newestAuto >= 0 && (newest < 0 || AutoSlotTime(newestAuto) > AutoSlotTime(newest)))
+        int newest = NewestSlot();
+        string? folder = OriginalSaveFolder();
+        for (int auto = QuickAutoFirst; auto < QuickAutoFirst + QuickAutoSlots; auto++)
         {
-            newest = newestAuto;
+            if (SlotUsed(auto, folder) && (newest < 0 || AutoSlotTime(auto) > AutoSlotTime(newest)))
+            {
+                newest = auto;
+            }
         }
 
         if (newest < 0 || ReadSlot(newest) is not SaveData data)

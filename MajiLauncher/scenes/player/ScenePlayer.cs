@@ -456,6 +456,7 @@ public partial class ScenePlayer : Control, INexasHost
             ImportAchievementProgress();
         }
 
+        MoveOldQuickSaves();
         BuildBars();
         _bgm.Bus = "BGM";
         _voice.Bus = "Voice";
@@ -878,7 +879,7 @@ public partial class ScenePlayer : Control, INexasHost
                 // otherwise by ScreenText.
                 // In the original Majikoi the first argument is the speaking character (476 = the system
                 // one, "Skip the prologue?"), not a message kind: there it always goes in the box.
-                _messageKind = AStyleText || _originalGame ? 0 : _a4Game || _seEngine ? (!_messageBegun ? 112 : 0) : Int(a, 0);
+                _messageKind = AStyleText || _originalGame || _messageBegun ? 0 : 112;
                 ShowMessage(Int(a, 1), Str(a, 3), AStyleText && !_messageBegun ? FreeTextMode : 0);
                 _messageKind = 0;
                 _waitingClick = true;
