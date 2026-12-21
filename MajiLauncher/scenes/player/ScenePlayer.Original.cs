@@ -450,7 +450,10 @@ public partial class ScenePlayer
                 AddChoice(Int(a, 0), Str(a, 1));
                 return BuiltinResult.Continue;
             case 169:
-                return ShowChoices();
+                // Normal ones are og_169(0, 0, 0, 1): the 1 matches that of normal S/A choices, one place earlier.
+                // With a time limit the time is expected one place later (0 there and the time fifth);
+                // without an original script using it this is inferred from S, hence only when the fifth is > 1.
+                return ShowChoices(a.Count > 4 && Int(a, 3) == 0 && Int(a, 4) > 1 ? Int(a, 4) : 0);
 
             case 362:
                 return CallS(vm, Builtins.JumpScript, a);
