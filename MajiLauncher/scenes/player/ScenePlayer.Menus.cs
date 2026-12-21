@@ -30,6 +30,8 @@ public partial class ScenePlayer
         public string Language { get; set; } = "";
 
         public string MessageFontName { get; set; } = "";
+
+        public string MessageFontNameJa { get; set; } = "";
     }
 
     private static bool _originalGame;

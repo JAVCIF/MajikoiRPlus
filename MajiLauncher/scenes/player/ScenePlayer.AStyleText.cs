@@ -825,9 +825,7 @@ public partial class ScenePlayer
     // Font name between the "Font Type" arrows (MESSAGE tab), where the size buttons used to be.
     private void AddFontNameRowA(Control page, Action refresh)
     {
-        string name = UseGrisaia ? ChosenFontName
-            : _game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0].Length > 163 &&
-              _game.SystemTable.Rows[0][163] is string own && own.Length > 0 ? own : "MS Gothic";
+        string name = CanPickFont ? ChosenFontName : UseGrisaia ? GrisaiaName : JapaneseDefaultName;
         var label = new Label
         {
             Text = name,

@@ -6,28 +6,44 @@ using MajiRemake.Game;
 
 namespace MajiRemake.Player;
 
-// Message font for English and Spanish (A series and S). Like the original, "Font Type" opens a window
-// listing the installed fonts; the arrows step to the previous/next one without opening it. The
-// Japanese original lists only Shift-JIS fonts; here, in English and Spanish, the list holds the fonts
-// that are NOT Japanese, plus GrisaiaCustom (built around Japanese, kept for compatibility), which is
-// the default. Japanese is unchanged.
+// Message font (A series and S). Like the original, "Font Type" opens a window listing the available
+// fonts, and the arrows step to the previous/next one without opening it.
+// - Japanese: like the original, only Japanese (Shift-JIS) fonts; the game's own font by default.
+// - English and Spanish: the fonts that are NOT Japanese, plus GrisaiaCustom (built around Japanese,
+//   kept for compatibility), which is the default.
+// Besides the installed fonts, the .ttf/.otf/.ttc files in a "fonts" folder are read (next to the
+// game's .pac files, next to the executable, or in user://fonts). On Android that is how to use your
+// own fonts, since the system ships very few and does not let you install more. Each language keeps
+// its own choice.
 public partial class ScenePlayer
 {
     private const string GrisaiaName = "GrisaiaCustom";
     private static List<string>? _latinFonts;
+    private static List<string>? _japaneseFonts;
+    private static readonly Dictionary<string, string> FolderFonts = new(StringComparer.OrdinalIgnoreCase);
     private Font? _userFont;
     private string _userFontName = "";
 
-    private bool CanPickFont => UseGrisaia && AStyleText;
+    private bool CanPickFont => AStyleText;
 
-    private string ChosenFontName => CanPickFont && _system.MessageFontName.Length > 0 ? _system.MessageFontName : GrisaiaName;
+    private bool JapaneseFonts => !UseGrisaia;
+
+    private string JapaneseDefaultName =>
+        _game?.SystemTable?.Rows.Count > 0 && _game.SystemTable.Rows[0].Length > 163 &&
+        _game.SystemTable.Rows[0][163] is string own && own.Length > 0 ? own : "MS Gothic";
+
+    private string DefaultFontName => JapaneseFonts ? JapaneseDefaultName : GrisaiaName;
+
+    private string StoredFontName => JapaneseFonts ? _system.MessageFontNameJa : _system.MessageFontName;
+
+    private string ChosenFontName => CanPickFont && StoredFontName.Length > 0 ? StoredFontName : DefaultFontName;
 
     private Font? UserFont
     {
         get
         {
             string name = ChosenFontName;
-            if (!CanPickFont || name == GrisaiaName)
+            if (!CanPickFont || name == DefaultFontName)
             {
                 return null;
             }
@@ -39,7 +55,7 @@ public partial class ScenePlayer
 
             _userFont = PickerFont(name);
             _userFontName = name;
-            Trace($"## message font: {name} (system)");
+            Trace($"## message font: {name}");
             return _userFont;
         }
     }
@@ -51,9 +67,28 @@ public partial class ScenePlayer
             return grisaia;
         }
 
-        var font = new SystemFont { FontNames = new[] { name }, Antialiasing = TextServer.FontAntialiasing.Gray };
+        if (JapaneseFonts && name == JapaneseDefaultName)
+        {
+            return _font;
+        }
+
+        Font font;
+        if (FolderFonts.TryGetValue(name, out string? path))
+        {
+            var file = new FontFile { Antialiasing = TextServer.FontAntialiasing.Gray };
+            font = file.LoadDynamicFont(path) == Error.Ok ? file : _font;
+            if (font != file)
+            {
+                return font;
+            }
+        }
+        else
+        {
+            font = new SystemFont { FontNames = new[] { name }, Antialiasing = TextServer.FontAntialiasing.Gray };
+        }
+
         var fallbacks = new Godot.Collections.Array<Font>();
-        if (GrisaiaFont is Font backup)
+        if (!JapaneseFonts && GrisaiaFont is Font backup)
         {
             fallbacks.Add(backup);
         }
@@ -63,31 +98,68 @@ public partial class ScenePlayer
         return font;
     }
 
-    private static List<string> LatinFonts()
+    private IEnumerable<string> FontFolders()
     {
-        if (_latinFonts != null)
+        if (_game?.Files.GameDirectory is string game && game.Length > 0)
         {
-            return _latinFonts;
+            yield return System.IO.Path.Combine(game, "fonts");
         }
 
-        var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        yield return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(OS.GetExecutablePath()) ?? "", "fonts");
+        yield return ProjectSettings.GlobalizePath("user://fonts");
+    }
+
+    private List<string> FontList()
+    {
+        if ((JapaneseFonts ? _japaneseFonts : _latinFonts) is List<string> cached)
+        {
+            return cached;
+        }
+
+        var latin = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        var japanese = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string name in OS.GetSystemFonts())
         {
-            if (name.Length == 0 || name.StartsWith('@') || name == GrisaiaName || names.Contains(name))
+            if (name.Length == 0 || name.StartsWith('@') || name == GrisaiaName)
             {
                 continue;
             }
 
             string path = OS.GetSystemFontPath(name);
-            if (path.Length > 0 && !IsJapaneseFont(path))
+            if (path.Length > 0)
             {
-                names.Add(name);
+                (IsJapaneseFont(path) ? japanese : latin).Add(name);
+            }
+        }
+
+        foreach (string folder in FontFolders())
+        {
+            if (!Directory.Exists(folder))
+            {
+                continue;
+            }
+
+            foreach (string path in Directory.EnumerateFiles(folder))
+            {
+                string extension = System.IO.Path.GetExtension(path).ToLowerInvariant();
+                string name = System.IO.Path.GetFileNameWithoutExtension(path);
+                if (extension is not (".ttf" or ".otf" or ".ttc") || name == GrisaiaName || FolderFonts.ContainsKey(name))
+                {
+                    continue;
+                }
+
+                FolderFonts[name] = path;
+                (IsJapaneseFont(path) ? japanese : latin).Add(name);
             }
         }
 
         _latinFonts = new List<string> { GrisaiaName };
-        _latinFonts.AddRange(names);
-        return _latinFonts;
+        _latinFonts.AddRange(latin);
+        _japaneseFonts = new List<string> { JapaneseDefaultName };
+        japanese.Remove(JapaneseDefaultName);
+        _japaneseFonts.AddRange(japanese);
+        Trace($"## fonts: {_latinFonts.Count} latin, {_japaneseFonts.Count} japanese, {FolderFonts.Count} from folders");
+        return JapaneseFonts ? _japaneseFonts : _latinFonts;
     }
 
     // Japanese = the OS/2 table flags the JIS code page (bit 17 of ulCodePageRange1), which is
@@ -145,7 +217,16 @@ public partial class ScenePlayer
 
     private void SetMessageFont(string name, Action refresh)
     {
-        _system.MessageFontName = name == GrisaiaName ? "" : name;
+        string stored = name == DefaultFontName ? "" : name;
+        if (JapaneseFonts)
+        {
+            _system.MessageFontNameJa = stored;
+        }
+        else
+        {
+            _system.MessageFontName = stored;
+        }
+
         MarkSystemDirty();
         _userFont = null;
         _aFonts.Clear();
@@ -155,7 +236,7 @@ public partial class ScenePlayer
 
     private void StepMessageFont(int step, Action refresh)
     {
-        List<string> fonts = LatinFonts();
+        List<string> fonts = FontList();
         int at = Math.Max(0, fonts.IndexOf(ChosenFontName));
         SetMessageFont(fonts[(at + step + fonts.Count) % fonts.Count], refresh);
     }
@@ -166,7 +247,7 @@ public partial class ScenePlayer
         control.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
         control.GuiInput += @event =>
         {
-            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } or InputEventScreenTouch { Pressed: true })
             {
                 control.AcceptEvent();
                 action();
@@ -184,15 +265,17 @@ public partial class ScenePlayer
             return;
         }
 
-        bool spanish = _system.Language == LanguagePacks.Spanish;
-        List<string> fonts = LatinFonts();
+        string language = _system.Language;
+        string Text(string ja, string en, string es) =>
+            language == LanguagePacks.Spanish ? es : language == LanguagePacks.English ? en : ja;
+        List<string> fonts = FontList();
         string selected = ChosenFontName;
         var window = new Window
         {
-            Title = spanish ? "Selección de fuente" : "Font selection",
+            Title = Text("フォント選択", "Font selection", "Selección de fuente"),
             Size = new Vector2I(460, 620),
             MinSize = new Vector2I(320, 320),
-            ForceNative = true,
+            ForceNative = !_mobile,
             Transient = true,
             Exclusive = true,
         };
@@ -216,7 +299,7 @@ public partial class ScenePlayer
         margin.AddChild(column);
 
         Font uiFont = ConfigFont;
-        var search = new LineEdit { PlaceholderText = spanish ? "Buscar…" : "Search…", ClearButtonEnabled = true };
+        var search = new LineEdit { PlaceholderText = Text("検索…", "Search…", "Buscar…"), ClearButtonEnabled = true };
         search.AddThemeFontOverride("font", uiFont);
         search.AddThemeFontSizeOverride("font_size", 15);
         column.AddChild(search);
@@ -242,9 +325,8 @@ public partial class ScenePlayer
         }
 
         var group = new ButtonGroup();
-        var normal = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0), ContentMarginLeft = 8, ContentMarginTop = 2, ContentMarginBottom = 2 };
-        var hover = new StyleBoxFlat { BgColor = new Color(0.9f, 0.93f, 0.98f), ContentMarginLeft = 8, ContentMarginTop = 2, ContentMarginBottom = 2 };
-        var chosen = new StyleBoxFlat { BgColor = new Color(0.78f, 0.86f, 0.98f), ContentMarginLeft = 8, ContentMarginTop = 2, ContentMarginBottom = 2 };
+        StyleBoxFlat Row(Color color) => new() { BgColor = color, ContentMarginLeft = 8, ContentMarginTop = 2, ContentMarginBottom = 2 };
+        StyleBoxFlat normal = Row(new Color(1, 1, 1, 0)), hover = Row(new Color(0.9f, 0.93f, 0.98f)), chosen = Row(new Color(0.78f, 0.86f, 0.98f));
         var buttons = new List<Button>();
         Button? current = null;
         foreach (string name in fonts)
@@ -303,7 +385,7 @@ public partial class ScenePlayer
         column.AddChild(bottom);
         var note = new Label
         {
-            Text = spanish ? "※Algunas fuentes pueden no verse bien" : "※Some fonts may not display correctly",
+            Text = Text("※フォントによっては正常に表示されない場合があります", "※Some fonts may not display correctly", "※Algunas fuentes pueden no verse bien"),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
@@ -311,8 +393,8 @@ public partial class ScenePlayer
         note.AddThemeFontSizeOverride("font_size", 12);
         note.AddThemeColorOverride("font_color", new Color(0.3f, 0.3f, 0.35f));
         bottom.AddChild(note);
-        var ok = new Button { Text = spanish ? "Aceptar" : "OK", CustomMinimumSize = new Vector2(90, 30) };
-        var cancel = new Button { Text = spanish ? "Cancelar" : "Cancel", CustomMinimumSize = new Vector2(90, 30) };
+        var ok = new Button { Text = Text("決定", "OK", "Aceptar"), CustomMinimumSize = new Vector2(90, 30) };
+        var cancel = new Button { Text = Text("キャンセル", "Cancel", "Cancelar"), CustomMinimumSize = new Vector2(90, 30) };
         foreach (Button button in new[] { ok, cancel })
         {
             button.AddThemeFontOverride("font", uiFont);
@@ -340,9 +422,22 @@ public partial class ScenePlayer
 
         AddChild(window);
         Window main = GetWindow();
-        window.Position = main.Position + (main.Size - window.Size) / 2;
+        if (_mobile)
+        {
+            window.Size = main.Size * 9 / 10;
+            window.Position = (main.Size - window.Size) / 2;
+        }
+        else
+        {
+            window.Position = main.Position + (main.Size - window.Size) / 2;
+        }
+
         window.Show();
-        search.GrabFocus();
+        if (!_mobile)
+        {
+            search.GrabFocus();
+        }
+
         if (current != null)
         {
             Callable.From(() => scroll.EnsureControlVisible(current)).CallDeferred();
