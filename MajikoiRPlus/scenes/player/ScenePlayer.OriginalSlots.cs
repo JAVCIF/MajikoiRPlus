@@ -445,6 +445,57 @@ public partial class ScenePlayer
         return Image.CreateFromData(OgThumbWidth, OgThumbHeight, false, Image.Format.Rgba8, pixels);
     }
 
+    // Fork: Steam guarda en una elección con el punto de control justo antes de og_169 (mostrar opciones),
+    // después de los og_168 que las registran. Si se reanuda ahí, og_169 sale sin opciones y el juego se
+    // queda parado; se retrocede hasta el primer og_168 del bloque para volver a registrarlas.
+    private static int BackToChoiceStart(NexasScript script, int ip)
+    {
+        int[] code = script.Code;
+        int count = code.Length / 2;
+        int next = ip;
+        while (next < count && code[next * 2] != 7)
+        {
+            next++;
+        }
+
+        if (next >= count || code[next * 2 + 1] != 169)
+        {
+            return ip;
+        }
+
+        int start = ip;
+        for (int i = ip - 1; i >= 0; i--)
+        {
+            if (code[i * 2] != 7)
+            {
+                continue;
+            }
+
+            if (code[i * 2 + 1] != 168)
+            {
+                break;
+            }
+
+            start = i;
+        }
+
+        if (start == ip)
+        {
+            return ip;
+        }
+
+        for (int i = start - 1; i >= 0; i--)
+        {
+            int op = code[i * 2];
+            if (op is 7 or 29 or 62 or 63 or 64 or 65)
+            {
+                return i + 1;
+            }
+        }
+
+        return start;
+    }
+
     private static int FindCheckpoint(NexasScript script, int checkpoint)
     {
         int[] code = script.Code;
@@ -556,6 +607,8 @@ public partial class ScenePlayer
             IncompatibleOriginalSave();
             return;
         }
+
+        ip = BackToChoiceStart(script, ip);
 
         CloseAllMenus();
         SetAutoMode(false);
