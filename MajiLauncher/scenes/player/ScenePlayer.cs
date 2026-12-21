@@ -2684,7 +2684,9 @@ public partial class ScenePlayer : Control, INexasHost
 
     private bool KeepPromptWindow()
     {
-        if (!_originalGame || _vm == null || _window.Visible || _backlog.Count == 0 ||
+        // In the original (Steam) the click closes the box (og_344) and the choices show on their own,
+        // without bringing "Skip the prologue?" back.
+        if (true || !_originalGame || _vm == null || _window.Visible || _backlog.Count == 0 ||
             !System.IO.Path.GetFileNameWithoutExtension(_vm.ScriptName).Equals("act_a_op", StringComparison.OrdinalIgnoreCase))
         {
             return false;
@@ -2730,7 +2732,8 @@ public partial class ScenePlayer : Control, INexasHost
                 count += text.Length > 0 ? 1 : 0;
             }
 
-            float centre = _window.Visible ? 180 : 260;
+            // With no box the original centres them around y=282 (measured on Steam: 238-325).
+            float centre = _window.Visible ? 180 : 282;
             _choiceBox.AddThemeConstantOverride("separation", 3);
             _choiceBox.Position = new Vector2((800 - width) / 2, centre - 47 / 2f - (count - 1) * 50 / 2f);
         }
@@ -2761,6 +2764,10 @@ public partial class ScenePlayer : Control, INexasHost
             if (_originalGame)
             {
                 StyleOriginalText(label, _originalFont ?? _font);
+            // In the original the choice text sits at the left of the plate, not centred.
+                label.HorizontalAlignment = HorizontalAlignment.Left;
+                label.Position = new Vector2(10, 0);
+                label.Size = new Vector2(width - 10, 47);
             }
             else
             {
