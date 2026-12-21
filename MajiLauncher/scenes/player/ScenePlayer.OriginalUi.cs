@@ -457,25 +457,18 @@ public partial class ScenePlayer
             }
         }
 
-        var scrollBar = new Control { Position = new Vector2(770, OriginalViewTop), MouseFilter = MouseFilterEnum.Ignore };
-        menu.AddChild(scrollBar);
-        UiPicture(scrollBar, 26, Vector2.Zero);
-        var thumb = new ColorRect
-        {
-            Color = new Color(0.62f, 0.86f, 0.8f, 0.9f),
-            Size = new Vector2(20, Math.Max(20, OriginalViewHeight * OriginalViewHeight / sheetHeight)),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        scrollBar.AddChild(thumb);
-
+        // Original scroll bar (rail, thumb and arrows), the same as the backlog and the save menu.
+        Action syncBar = () => { };
         void Scroll(float to)
         {
             _ogConfigScroll = Mathf.Clamp(to, 0, maxScroll);
             sheet.Position = new Vector2(0, -_ogConfigScroll);
-            float travel = OriginalViewHeight - thumb.Size.Y;
-            thumb.Position = new Vector2(5, maxScroll > 0 ? travel * _ogConfigScroll / maxScroll : 0);
+            syncBar();
         }
 
+        syncBar = AddOgScrollRail(menu, OriginalViewHeight / Math.Max(1, sheetHeight),
+            () => maxScroll > 0 ? _ogConfigScroll / maxScroll : 0,
+            f => Scroll(maxScroll * f), step => Scroll(_ogConfigScroll + step * 60));
         Scroll(_ogConfigScroll);
         view.GuiInput += @event =>
         {
@@ -484,21 +477,6 @@ public partial class ScenePlayer
             {
                 view.AcceptEvent();
                 Scroll(_ogConfigScroll + (wheel.ButtonIndex == MouseButton.WheelUp ? -60 : 60));
-            }
-        };
-        scrollBar.MouseFilter = MouseFilterEnum.Pass;
-        scrollBar.Size = new Vector2(30, OriginalViewHeight);
-        scrollBar.GuiInput += @event =>
-        {
-            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
-            {
-                scrollBar.AcceptEvent();
-                Scroll(maxScroll * Mathf.Clamp(click.Position.Y / OriginalViewHeight, 0, 1));
-            }
-            else if (@event is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } drag)
-            {
-                scrollBar.AcceptEvent();
-                Scroll(maxScroll * Mathf.Clamp(drag.Position.Y / OriginalViewHeight, 0, 1));
             }
         };
 
@@ -819,9 +797,16 @@ public partial class ScenePlayer
     // paged by rows (the slots).
     private Action AddOgPagedScrollBar(Control menu, int total, int visible, Func<int> current, Action<int> scrollTo)
     {
+        int maxScroll = Math.Max(1, total - visible);
+        return AddOgScrollRail(menu, visible / (float)Math.Max(1, total), () => current() / (float)maxScroll,
+            f => scrollTo((int)Math.Round(maxScroll * f)), step => scrollTo(current() + step));
+    }
+
+    // The same bar for things that scroll by pixels (config). page = visible part (0-1).
+    private Action AddOgScrollRail(Control menu, float page, Func<float> current, Action<float> scrollTo, Action<int> step)
+    {
         const float trackTop = 38, trackBottom = 534, downArrowY = 538;
         const float trackHeight = trackBottom - trackTop;
-        int maxScroll = Math.Max(1, total - visible);
         var bar = new Control { Position = new Vector2(770, 0), Size = new Vector2(30, 600), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(bar);
         UiPicture(bar, SystemInt(180, 26), Vector2.Zero);
@@ -832,7 +817,7 @@ public partial class ScenePlayer
         int topPiece = SystemInt(181, 27), middlePiece = SystemInt(182, 28), bottomPiece = SystemInt(183, 29);
         float capTop = UiTexture(topPiece)?.Texture.GetHeight() ?? 10;
         float capBottom = UiTexture(bottomPiece)?.Texture.GetHeight() ?? 10;
-        float size = Mathf.Round(Math.Clamp(trackHeight * visible / Math.Max(1, total), capTop + capBottom + 10, trackHeight));
+        float size = Mathf.Round(Math.Clamp(trackHeight * page, capTop + capBottom + 10, trackHeight));
         UiPicture(thumb, topPiece, Vector2.Zero);
         TextureRect middle = UiPicture(thumb, middlePiece, new Vector2(0, capTop));
         middle.StretchMode = TextureRect.StretchModeEnum.Scale;
@@ -841,19 +826,22 @@ public partial class ScenePlayer
         thumb.Size = new Vector2(30, size);
         float travel = Math.Max(1, trackHeight - size);
 
-        UiButton(bar, SystemInt(184, 30), Vector2.Zero, () => scrollTo(current() - 1));
-        UiButton(bar, SystemInt(185, 31), new Vector2(0, downArrowY), () => scrollTo(current() + 1));
+        UiButton(bar, SystemInt(184, 30), Vector2.Zero, () => step(-1));
+        UiButton(bar, SystemInt(185, 31), new Vector2(0, downArrowY), () => step(1));
 
         void Sync()
         {
             if (IsInstanceValid(thumb))
             {
-                thumb.Position = new Vector2(0, trackTop + travel * Math.Clamp(current() / (float)maxScroll, 0, 1));
+                thumb.Position = new Vector2(0, trackTop + travel * Math.Clamp(current(), 0, 1));
             }
         }
 
-        void DragTo(float y, float grab) =>
-            scrollTo((int)Math.Round(maxScroll * Mathf.Clamp((y - grab - trackTop) / travel, 0, 1)));
+        void DragTo(float y, float grab)
+        {
+            scrollTo(Mathf.Clamp((y - grab - trackTop) / travel, 0, 1));
+            Sync();
+        }
 
         float grabOffset = 0;
         thumb.GuiInput += @event =>
@@ -906,7 +894,7 @@ public partial class ScenePlayer
 
     private void OgMonoText(Control parent, string text, Vector2 baseline)
     {
-        Font font = _originalFont ?? _font;
+        Font font = OgSteamFont;
         float half = Math.Max(1, font.GetStringSize("0", HorizontalAlignment.Left, -1, OgSlotFontSize).X);
         float scale = OgSlotCell / half;
         int cells = 0;
