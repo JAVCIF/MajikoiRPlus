@@ -3199,7 +3199,48 @@ public partial class ScenePlayer : Control, INexasHost
 
     // Fork: en el editor se usa res://debug_run; en la versión exportada, user://debug_run
     // (en Windows: %APPDATA%\Godot\app_userdata\Majikoi R+\debug_run).
-    private static string DebugDir => OS.HasFeature("editor") ? "res://debug_run" : "user://debug_run";
+    private static string DebugDir => OS.HasFeature("editor") ? "res://debug_run" : AndroidDebugDir ?? "user://debug_run";
+
+    // En Android los registros van a la carpeta de la app que se ve al conectar el teléfono al PC
+    // (Almacenamiento interno › Android › data › <paquete> › files › debug), con una carpeta por juego,
+    // para poder copiarlos sin adb. user:// es interno y solo se alcanza con adb.
+    private static string? _androidDebugDir;
+    private static bool _androidDebugDirChecked;
+
+    private static string? AndroidDebugDir
+    {
+        get
+        {
+            if (_androidDebugDirChecked)
+            {
+                return _androidDebugDir;
+            }
+
+            _androidDebugDirChecked = true;
+            if (!OS.HasFeature("android"))
+            {
+                return null;
+            }
+
+            // user:// es /data/user/0/<paquete>/files; Documents es /storage/emulated/0/Documents.
+            string internalDir = OS.GetUserDataDir().TrimEnd('/');
+            string package = internalDir.EndsWith("/files", StringComparison.Ordinal) ? internalDir[..^6].GetFile() : "";
+            string shared = OS.GetSystemDir(OS.SystemDir.Documents).TrimEnd('/').GetBaseDir();
+            if (package.Length == 0 || shared.Length == 0)
+            {
+                return null;
+            }
+
+            string dir = shared + "/Android/data/" + package + "/files/debug";
+            if (DirAccess.MakeDirRecursiveAbsolute(dir) != Error.Ok && !DirAccess.DirExistsAbsolute(dir))
+            {
+                return null;
+            }
+
+            _androidDebugDir = dir;
+            return dir;
+        }
+    }
 
     private const bool DebugCapture = false;
 
@@ -3291,7 +3332,10 @@ public partial class ScenePlayer : Control, INexasHost
         _trace?.Close();
         string key = TraceKey();
         bool again = !_tracedThisSession.Add(key);
-        _traceBase = DebugDir + "/trace_" + key;
+        // En Android, una carpeta por juego (debug/s/trace_s.txt, debug/a2/trace_a2.txt…).
+        string traceDir = AndroidDebugDir != null ? DebugDir + "/" + key : DebugDir;
+        DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(traceDir));
+        _traceBase = traceDir + "/trace_" + key;
         if (!again || !_traceSegments.TryGetValue(key, out _traceSegment))
         {
             _traceSegment = 1;
