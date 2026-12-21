@@ -957,7 +957,12 @@ public partial class ScenePlayer : Control, INexasHost
                 AddChoice(Int(a, 0), Str(a, 1));
                 return BuiltinResult.Continue;
             case Builtins.ChoiceShow:
-                return ShowChoices();
+                // El cuarto argumento es el tiempo límite en centésimas (S: "Responde con una de estas opciones", 525).
+                return ShowChoices(a.Count > 3 && !a[3].IsString ? a[3].Int : 0);
+            case Builtins.LayerLoadSpm when !_originalGame:
+                // S: el marco y la barra de tiempo de las opciones con tiempo límite (SelectMenuTimeLimit.spm).
+                ShowSpmLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
+                return BuiltinResult.Continue;
 
             case Builtins.JumpScript:
             case Builtins.JumpScriptB:
@@ -2786,8 +2791,11 @@ public partial class ScenePlayer : Control, INexasHost
 
     private static readonly Color PickedChoiceColor = new(1f, 0.92f, 0.3f);
 
-    private BuiltinResult ShowChoices()
+    private int _choiceTimerGeneration;
+
+    private BuiltinResult ShowChoices(int timeLimit = 0)
     {
+        int generation = ++_choiceTimerGeneration;
         AchievementChoice();
         RememberChoicePoint();
         SetSkipMode(false);
@@ -2822,7 +2830,7 @@ public partial class ScenePlayer : Control, INexasHost
             _choiceBox.AddThemeConstantOverride("separation", 3);
             _choiceBox.Position = new Vector2((800 - width) / 2, centre - 47 / 2f - (count - 1) * 50 / 2f);
         }
-        else if (_a1Game)
+        else if (_a1Game || timeLimit > 0)
         {
             // Fork: serie A como el original (medido en la A-2 suelta): placas del ancho de la opción más larga,
             // centradas en x y hacia y=282, con el texto a la izquierda.
@@ -2882,7 +2890,7 @@ public partial class ScenePlayer : Control, INexasHost
             else
             {
                 StyleText(label);
-                if (_a1Game)
+                if (_a1Game || timeLimit > 0)
                 {
                     label.HorizontalAlignment = HorizontalAlignment.Left;
                     label.Position = new Vector2(12, 0);
@@ -2948,6 +2956,28 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         _choiceBox.Visible = true;
+        if (timeLimit > 0)
+        {
+            // Opción con tiempo límite: si se acaba, el motor devuelve -2 (el script lo pasa a -1 y salta a su
+            // etiqueta de "no respondió").
+            GetTree().CreateTimer(timeLimit / 100.0).Timeout += () =>
+            {
+                if (generation != _choiceTimerGeneration || !_choiceBox.Visible)
+                {
+                    return;
+                }
+
+                _choiceBox.Visible = false;
+                if (keptWindow)
+                {
+                    CloseMessageWindow();
+                }
+
+                Trace("-- choice: time up");
+                _vm?.Resume(ScriptValue.Of(-2));
+            };
+        }
+
         return BuiltinResult.Wait;
     }
 
