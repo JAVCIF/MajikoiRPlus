@@ -197,8 +197,9 @@ public partial class ScenePlayer
         for (int i = 0; i < _game.Stands.Rows.Count; i++)
         {
             string face = _game.Stands.Rows[i].Length > 2 ? _game.Stands.Rows[i][2]?.ToString() ?? "" : "";
-            if (face.Equals(wanted, StringComparison.OrdinalIgnoreCase) ||
-                face.Equals(wanted + ".png", StringComparison.OrdinalIgnoreCase))
+            string bare = System.IO.Path.GetFileNameWithoutExtension(face);
+            if (bare.Equals(wanted, StringComparison.OrdinalIgnoreCase) ||
+                bare.Equals(tag.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
             {
                 Trace($"## @h{tag.Groups[1].Value}: face {i}");
                 return i;

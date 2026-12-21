@@ -196,6 +196,7 @@ public partial class ScenePlayer : Control, INexasHost
     private readonly List<string> _choices = new();
     private readonly HashSet<int> _unhandled = new();
     private int _messageArg0;
+    private bool _ogAppendNoName;
     private readonly List<string> _logLines = new();
 
     private string _speaker = "";
@@ -2400,12 +2401,14 @@ public partial class ScenePlayer : Control, INexasHost
         if (append)
         {
             raw = ContinuationEnd.Replace(_shownRaw, "") + raw;
-            if (_speaker.Length == 0)
+            if (_speaker.Length == 0 && !_ogAppendNoName)
             {
                 _speaker = _shownName;
                 _speakerKey = _shownNameKey;
             }
         }
+
+        _ogAppendNoName = false;
 
         _shownRaw = raw;
         string text = NexasScript.CleanText(raw);
