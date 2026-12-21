@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #71 (@sWWHH: ancho y alto por separado, posición medida contra el original)";
+    private const string ForkBuild = "2026-12-20 #72 (@sWWHH: texto con etiqueta 12 px más arriba, renglón a 24,6 × alto)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -594,10 +594,11 @@ public partial class ScenePlayer
 
     // Etiqueta @sWWHH del mensaje: WW = ancho de letra y HH = alto (22 es el normal). Medido contra el
     // original (capturas de @s1823 y @s5050 de A-2): la letra va a HH de alto y comprimida a WW de
-    // ancho, el interlineado sigue al ancho (≈27 px con 18), el texto con etiqueta empieza 14 px más
-    // arriba que el normal y el primer renglón queda 27 × HH/22 px por debajo.
+    // ancho, el interlineado sigue al ancho (≈27 px con 18), el texto con etiqueta empieza 12 px más
+    // arriba que el normal y el primer renglón queda 24,6 × HH/22 px por debajo (27 en el texto normal).
     private int _aTagW, _aTagH;
-    private const float ATaggedRaise = 14f;
+    private const float ATaggedRaise = 12f;
+    private const float ATaggedFirstRule = 24.6f;
     private bool ATagged => _aTagW > 0 && _aTagH > 0;
     private float AWidthScale => ATagged ? _aTagW / 22f : 1f;
     private float AHeightScale => ATagged ? _aTagH / 22f : 1f;
@@ -893,7 +894,7 @@ public partial class ScenePlayer
             // Fork: un renglón por cada línea del mensaje, como el original (antes siempre tres).
             // Con @s los renglones siguen el interlineado del mensaje (y pueden ser más de tres).
             int lines = Math.Clamp(_messageText.Text.TrimEnd('\n').Split('\n').Length, 1, APitch < ALinePitch ? ARuleMax : ARuleOffsets.Length);
-            float first = ATop + ALineFirstRule * AHeightScale;
+            float first = ATop + (ATagged ? ATaggedFirstRule : ALineFirstRule) * AHeightScale;
             for (int i = 0; i < _aRules.GetChildCount(); i++)
             {
                 var rule = (Control)_aRules.GetChild(i);
