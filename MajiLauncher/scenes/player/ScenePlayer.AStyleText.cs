@@ -32,6 +32,7 @@ public partial class ScenePlayer
     private static readonly Color ARuleDark = new(0.475f, 0.459f, 0.416f);
     private static readonly Regex FreeTextSize = new(@"^@s(\d{2})", RegexOptions.Compiled);
     private static readonly Regex BacklogSizeTag = new(@"@s(\d{2})\d{2}", RegexOptions.Compiled);
+    private static readonly Regex ASizeTag = new(@"@s(\d{2})(\d{2})", RegexOptions.Compiled);
 
     // ── Safe writes ── Write to a .tmp file and replace the original, keeping a .bak, so closing
     // the game mid-write cannot leave system.json or a slot corrupted.
@@ -578,32 +579,40 @@ public partial class ScenePlayer
         return string.Join('\n', lines);
     }
 
-    // Message scale from its @sNNMM tag (NN = font size; 22 is normal). The original keeps the text's
-    // top where it always is and scales the line pitch and ruled lines: @s1823 (A-2) fits four 18 px
-    // lines about 27 px apart; @s5050 puts one large line right under the name.
-    private float _aSizeScale = 1f;
-    private float APitch => ALinePitch * _aSizeScale;
+    // The message's @sWWHH tag: WW = glyph width and HH = height (22 is normal). Measured against the
+    // original (A-2 @s1823 and @s5050 screenshots): glyphs are HH tall and squeezed to WW wide, the line
+    // pitch follows the width (≈27 px at 18), tagged text starts 14 px higher than normal text and the
+    // first ruled line sits 27 × HH/22 px below it.
+    private int _aTagW, _aTagH;
+    private const float ATaggedRaise = 14f;
+    private bool ATagged => _aTagW > 0 && _aTagH > 0;
+    private float AWidthScale => ATagged ? _aTagW / 22f : 1f;
+    private float AHeightScale => ATagged ? _aTagH / 22f : 1f;
+    private float APitch => ALinePitch * AWidthScale;
+    private float ATop => ATagged ? ATextTop - ATaggedRaise : ATextTop;
 
     private void FitAStyleLines()
     {
         _messageText.Text = HangingIndentFull(_messageText.Text);
         Font font = AFont;
-        int size = (int)Math.Round(22 * _aSizeScale * TextScale);
+        int size = (int)Math.Round(22 * AHeightScale * TextScale);
         float longest = 0;
         foreach (string line in _messageText.Text.Split('\n'))
         {
             longest = Math.Max(longest, font.GetStringSize(line, HorizontalAlignment.Left, -1, size).X);
         }
 
-        float condense = longest > ATextWidth ? Math.Max(AMinCondense, ATextWidth / longest) : 1f;
+        float squeeze = ATagged ? (float)_aTagW / _aTagH : 1f;
+        float wide = longest * squeeze;
+        float condense = wide > ATextWidth ? Math.Max(AMinCondense, ATextWidth / wide) : 1f;
         _messageText.AddThemeFontSizeOverride("font_size", size);
         _messageText.AddThemeConstantOverride("line_spacing",
             Math.Max(0, (int)Math.Round(APitch * TextScale) - (int)font.GetHeight(size)));
-        _messageText.Scale = new Vector2(condense, 1f);
-        _messageText.Position = new Vector2(_messageText.Position.X, _window.Position.Y + ATextTop);
+        _messageText.Scale = new Vector2(squeeze * condense, 1f);
+        _messageText.Position = new Vector2(_messageText.Position.X, _window.Position.Y + ATop);
         Trace($"## A-series text: condensed {condense:0.00}, longest line {longest:0} px" +
-            (_aSizeScale != 1f ? $", size {size} every {APitch:0.#} px (@s)" : ""));
-        _messageText.Size = new Vector2(ATextWidth / condense + 2, _messageText.Size.Y);
+            (ATagged ? $", @s{_aTagW:00}{_aTagH:00}: height {size}, width x{squeeze:0.00}, every {APitch:0.#} px" : ""));
+        _messageText.Size = new Vector2(ATextWidth / (squeeze * condense) + 2, _messageText.Size.Y);
 
         _nameText.HorizontalAlignment = HorizontalAlignment.Left;
         _nameText.Position = new Vector2(_messageText.Position.X, _nameText.Position.Y);
@@ -868,8 +877,8 @@ public partial class ScenePlayer
             _aRules.Visible = windowVisible && AStyleText && !_freeText && _window.Visible;
             // One ruled line per message line, like the original (it used to be always three).
             // With @s the ruled lines follow the message's line pitch (and there can be more than three).
-            int lines = Math.Clamp(_messageText.Text.TrimEnd('\n').Split('\n').Length, 1, _aSizeScale < 1f ? ARuleMax : ARuleOffsets.Length);
-            float first = ATextTop + ALineFirstRule * _aSizeScale;
+            int lines = Math.Clamp(_messageText.Text.TrimEnd('\n').Split('\n').Length, 1, APitch < ALinePitch ? ARuleMax : ARuleOffsets.Length);
+            float first = ATop + ALineFirstRule * AHeightScale;
             for (int i = 0; i < _aRules.GetChildCount(); i++)
             {
                 var rule = (Control)_aRules.GetChild(i);
