@@ -210,6 +210,13 @@ public partial class ScenePlayer
         _autoContinue = markup.Auto;
         _continueLine = markup.Continue;
         _continueWait = markup.ContinueWait;
+        // The A-series style (A-4/A-5 with GrisaiaCustom) already handles @s, free text and condensing;
+        // the rich label would cover it without centring or position (e.g. the letter in A-4).
+        if (AStyleText)
+        {
+            return;
+        }
+
         if (!markup.Styled && markup.Stops.Count == 0)
         {
             return;

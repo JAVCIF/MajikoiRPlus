@@ -11,8 +11,21 @@ public partial class ScenePlayer
 
     private void SkipToNextChoice()
     {
+        if (_choiceBox.Visible && !_jumpToChoice && !_menuOpen)
+        {
+            Notice("選択肢ではジャンプできません");
+            return;
+        }
+
         if (_jumpToChoice || _vm == null || _menuOpen || _choiceBox.Visible || IsSystemScript(_vm.ScriptName))
         {
+            return;
+        }
+
+        // Like the original: if the current line is unread, the jump does not start (notice only).
+        if (_waitingClick && !_system.Read.Contains(_currentReadKey))
+        {
+            Notice("未読文はジャンプできません");
             return;
         }
 
@@ -113,5 +126,13 @@ public partial class ScenePlayer
 
         _jumpCover?.QueueFree();
         _jumpCover = null;
+        if (unread)
+        {
+            Notice("未読文はジャンプできません");
+        }
+        else if (_choiceBox.Visible || OgSelecting)
+        {
+            Notice("次の選択肢まで進みました");
+        }
     }
 }

@@ -60,7 +60,80 @@ public partial class ScenePlayer : Control, INexasHost
 
     private bool PlusEnglish => _plusGame && _system.Language == LanguagePacks.English;
 
-    private Font MessageFont => PlusEnglish ? _proportionalFont ??= LoadProportionalFont() : _font;
+    private Font MessageFont => UseGrisaia && GrisaiaFont is Font grisaia ? grisaia
+        : PlusEnglish ? _proportionalFont ??= LoadProportionalFont() : _font;
+
+    // GrisaiaCustom for English and Spanish text (Japanese keeps the game's font). Spanish patches
+    // encode accents, ñ and ¡¿ as half-width katakana (ｧ ｪ ﾃ ﾚ…) and GameData turns them into real
+    // letters; the font maps both forms to the same glyphs, so either one renders correctly.
+    private bool UseGrisaia => !_originalGame && _system.Language is LanguagePacks.English or LanguagePacks.Spanish;
+
+    private Font? _grisaiaFont;
+    private bool _grisaiaTried;
+
+    private Font? GrisaiaFont
+    {
+        get
+        {
+            if (!_grisaiaTried)
+            {
+                _grisaiaTried = true;
+                _grisaiaFont = LoadGrisaiaFont();
+            }
+
+            return _grisaiaFont;
+        }
+    }
+
+    // Search order: user://fonts, next to the executable, then the copy bundled with the project,
+    // so the font can be replaced without recompiling.
+    private Font? LoadGrisaiaFont()
+    {
+        const string fileName = "GrisaiaCustom.ttf";
+        string exeDir = System.IO.Path.GetDirectoryName(OS.GetExecutablePath()) ?? "";
+        foreach (string path in new[]
+                 {
+                     ProjectSettings.GlobalizePath("user://fonts/" + fileName),
+                     System.IO.Path.Combine(exeDir, fileName),
+                 })
+        {
+            if (!System.IO.File.Exists(path))
+            {
+                continue;
+            }
+
+            var file = new FontFile();
+            if (file.LoadDynamicFont(path) == Error.Ok)
+            {
+                Trace($"## message font: {path}");
+                return WithGrisaiaFallbacks(file);
+            }
+        }
+
+        const string bundled = "res://assets/fonts/" + fileName;
+        if (ResourceLoader.Exists(bundled) && ResourceLoader.Load<FontFile>(bundled) is FontFile packed)
+        {
+            Trace("## message font: " + bundled);
+            return WithGrisaiaFallbacks(packed);
+        }
+
+        Log("GrisaiaCustom.ttf not found; using the system font");
+        return null;
+    }
+
+    // Anything GrisaiaCustom lacks (e.g. curly quotes) falls back to the system font.
+    private Font WithGrisaiaFallbacks(FontFile file)
+    {
+        file.Antialiasing = TextServer.FontAntialiasing.Gray;
+        Godot.Collections.Array<Font> fallbacks = file.Fallbacks;
+        if (!fallbacks.Contains(_font))
+        {
+            fallbacks.Add(_font);
+            file.Fallbacks = fallbacks;
+        }
+
+        return MajiRemake.Game.FontFallback.Cjk(file);
+    }
 
     private Font LoadProportionalFont()
     {
@@ -201,13 +274,17 @@ public partial class ScenePlayer : Control, INexasHost
 
         string? launch = LaunchDirectory;
         LaunchDirectory = null;
-        string? last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : null;
+        string[] lastLines = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim().Split('\n') : System.Array.Empty<string>();
+        string? last = lastLines.Length > 0 ? lastLines[0].Trim() : null;
+        // Second line: the Special Edition game (1..5) that was open.
+        int lastSe = lastLines.Length > 1 && int.TryParse(lastLines[1].Trim(), out int se) ? se : 0;
         if (launch != null && !FileAccess.FileExists(ResumeFile))
         {
             BeginGame(launch);
         }
         else if (last != null && games.Exists(game => game.Directory == last))
         {
+            GameData.SeGame = lastSe;
             BeginGame(last);
         }
         else
@@ -242,6 +319,20 @@ public partial class ScenePlayer : Control, INexasHost
     private void BeginGame(string? directory)
     {
         _gameDirectory = directory;
+        // Special Edition: one folder holds A-1..A-5; the launcher sets SeGame before opening it.
+        if (GameData.IsSpecialEdition(directory) && GameData.SeGame == 0)
+        {
+            foreach (int n in GameData.SeGames(directory!))
+            {
+                GameData.SeGame = n;
+                break;
+            }
+        }
+        else if (!GameData.IsSpecialEdition(directory))
+        {
+            GameData.SeGame = 0;
+        }
+
         ApplyGameIcon();
         _originalGame = directory != null && GameData.IsOriginalGame(directory);
         if (!InGameWindow)
@@ -251,6 +342,7 @@ public partial class ScenePlayer : Control, INexasHost
 
         _plusGame = !_originalGame && directory != null && GameData.IsPlusGame(directory);
         _a5Game = !_originalGame && directory != null && (GameData.IsA5Game(directory) || _plusGame);
+        _seEngine = !_originalGame && GameData.SeGame > 0 && GameData.IsSpecialEdition(directory);
         _a4Game = !_originalGame && directory != null && (GameData.IsA4Game(directory) || _a5Game);
         _a3Game = !_originalGame && directory != null && (GameData.IsA3Game(directory) || _a4Game);
         _a2Game = !_originalGame && directory != null && GameData.IsA2Game(directory);
@@ -258,7 +350,7 @@ public partial class ScenePlayer : Control, INexasHost
         if (directory != null)
         {
             using var file = FileAccess.Open(LastGameFile, FileAccess.ModeFlags.Write);
-            file?.StoreString(directory);
+            file?.StoreString(GameData.SeGame > 0 ? $"{directory}\n{GameData.SeGame}" : directory);
         }
 
         LoadSystemData();
@@ -307,6 +399,25 @@ public partial class ScenePlayer : Control, INexasHost
     {
         _game = GameData.Open(_system.Language, _gameDirectory);
         Trace("## mount: " + GameData.LastMount);
+        Trace($"## engine messages: {EngineMessages.Count} from {EngineMessages.Source}");
+        if (GameData.SeGame > 0 && _game != null)
+        {
+            // Special Edition: which archive each key file comes from, to check the mount order.
+            foreach (string key in new[] { "System.bin", "system.dat", "Interface.spm", "button.dat", "Start.bin" })
+            {
+                string from = "-";
+                foreach (Nexas.Pac.PacArchive archive in _game.Files.Archives)
+                {
+                    if (archive.TryGetEntry(key, out _))
+                    {
+                        from = from == "-" ? archive.Name : from + ", " + archive.Name;
+                    }
+                }
+
+                Trace($"## SE {key}: {from}");
+            }
+        }
+        TraceSystemTable();
         if (_game == null)
         {
             Log("No game folder: choose the game's folder in the launcher's settings (the cog, top right).");
@@ -321,9 +432,11 @@ public partial class ScenePlayer : Control, INexasHost
         else if (_a1Game)
         {
             ApplyA1Layout();
+            // Like the original game, the button bar starts locked (orange button).
+            _barLocked = true;
         }
 
-        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game };
+        _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game || _seEngine };
         LoadSystemData();
         if (_originalGame)
         {
@@ -449,6 +562,7 @@ public partial class ScenePlayer : Control, INexasHost
         UpdateSystemSave(delta);
         UpdateMovie();
         UpdateBars(delta);
+        UpdateTip(delta);
         UpdateOriginalWave(delta);
         UpdateMobile();
         UpdateTextAndModes(delta);
@@ -725,6 +839,7 @@ public partial class ScenePlayer : Control, INexasHost
                 SetSpeakerName(Str(a, 0));
                 return BuiltinResult.Continue;
             case Builtins.BeginMessage:
+                _messageBegun = true;
                 return BuiltinResult.Continue;
             case Builtins.ShowMessage:
                 if (Str(a, 2).Length > 0)
@@ -732,12 +847,17 @@ public partial class ScenePlayer : Control, INexasHost
                     SetSpeakerName(Str(a, 2));
                 }
 
-                _messageKind = Int(a, 0);
-                ShowMessage(Int(a, 1), Str(a, 3));
+                // In A-4/A-5 the first argument carries leftover values from the script (112 also
+                // appears on normal dialogue); on-screen text is a message without a preceding
+                // BeginMessage. With the A-series style it is drawn by the free-text mode;
+                // otherwise by ScreenText.
+                _messageKind = AStyleText ? 0 : _a4Game || _seEngine ? (!_messageBegun ? 112 : 0) : Int(a, 0);
+                ShowMessage(Int(a, 1), Str(a, 3), AStyleText && !_messageBegun ? FreeTextMode : 0);
                 _messageKind = 0;
                 _waitingClick = true;
                 return BuiltinResult.Wait;
             case Builtins.CloseMessage:
+                _messageBegun = false;
                 CloseMessageWindow();
                 return BuiltinResult.Continue;
 
@@ -745,16 +865,15 @@ public partial class ScenePlayer : Control, INexasHost
                 LayerLoadImage(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4));
                 return BuiltinResult.Continue;
             case Builtins.LayerMove:
-                return LayerMove(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
+                return LayerMove(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5), ChainArg(a));
             case Builtins.LayerFade:
-                return Animate(Layer(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5));
+                return Animate(Layer(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5), ChainArg(a));
             case Builtins.LayerScale:
-                return LayerScale(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
+                return LayerScale(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5), ChainArg(a));
             case Builtins.LayerRotate:
                 return Animate(Layer(Int(a, 0)), "rotation_degrees", (float)Int(a, 2), Int(a, 1), Int(a, 4));
             case Builtins.LayerClear:
-                ClearLayer(Int(a, 0));
-                return BuiltinResult.Continue;
+                return ClearLayerWhenPlayed(Int(a, 0));
 
             case Builtins.StandShow:
                 StandShow(Int(a, 0), Int(a, 1), Int(a, 3));
@@ -763,7 +882,7 @@ public partial class ScenePlayer : Control, INexasHost
                 StandShow(Int(a, 0), Int(a, 1), 0);
                 return BuiltinResult.Continue;
             case Builtins.StandFade:
-                return Animate(Stand(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5));
+                return Animate(Stand(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5), ChainArg(a));
             case Builtins.StandMotion:
                 return StandMotion(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
             case Builtins.StandHide:
@@ -776,12 +895,17 @@ public partial class ScenePlayer : Control, INexasHost
                 PlayBgm(Int(a, 0));
                 return BuiltinResult.Continue;
             case Builtins.BgmFadeOut:
+                // The BGM stays off; otherwise save/jump points remembered the previous track (e.g.
+                // the title music) and played it again when jumping back to an earlier scene.
+                _bgmNumber = -1;
                 FadeOut(_bgm, Int(a, 0));
                 return BuiltinResult.Continue;
             case Builtins.SePlay:
                 PlaySe(Int(a, 0), Str(a, 1), Int(a, 2) != 0);
+                TrackLoopSe(Int(a, 0), Str(a, 1), Int(a, 2) != 0);
                 return BuiltinResult.Continue;
             case Builtins.SeStop:
+                TrackLoopSe(Int(a, 0), "", false);
                 if (_se.TryGetValue(Int(a, 0), out AudioStreamPlayer? se))
                 {
                     FadeOut(se, Int(a, 1));
@@ -989,6 +1113,8 @@ public partial class ScenePlayer : Control, INexasHost
                 return LayerFlip(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
             case 178:
                 return ScreenFadeMode(2, Int(a, 0), Int(a, 1), Int(a, 2));
+            case 392 when _seEngine || _plusGame:
+                return SeDefaultBgm();
             case 0: case 1: case 9: case 13: case 14: case 15: case 17: case 25: case 31: case 53:
             case 55: case 56: case 74: case 75: case 84: case 85: case 104: case 105: case 106:
             case 110: case 121: case 159: case 160: case 175: case 254: case 353: case 354:
@@ -999,8 +1125,7 @@ public partial class ScenePlayer : Control, INexasHost
                 Vector2 layerSize = Layer(Int(a, 0))?.Texture?.GetSize() ?? Vector2.Zero;
                 return BuiltinResult.Return((int)(id == 359 ? layerSize.X : layerSize.Y));
             case Builtins.LayersClear:
-                ClearLayer(Int(a, 0));
-                return BuiltinResult.Continue;
+                return LayersClearWhenDone(Int(a, 0), Int(a, 1));
             case Builtins.StandsClear:
                 StandHide(Int(a, 0), 0);
                 return BuiltinResult.Continue;
@@ -1049,6 +1174,12 @@ public partial class ScenePlayer : Control, INexasHost
                 return BuiltinResult.Continue;
             case 77:
                 return BuiltinResult.Return(SystemFlag(Int(a, 0)));
+            case 319:
+                return LayerGlow(Int(a, 0), Int(a, 1));
+            case Builtins.FileExists:
+                // The script uses this to check whether a file exists (e.g. the Minato Soft and
+                // title voices in A-4); without an answer it treated them as missing.
+                return BuiltinResult.Return(GameFileExists(Str(a, 0)) ? 1 : 0);
         }
 
         if (_unhandled.Add(id))
@@ -1057,6 +1188,19 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         return BuiltinResult.Continue;
+    }
+
+    private bool GameFileExists(string name)
+    {
+        if (_game == null || name.Length == 0)
+        {
+            return false;
+        }
+
+        string leaf = name.Replace('\\', '/');
+        leaf = leaf[(leaf.LastIndexOf('/') + 1)..];
+        return _game.Files.TryResolve(leaf, out _) ||
+               (_gameDirectory != null && Nexas.Pac.GamePath.Exists(_gameDirectory, name));
     }
 
     private static string Str(IReadOnlyList<ScriptValue> a, int i) =>
@@ -1082,14 +1226,14 @@ public partial class ScenePlayer : Control, INexasHost
         return text[start..end];
     }
 
-    private BuiltinResult Animate(CanvasItem? node, string property, Variant target, int time, int wait)
+    private BuiltinResult Animate(CanvasItem? node, string property, Variant target, int time, int wait, bool chain = false)
     {
         if (node == null)
         {
             return BuiltinResult.Continue;
         }
 
-        Tween? tween = EffectTween(node, property, time);
+        Tween? tween = EffectTween(node, property, time, chain);
         if (tween == null)
         {
             node.SetIndexed(property, target);
@@ -1127,15 +1271,55 @@ public partial class ScenePlayer : Control, INexasHost
         return Animate(_fade, "modulate:a", Mathf.Clamp(alpha, 0f, 1f), time, wait);
     }
 
-    private Tween? EffectTween(Node node, string property, int time)
+    // In the A series the fifth argument of LayerFade/LayerMove/LayerScale/StandFade (1) queues the
+    // animation after the running one instead of replacing it. Without this, on the day card
+    // (black → card 2 s → black) the last fade overrode the others and the screen stayed black.
+    private readonly Dictionary<(ulong, string), ulong> _effectEnds = new();
+    private readonly Dictionary<(ulong, string), List<Tween>> _chainedTweens = new();
+
+    private bool ChainArg(IReadOnlyList<ScriptValue> a) => _a1Game && !_originalGame && Int(a, 4) == 1;
+
+    private Tween? EffectTween(Node node, string property, int time, bool chain = false)
     {
         var key = (node.GetInstanceId(), property);
+        ulong now = Time.GetTicksMsec();
+        double delay = chain && !Skipping && !_jumpToChoice && _effectEnds.TryGetValue(key, out ulong end) && end > now ? (end - now) / 1000.0 : 0;
+        if (delay > 0 && _effectTweens.TryGetValue(key, out Tween? running) && running.IsValid())
+        {
+            if (!_chainedTweens.TryGetValue(key, out List<Tween>? earlier))
+            {
+                _chainedTweens[key] = earlier = new List<Tween>();
+            }
+
+            earlier.Add(running);
+            Tween next = node.CreateTween();
+            next.TweenInterval(delay);
+            _effectTweens[key] = next;
+            _effectEnds[key] = now + (ulong)(delay * 1000) + (ulong)Math.Max(0, (time & 0xFFFF) * 10);
+            return next;
+        }
+
+        if (_chainedTweens.Remove(key, out List<Tween>? chained))
+        {
+            foreach (Tween old in chained)
+            {
+                if (old.IsValid())
+                {
+                    old.Kill();
+                }
+            }
+        }
+
         if (_effectTweens.Remove(key, out Tween? previous) && previous.IsValid())
         {
             previous.Kill();
         }
 
-        if ((time & 0xFFFF) <= 0 || Skipping)
+        _effectEnds[key] = now + (ulong)Math.Max(0, (time & 0xFFFF) * 10);
+
+        // While jumping to the next choice, fades finish instantly; otherwise a BGM fade started
+        // mid-jump was left half done.
+        if ((time & 0xFFFF) <= 0 || Skipping || _jumpToChoice)
         {
             return null;
         }
@@ -1150,6 +1334,38 @@ public partial class ScenePlayer : Control, INexasHost
         int at = name.IndexOf('@');
         _speaker = at >= 0 ? name[(at + 1)..] : name;
         _speakerKey = at >= 0 ? name[..at] : name;
+    }
+
+    // LayersClear(id, 1) on an .nmv animation removes it when the current loop ends. Before, it was
+    // removed at once and "エア・吹上" never showed.
+    private BuiltinResult LayersClearWhenDone(int id, int wait)
+    {
+        if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer))
+        {
+            ClearLayer(id);
+            return BuiltinResult.Continue;
+        }
+
+        int duration = Math.Max(layer.File.DurationMs, 1);
+        double remaining = (duration - (layer.Loop ? layer.Time % duration : Math.Min(layer.Time, duration))) / 1000.0;
+        if (remaining <= 0)
+        {
+            ClearLayer(id);
+            return BuiltinResult.Continue;
+        }
+
+        // Does not block: in the original the dust stays on screen while the script goes on
+        // (flash).
+        Tween tween = CreateTween();
+        tween.TweenInterval(remaining);
+        tween.TweenCallback(Callable.From(() =>
+        {
+            if (_nmvLayers.TryGetValue(id, out NmvLayer? current) && ReferenceEquals(current, layer))
+            {
+                ClearLayer(id);
+            }
+        }));
+        return BuiltinResult.Continue;
     }
 
     private BuiltinResult WaitTime(int time)
@@ -1355,7 +1571,7 @@ public partial class ScenePlayer : Control, INexasHost
         ResetScreenTurn();
         ResetWarps();
         _layers.Modulate = Colors.White;
-        _flash.Color = new Color(1, 1, 1, 0);
+        _flash.Color = new Color(0, 0, 0, 1);
         foreach (var shake in _shakes)
         {
             ApplyShake(shake, Vector2.Zero);
@@ -1371,10 +1587,93 @@ public partial class ScenePlayer : Control, INexasHost
         public readonly Dictionary<int, ImageTexture> Frames = new();
         public double Time;
         public bool Loop;
+        public bool WaitOnClear;
         public int Shown = -1;
+        public int Polarity; // 0 undecided, 1 light on dark, -1 dark on light
     }
 
+    // Light on dark (white lines, fire): alpha = brightest channel, colour not premultiplied. Dark
+    // on light: alpha = darkness, drawn in white (like the original engine).
+    private static Image LuminanceAlpha(NmvLayer layer, Image color)
+    {
+        byte[] rgba = color.GetData();
+        int pixels = rgba.Length / 4;
+        if (layer.Polarity == 0)
+        {
+            long sum = 0;
+            for (int i = 0; i < pixels; i += 7)
+            {
+                sum += (rgba[i * 4] + rgba[i * 4 + 1] + rgba[i * 4 + 2]) / 3;
+            }
+
+            int samples = Math.Max(1, (pixels + 6) / 7);
+            layer.Polarity = sum / samples > 140 ? -1 : 1;
+            _traceNmvPolarity?.Invoke(layer.Polarity, (int)(sum / samples));
+        }
+
+        for (int i = 0; i < pixels; i++)
+        {
+            int o = i * 4;
+            byte r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+            if (layer.Polarity > 0)
+            {
+                int a = Math.Max(r, Math.Max(g, b));
+                if (a > 0)
+                {
+                    rgba[o] = (byte)(r * 255 / a);
+                    rgba[o + 1] = (byte)(g * 255 / a);
+                    rgba[o + 2] = (byte)(b * 255 / a);
+                }
+
+                rgba[o + 3] = (byte)a;
+            }
+            else
+            {
+                rgba[o + 3] = (byte)(255 - Math.Min(r, Math.Min(g, b)));
+                rgba[o] = rgba[o + 1] = rgba[o + 2] = 255;
+            }
+        }
+
+        return Image.CreateFromData(color.GetWidth(), color.GetHeight(), false, Image.Format.Rgba8, rgba);
+    }
+
+    private static Action<int, int>? _traceNmvPolarity;
+
     private readonly Dictionary<int, NmvLayer> _nmvLayers = new();
+
+    // In the A series an NMV with 0x1000000 (タイピング1_5.nmv, the screen switch-off; 打撃15_H.nmv,
+    // the hammer blow) plays once, and the LayerClear(id, 0) that follows waits for it to finish
+    // before clearing it. Waiting at load time made the LayerScale that makes it full screen
+    // arrive after it had already ended.
+    private BuiltinResult ClearLayerWhenPlayed(int id)
+    {
+        if (_restoring || Skipping || _jumpToChoice || !_nmvLayers.TryGetValue(id, out NmvLayer? layer) || !layer.WaitOnClear)
+        {
+            ClearLayer(id);
+            return BuiltinResult.Continue;
+        }
+
+        double remaining = (Math.Max(layer.File.DurationMs, 1) - Math.Min(layer.Time, layer.File.DurationMs)) / 1000.0;
+        if (remaining <= 0.01)
+        {
+            ClearLayer(id);
+            return BuiltinResult.Continue;
+        }
+
+        Tween tween = layer.Sprite.CreateTween();
+        tween.TweenInterval(remaining);
+        tween.TweenCallback(Callable.From(() =>
+        {
+            if (_nmvLayers.TryGetValue(id, out NmvLayer? current) && ReferenceEquals(current, layer))
+            {
+                ClearLayer(id);
+            }
+        }));
+        _waitTweens.Add(tween);
+        _waitingEffects = true;
+        Trace($"## nmv {id}: LayerClear waits {(int)(remaining * 1000)} ms for it to finish");
+        return BuiltinResult.Wait;
+    }
 
     private void LayerLoadNmv(int id, string file, int x, int y, int flags)
     {
@@ -1386,20 +1685,31 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
+        DumpNmv(file, bytes);
         ClearLayer(id);
         var sprite = new Sprite2D { ZIndex = LayerZ(id, flags & 0xFF) };
-        if ((flags & 0x10000) != 0 || (flags & 0x6000000) != 0)
-        {
-            sprite.Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
-        }
+        // No additive blending from the layer flags; with the new decoder every frame carries its
+        // own alpha (or uses additive blending for the opaque JPEGs of codec 3).
 
         _layers.AddChild(sprite);
         _layerSprites[id] = sprite;
         _layerFiles[id] = (file, true, flags);
-        var layer = new NmvLayer { File = nmv, Sprite = sprite, Loop = (flags & 0x4000) == 0 };
+        // In the A series (A-5 numbering in the SE) "no loop" also arrives as 0x4000000
+        // (e.g. タイピング1_3.nmv with 0x4000401): it plays once and stays on the last frame.
+        var layer = new NmvLayer
+        {
+            File = nmv, Sprite = sprite, Loop = (flags & 0x4000) == 0 && (!_a1Game || (flags & 0x5000000) == 0),
+            // "Wait on clear" is 0x1000000 in the SE and A Plus, and 0x1000 in the standalone A games with the
+            // older numbering (the hammer 打撃15_H.nmv arrives as 0x3401 in A-1), like 0x4000/0x4000000.
+            WaitOnClear = _a1Game && (flags & 0x1001000) != 0,
+        };
         _nmvLayers[id] = layer;
+        _traceNmvPolarity = (polarity, mean) => Trace($"## nmv {file}: brillo medio {mean}, " +
+            (polarity > 0 ? "light on dark" : "dark on light (drawn in white)") + $", loop {(layer.Loop ? "yes" : "no")}");
         ShowNmvFrame(layer, 0);
+        _traceNmvPolarity = null;
         sprite.Position = LayerPoint(sprite, x, y);
+        TraceNmv(file, nmv, sprite, flags);
     }
 
     private void UpdateNmvLayers(double delta)
@@ -1450,6 +1760,13 @@ public partial class ScenePlayer : Control, INexasHost
                 color = Image.CreateFromData(color.GetWidth(), color.GetHeight(), false, Image.Format.Rgba8, rgba);
             }
 
+            else if (frame.Jpeg.Length > 0 && layer.Sprite.Material == null)
+            {
+                // Opaque JPEG (codec 3, black background): the engine adds it to the scene. This is
+                // what makes the flames pink/white over the blue sky, like the original.
+                layer.Sprite.Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
+            }
+
             texture = ImageTexture.CreateFromImage(color);
             layer.Frames[index] = texture;
         }
@@ -1494,7 +1811,7 @@ public partial class ScenePlayer : Control, INexasHost
     private Vector2 LayerPoint(Sprite2D sprite, int x, int y) =>
         new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) / 2;
 
-    private BuiltinResult LayerScale(int id, int time, int sx, int sy, int wait)
+    private BuiltinResult LayerScale(int id, int time, int sx, int sy, int wait, bool chain = false)
     {
         Sprite2D? sprite = Layer(id);
         if (sprite == null)
@@ -1503,7 +1820,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         var scale = new Vector2(sx, sy) / 100f;
-        Tween? tween = EffectTween(sprite, "scale", time);
+        Tween? tween = EffectTween(sprite, "scale", time, chain);
         if (tween == null)
         {
             sprite.Scale = scale;
@@ -1521,10 +1838,10 @@ public partial class ScenePlayer : Control, INexasHost
         return BuiltinResult.Continue;
     }
 
-    private BuiltinResult LayerMove(int id, int time, int x, int y, int wait)
+    private BuiltinResult LayerMove(int id, int time, int x, int y, int wait, bool chain = false)
     {
         Sprite2D? sprite = Layer(id);
-        return sprite == null ? BuiltinResult.Continue : Animate(sprite, "position", LayerPoint(sprite, x, y), time, wait);
+        return sprite == null ? BuiltinResult.Continue : Animate(sprite, "position", LayerPoint(sprite, x, y), time, wait, chain);
     }
 
     private const string VisualPrefix = "visual:";
@@ -1651,6 +1968,13 @@ public partial class ScenePlayer : Control, INexasHost
                 image = OpaqueImage(file, image);
             }
         }
+        if (image == null && _game != null && BaseImageName(file) is string baseName)
+        {
+            // Name translated by mistake in the patch; use the one from the Japanese script.
+            image = _game.LoadImage(baseName) ?? (LooksLikeImage(baseName) ? null : _game.LoadImage(baseName + ".png"));
+            Trace($"## image {file} -> {baseName}{(image == null ? " (also missing)" : "")}");
+        }
+
         if (image == null)
         {
             Log($"missing picture {file}");
@@ -2020,8 +2344,9 @@ public partial class ScenePlayer : Control, INexasHost
 
     private static readonly Vector2 WindowAnchor = new(0, 425);
 
-    private void ShowMessage(int faceStand, string raw)
+    private void ShowMessage(int faceStand, string raw, int mode = 0)
     {
+        PrepareMessageMode(mode);
         AchievementMessage(raw);
         bool append = _messageContinues && _window.Visible && _shownRaw.Length > 0;
         _messageContinues = false;
@@ -2056,20 +2381,43 @@ public partial class ScenePlayer : Control, INexasHost
         _currentReadKey = _vm != null ? $"{_vm.ScriptName}:{_vm.InstructionPointer}" : "";
         if (append && _backlog.Count > 0)
         {
-            _backlog[^1] = new LogEntry(_speaker, text, _backlog[^1].Voice) { Point = _backlog[^1].Point };
+            // Update the entry (keeps its point, colour and @s size).
+            _backlog[^1] = _backlog[^1] with { Name = _speaker, Text = text };
         }
         else
         {
             RecordMessage(_speaker, text, _lastVoice);
         }
 
+        _aTagW = _aTagH = 0;
+        if (AStyleText && BacklogSizeTag.Match(raw) is { Success: true } sizeTag)
+        {
+            int tagged = int.Parse(sizeTag.Groups[1].Value);
+            if (_backlog.Count > 0)
+            {
+                _backlog[^1].TextSize = tagged;
+            }
+
+            // The A-series box honours @sWWHH too (width, height, line pitch and ruled lines).
+            if (ASizeTag.Match(raw) is { Success: true } both && int.Parse(both.Groups[2].Value) > 0 && tagged > 0)
+            {
+                _aTagW = tagged;
+                _aTagH = int.Parse(both.Groups[2].Value);
+            }
+        }
         _windowHidden = false;
         StartTyping();
         _nameText.Text = _speaker;
         _nameText.Visible = _speaker.Length > 0;
-        if (PlusEnglish)
+        if (AStyleText)
         {
-            FitPlusEnglish();
+            FitAStyleLines();
+        }
+        else if (!_originalGame && _system.Language is LanguagePacks.English or LanguagePacks.Spanish)
+        {
+            // Without fitting, Godot re-wrapped lines the English patch already breaks (double
+            // breaks and text overflowing the box).
+            FitEnglishLines();
         }
         else if (!_originalGame && !OS.HasFeature("windows"))
         {
@@ -2077,6 +2425,15 @@ public partial class ScenePlayer : Control, INexasHost
         }
         Color? color = _originalGame ? OriginalSpeakerColor(_speakerKey) : SpeakerTextColor(_speakerKey);
         _nameText.AddThemeColorOverride("font_color", color ?? Colors.White);
+        if (AStyleText)
+        {
+            SetATextColor(mode == FreeTextMode ? null : color);
+            if (_speakerKey.Length > 0)
+            {
+                Trace($"## text colour {_speakerKey}: {(color is Color c ? c.ToHtml(false) : "none (white)")}");
+            }
+        }
+
         if (_originalGame)
         {
             StyleOriginalMessage(color);
@@ -2094,6 +2451,8 @@ public partial class ScenePlayer : Control, INexasHost
         _clickIcon.Visible = !_screenTextActive;
         _clickFrame = 0;
         _clickTime = 0;
+        ApplyMessageMode(mode, raw);
+        ShowAFace(faceStand == -1 && AStyleText ? SpeakerFace(raw) : faceStand);
         _speaker = "";
         _speakerKey = "";
         SaveData? previousPoint = _lastMessagePoint;
@@ -2106,6 +2465,42 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void FitPlusEnglish()
     {
+        FitEnglishLines();
+        Font font = MessageFont;
+        int nameSize = (int)Math.Round(22 * TextScale);
+        float nameWidth = font.GetStringSize(_nameText.Text, HorizontalAlignment.Left, -1, nameSize).X;
+        float centre = _namePlateCentre ??= _nameText.Position.X + _nameText.Size.X / 2;
+        float left = Math.Max(4, centre - nameWidth / 2);
+        _nameText.Size = new Vector2(Math.Max(300, nameWidth + 8), _nameText.Size.Y);
+        _nameText.Position = new Vector2(left - (_nameText.Size.X - nameWidth) / 2, _nameText.Position.Y);
+    }
+
+    // Hanging indent like the original engine: if the message opens with 「 『 （ and has explicit
+    // line breaks, the following lines are shifted by half a cell.
+    private static string HangingIndent(string text)
+    {
+        if (text.Length == 0 || text.IndexOf('\n') < 0 || text[0] is not ('「' or '『' or '（'))
+        {
+            return text;
+        }
+
+        string[] lines = text.Split('\n');
+        for (int i = 1; i < lines.Length; i++)
+        {
+            if (lines[i].Length > 0 && !char.IsWhiteSpace(lines[i][0]))
+            {
+                lines[i] = " " + lines[i];
+            }
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    // Keeps the patch's line breaks and lowers the size until every line fits the width and the
+    // message has at most 4 lines (before, only A-Plus did this).
+    private void FitEnglishLines()
+    {
+        _messageText.Text = HangingIndent(_messageText.Text);
         Font font = MessageFont;
         int lineHeight = (int)Math.Round(30 * TextScale);
         int size = (int)Math.Round(22 * TextScale);
@@ -2134,13 +2529,6 @@ public partial class ScenePlayer : Control, INexasHost
 
         _messageText.AddThemeFontSizeOverride("font_size", size);
         _messageText.AddThemeConstantOverride("line_spacing", Math.Max(0, (int)Math.Round(lineHeight * size / (22f * TextScale)) - (int)font.GetHeight(size)));
-
-        int nameSize = (int)Math.Round(22 * TextScale);
-        float nameWidth = font.GetStringSize(_nameText.Text, HorizontalAlignment.Left, -1, nameSize).X;
-        float centre = _namePlateCentre ??= _nameText.Position.X + _nameText.Size.X / 2;
-        float left = Math.Max(4, centre - nameWidth / 2);
-        _nameText.Size = new Vector2(Math.Max(300, nameWidth + 8), _nameText.Size.Y);
-        _nameText.Position = new Vector2(left - (_nameText.Size.X - nameWidth) / 2, _nameText.Position.Y);
     }
 
     private float? _namePlateCentre;
@@ -2188,7 +2576,14 @@ public partial class ScenePlayer : Control, INexasHost
 
         _window.Visible = visible;
         _messageText.Visible = visible;
-        _nameText.Visible = visible && _nameText.Text.Length > 0;
+        _nameText.Visible = visible && _nameText.Text.Length > 0 && !_freeText;
+        if (_freeText)
+        {
+            _window.Visible = false;
+        }
+
+        UpdateARules(visible);
+        UpdateAFace(visible);
         if (!visible)
         {
             _clickIcon.Visible = false;
@@ -2427,6 +2822,11 @@ public partial class ScenePlayer : Control, INexasHost
         if (stream == null)
         {
             Log($"missing BGM {number}");
+            // If the new track fails to load, do not leave the previous one playing (e.g. the title
+            // music).
+            EffectTween(_bgm, "volume_db", 0);
+            _bgm.Stop();
+            _bgm.Stream = null;
             return;
         }
 
@@ -2436,6 +2836,7 @@ public partial class ScenePlayer : Control, INexasHost
         _bgm.VolumeDb = 0;
         _bgm.Play();
         Log($"♪ {name}");
+        FlashBgmTitle();
     }
 
     private void SetBgmVolume(int volume, int time)
@@ -2610,6 +3011,16 @@ public partial class ScenePlayer : Control, INexasHost
         label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.8f));
         label.AddThemeConstantOverride("shadow_offset_x", 1);
         label.AddThemeConstantOverride("shadow_offset_y", 1);
+        if (UseGrisaia && GrisaiaFont != null)
+        {
+            // Dark outline like the original engine's text.
+            label.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.1f, 0.08f));
+            label.AddThemeConstantOverride("outline_size", Math.Max(2, (int)Math.Round(4 * TextScale)));
+        }
+        else
+        {
+            label.AddThemeConstantOverride("outline_size", 0);
+        }
     }
 
     private void FitStage()
@@ -2627,16 +3038,44 @@ public partial class ScenePlayer : Control, INexasHost
         _stage.Position = (size - Screen * scale) / 2;
     }
 
-    private const string DebugDir = "res://debug_run";
+    // In the editor res://debug_run is used; in exported builds, user://debug_run.
+    private static string DebugDir => OS.HasFeature("editor") ? "res://debug_run" : "user://debug_run";
 
     private const bool DebugCapture = false;
+
+    // Tracing can also be turned on with the --trace argument (e.g. "MajiRemake.exe --trace"),
+    // without screenshots, to diagnose exported builds.
+    private static bool TraceRequested =>
+        Array.Exists(OS.GetCmdlineArgs(), a => a == "--trace") ||
+        Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--trace");
+
+    private static bool ShotsEnabled => DebugCapture && OS.HasFeature("editor");
+
     private const int MaxShots = 80;
     private FileAccess? _trace;
     private int _shots;
 
+    // Dumps row 0 of system.dat (index=value) to map each game's layout (A1-A5).
+    private void TraceSystemTable()
+    {
+        if (_trace == null || _game?.SystemTable is not DatTable table || table.Rows.Count == 0)
+        {
+            return;
+        }
+
+        object[] row = table.Rows[0];
+        var line = new System.Text.StringBuilder($"## system.dat ({row.Length} campos):");
+        for (int i = 0; i < row.Length; i++)
+        {
+            line.Append(i % 16 == 0 ? "\n  " : "  ").Append(i).Append('=').Append(row[i]);
+        }
+
+        Trace(line.ToString());
+    }
+
     private void OpenDebugRun()
     {
-        if (!DebugCapture || !OS.HasFeature("editor"))
+        if (!(DebugCapture && OS.HasFeature("editor")) && !TraceRequested)
         {
             return;
         }
@@ -2674,7 +3113,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void CaptureScreen()
     {
-        if (_trace == null || _shots >= MaxShots || Input.IsKeyPressed(Key.Ctrl))
+        if (_trace == null || !ShotsEnabled || _shots >= MaxShots || Input.IsKeyPressed(Key.Ctrl))
         {
             return;
         }

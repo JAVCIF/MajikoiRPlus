@@ -15,7 +15,9 @@ public partial class ScenePlayer
         (130, "XL", "Larger"),
     };
 
-    private float TextScale => (_system.Config.TryGetValue(ConfigTextSize, out int percent) ? percent : 100) / 100f;
+    // In the A series the size is the game's own (22 px); the M/L/XL selector is hidden.
+    private float TextScale => _a1Game ? 1f
+        : (_system.Config.TryGetValue(ConfigTextSize, out int percent) ? percent : 100) / 100f;
 
     private void SetTextSize(int percent)
     {

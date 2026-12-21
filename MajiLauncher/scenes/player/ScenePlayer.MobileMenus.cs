@@ -383,7 +383,7 @@ public partial class ScenePlayer
         void Reopen() => OpenSaveLoad(save, onClosed);
 
         int autoFirst = _originalGame ? OgAutosaveFirst : 100;
-        int autoCount = _originalGame ? OgAutosaveCount : 10;
+        int autoCount = _originalGame ? OgAutosaveCount : AAutoSlots;
         string[] tabNames = { "1–25", "26–50", "51–75", _originalGame ? $"76–{OgAutosaveFirst}" : "76–100", MobileText("Auto", "オート") };
         for (int i = 0; i < tabNames.Length; i++)
         {
@@ -418,7 +418,7 @@ public partial class ScenePlayer
             int slot = first + index;
             SaveData? data = ReadSlot(slot);
             PanelContainer card = PhoneCard(u);
-            if (_phoneDeleteMode && !save)
+            if (_phoneDeleteMode && !save || save && slot >= autoFirst)
             {
                 card.SelfModulate = new Color(1.2f, 0.75f, 0.75f);
             }
@@ -459,7 +459,11 @@ public partial class ScenePlayer
 
             OnTap(card, () =>
             {
-                if (_phoneDeleteMode && !save)
+                if (slot >= autoFirst && (save || _phoneDeleteMode && data != null))
+                {
+                    Notice("このデータは保護されています", NoticeKind.Error);
+                }
+                else if (_phoneDeleteMode && !save)
                 {
                     if (data != null)
                     {
@@ -495,7 +499,9 @@ public partial class ScenePlayer
                     Confirm(19, () =>
                     {
                         _menuClosed = null;
+                        AutosaveBeforeLoad();
                         RestoreSave(data);
+                        LoadedNotice(slot);
                     });
                 }
             });
@@ -852,7 +858,9 @@ public partial class ScenePlayer
     {
         foreach (Node child in _ui.GetChildren())
         {
-            if (child is Control { ZIndex: 900 } box && !box.IsQueuedForDeletion())
+            // The engine notice panel also uses ZIndex 900 and stays hidden in _ui; it counted
+            // as an open dialog and after the first notice the game could not be closed.
+            if (child is Control { ZIndex: 900 } box && !box.IsQueuedForDeletion() && box.Visible && box != _notice)
             {
                 return true;
             }

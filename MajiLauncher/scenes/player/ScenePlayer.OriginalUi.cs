@@ -1112,6 +1112,12 @@ public partial class ScenePlayer
 
     private ExtraGrid ThumbnailGrid(int originalField)
     {
+        // A series: grid from system.dat (SE: CG 461, Replay 473 → 5x4 from 12,64 every 152x116).
+        if (AExtras)
+        {
+            return AThumbGrid(originalField == 288 ? 473 : 461);
+        }
+
         var s = new ExtraGrid(4, 3, new Vector2(40, 60), new Vector2(180, 160));
         return _originalGame ? OriginalGrid(originalField, new ExtraGrid(5, 4, new Vector2(12, 64), new Vector2(152, 116))) : s;
     }
@@ -1124,6 +1130,13 @@ public partial class ScenePlayer
 
     private void AddExtraBackground(Control menu)
     {
+        // The A-series extra modes (standalone and SE) use visual_mode.png from System.pac.
+        if (_a1Game && !_originalGame && _game?.LoadImage("visual_mode.png") is Image modeBackground)
+        {
+            menu.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(modeBackground), Size = Screen, MouseFilter = MouseFilterEnum.Ignore });
+            return;
+        }
+
         if (_originalGame && VisualImage(SystemInt(265, 725)) is Image picture)
         {
             menu.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(picture), MouseFilter = MouseFilterEnum.Ignore });

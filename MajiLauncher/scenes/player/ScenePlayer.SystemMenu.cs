@@ -25,6 +25,7 @@ public partial class ScenePlayer
         theme.SetStylebox("hover_pressed", "Button", pressed);
         theme.SetStylebox("disabled", "Button", normal);
         theme.SetColor("font_color", "Label", ink);
+        AddTooltipTheme(theme, font);
         page.Theme = theme;
     }
 
@@ -304,7 +305,7 @@ public partial class ScenePlayer
 
         Caption(L("Play end-game skits"), 340);
         SystemOptions(page, 340, ExitSkitSetting, ExitSkitEnabled ? ExitSkitSetting : ExitSkitSetting + 1,
-            new[] { L("Yes"), L("No") }, _ => L("Play a character skit when exiting the game."),
+            new[] { L("Yes"), L("No") }, option => ExitSkitTip(option == ExitSkitSetting),
             option => ExitSkitEnabled = option == ExitSkitSetting);
         Caption(L("Language"), 360);
         LanguageButton(page, "English", LanguagePacks.English, new Vector2(360, 360), font);
