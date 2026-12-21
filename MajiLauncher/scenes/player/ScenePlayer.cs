@@ -1343,7 +1343,9 @@ public partial class ScenePlayer : Control, INexasHost
     private readonly Dictionary<(ulong, string), ulong> _effectEnds = new();
     private readonly Dictionary<(ulong, string), List<Tween>> _chainedTweens = new();
 
-    private bool ChainArg(IReadOnlyList<ScriptValue> a) => _a1Game && !_originalGame && Int(a, 4) == 1;
+    // S too (same engine): without it the time bar of timed choices appeared all at once
+    // and layer bounces (chained LayerMove) overwrote each other.
+    private bool ChainArg(IReadOnlyList<ScriptValue> a) => (_a1Game || SStyleGame) && !_originalGame && Int(a, 4) == 1;
 
     private Tween? EffectTween(Node node, string property, int time, bool chain = false)
     {
