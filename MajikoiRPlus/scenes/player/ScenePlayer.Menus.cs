@@ -1803,7 +1803,7 @@ public partial class ScenePlayer
         }
 
         int first = _saveTab < 4 ? _saveTab * 25 : 100;
-        int count = _saveTab < 4 ? 25 : 10;
+        int count = _saveTab < 4 ? 25 : AAutoSlots;
         for (int row = 0; row < 10; row++)
         {
             int index = _saveScroll + row;
@@ -1829,12 +1829,21 @@ public partial class ScenePlayer
         AddSystemBar(menu);
     }
 
+    // Fork: espacios AUTO de la serie A como el original: 20, solo los llena el autoguardado
+    // (en rotación), no se puede guardar encima ni borrarlos, y al guardar se ven en rojo.
+    private int AAutoSlots => _a1Game ? 20 : 10;
+    private static bool IsAutoSlot(int slot) => slot >= 100 && slot < 200;
+
     private void AddSaveRow(Control menu, bool save, int slot, Vector2 position, Action? onClosed)
     {
         SaveData? data = ReadSlot(slot);
         TextureRect row = UiButton(menu, 56, position, () =>
         {
-            if (_deleteMode && data != null)
+            if (IsAutoSlot(slot) && (save || _deleteMode && data != null))
+            {
+                Notice("このデータは保護されています", NoticeKind.Error);
+            }
+            else if (_deleteMode && data != null)
             {
                 Confirm(21, () =>
                 {
@@ -1891,9 +1900,9 @@ public partial class ScenePlayer
             DrawSlotDefault(menu, slot, data, position);
         }
 
-        if (_deleteMode)
+        if (_deleteMode || save && IsAutoSlot(slot))
         {
-            row.Modulate = new Color(1, 0.8f, 0.8f);
+            row.Modulate = save && IsAutoSlot(slot) ? new Color(1f, 0.62f, 0.68f) : new Color(1, 0.8f, 0.8f);
         }
     }
 
