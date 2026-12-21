@@ -35,6 +35,9 @@ public partial class ScenePlayer
     {
         [FuncCtrl] = FuncCtrl + 3,
         [FuncShift] = FuncShift + 2,
+        // Autosave: "before loading" and "before overwriting" are off by default in the original.
+        [163] = 164,
+        [165] = 166,
     };
 
     private int RadioValue(int first) => ConfigValue(first, RadioDefaults.GetValueOrDefault(first, first));

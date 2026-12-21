@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Godot;
 using MajiRemake.Game;
@@ -552,9 +553,9 @@ public partial class ScenePlayer
         }
     }
 
-    // A-4 style layout in English: A-4 and A-5 (not A-Plus, which has its own fitting).
-    // The whole A series (A-1 to A-5) uses the same box as A-4 (same sizes in system.dat).
-    private bool AStyleText => !_originalGame && _a1Game && !_plusGame && UseGrisaia;
+    // Every A game, A Plus included, in any language: the patches were built on the Japanese release,
+    // so the box is the original's (face at the bottom left, large text, ruled lines, speaker colour).
+    private bool AStyleText => !_originalGame && _a1Game;
 
     private static string HangingIndentFull(string text)
     {
@@ -664,6 +665,94 @@ public partial class ScenePlayer
         label.AddThemeConstantOverride("shadow_offset_y", shadow);
         var (top, bottom) = AGradients[AOption(AGradientRow, 4, 2)];
         label.Material = GradationMaterial(lineHeight, top, bottom);
+    }
+
+    // Sample text on the MESSAGE tab, like the original: the two system.dat sample texts are typed
+    // into the wide bar at the message speed, with the auto-mode pause between them, using the chosen
+    // look (bold, outline, shadow, gradient). Settings are read on every pass, so changes show at once.
+    // The bar is drawn in the tab background (not a Button.dat row); its box is taken from the original.
+    private static readonly Rect2 AConfigSampleBox = new(24, 256, 708, 34);
+
+    private void AddAConfigSample(Control page, TextureRect bar) =>
+        AddAConfigSample(page, new Rect2(bar.Position, bar.Texture!.GetSize()));
+
+    private static bool IsSampleText(string text) =>
+        text.Trim().Length > 3 && !int.TryParse(text.Trim(), out _);
+
+    private void AddAConfigSample(Control page, Rect2 box)
+    {
+        if (page.HasMeta("a_sample"))
+        {
+            return;
+        }
+
+        page.SetMeta("a_sample", true);
+        // The two texts sit next to each other in system.dat (410/411 in the A games and the SE); they
+        // are found by content so the field shifts of each game don't matter.
+        object[]? fields = _game?.SystemTable?.Rows.Count > 0 ? _game.SystemTable.Rows[0] : null;
+        var texts = new List<string>();
+        for (int field = 300; fields != null && field + 1 < Math.Min(fields.Length, 520); field++)
+        {
+            if (fields[field] is string first && IsSampleText(first) && fields[field + 1] is string second && IsSampleText(second))
+            {
+                texts.Add(first.Trim());
+                texts.Add(second.Trim());
+                Trace($"## sample text: fields {field}-{field + 1}, bar {box.Position} {box.Size}");
+                break;
+            }
+        }
+
+        if (texts.Count == 0)
+        {
+            Trace("## sample text: texts not found in system.dat");
+            return;
+        }
+
+        Vector2 size = box.Size;
+        int fontSize = (int)Math.Round(22 * TextScale);
+        var label = new Label
+        {
+            Position = box.Position + new Vector2(14, 0),
+            Size = new Vector2(size.X - 28, size.Y),
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+            ClipText = true,
+        };
+        page.AddChild(label);
+        int index = 0;
+
+        void Show()
+        {
+            if (!GodotObject.IsInstanceValid(label) || !label.IsInsideTree())
+            {
+                return;
+            }
+
+            string text = texts[index];
+            index = (index + 1) % texts.Count;
+            label.Text = text;
+            ApplyALook(label, (int)size.Y);
+            label.AddThemeFontSizeOverride("font_size", fontSize);
+            label.AddThemeColorOverride("font_color", Colors.White);
+            float width = AFont.GetStringSize(text, HorizontalAlignment.Left, -1, fontSize).X;
+            float condense = width > label.Size.X ? Math.Max(AMinCondense, label.Size.X / width) : 1f;
+            label.Scale = new Vector2(condense, 1f);
+            label.Size = new Vector2((size.X - 28) / condense, size.Y);
+
+            double speed = TypeSpeed;
+            double typing = speed >= double.MaxValue ? 0 : text.Length / speed;
+            label.VisibleRatio = typing > 0 ? 0 : 1;
+            Tween tween = label.CreateTween();
+            if (typing > 0)
+            {
+                tween.TweenProperty(label, "visible_ratio", 1.0, typing);
+            }
+
+            tween.TweenInterval(AutoWaitSeconds(text.Length));
+            tween.TweenCallback(Callable.From(Show));
+        }
+
+        Show();
     }
 
     // When a font option changes in the menu, re-apply it to the visible message.

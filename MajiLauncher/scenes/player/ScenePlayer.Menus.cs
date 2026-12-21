@@ -868,6 +868,7 @@ public partial class ScenePlayer
             return;
         }
 
+        AutosaveBeforeOverwrite(slot);
         if (!OgSelecting && WriteOriginalSlot(slot, thumbnail))
         {
             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SlotPath(slot, "json")));
@@ -1454,6 +1455,7 @@ public partial class ScenePlayer
                     Confirm(19, () =>
                     {
                         HideQuickInfo();
+                        AutosaveBeforeLoad();
                         RestoreSave(data);
                         LoadedNotice(slot);
                     }, AskQuickLoad);
@@ -1596,6 +1598,7 @@ public partial class ScenePlayer
         }
 
         _choicePoints.Add(_lastMessagePoint);
+        AutosaveAtChoice();
         if (_choicePoints.Count > 20)
         {
             _choicePoints.RemoveAt(0);
@@ -1803,7 +1806,7 @@ public partial class ScenePlayer
         }
 
         int first = _saveTab < 4 ? _saveTab * 25 : 100;
-        int count = _saveTab < 4 ? 25 : 10;
+        int count = _saveTab < 4 ? 25 : AAutoSlots;
         for (int row = 0; row < 10; row++)
         {
             int index = _saveScroll + row;
@@ -1829,12 +1832,21 @@ public partial class ScenePlayer
         AddSystemBar(menu);
     }
 
+    // A-series AUTO slots like the original: 20 of them, filled only by autosave (in rotation);
+    // they can't be saved over or deleted, and they show red in the save menu.
+    private int AAutoSlots => _a1Game ? 20 : 10;
+    private static bool IsAutoSlot(int slot) => slot >= 100 && slot < 200;
+
     private void AddSaveRow(Control menu, bool save, int slot, Vector2 position, Action? onClosed)
     {
         SaveData? data = ReadSlot(slot);
         TextureRect row = UiButton(menu, 56, position, () =>
         {
-            if (_deleteMode && data != null)
+            if (IsAutoSlot(slot) && (save || _deleteMode && data != null))
+            {
+                Notice("このデータは保護されています", NoticeKind.Error);
+            }
+            else if (_deleteMode && data != null)
             {
                 Confirm(21, () =>
                 {
@@ -1867,6 +1879,7 @@ public partial class ScenePlayer
                 Confirm(19, () =>
                 {
                     _menuClosed = null;
+                    AutosaveBeforeLoad();
                     RestoreSave(data);
                     LoadedNotice(slot);
                 });
@@ -1891,9 +1904,9 @@ public partial class ScenePlayer
             DrawSlotDefault(menu, slot, data, position);
         }
 
-        if (_deleteMode)
+        if (_deleteMode || save && IsAutoSlot(slot))
         {
-            row.Modulate = new Color(1, 0.8f, 0.8f);
+            row.Modulate = save && IsAutoSlot(slot) ? new Color(1f, 0.62f, 0.68f) : new Color(1, 0.8f, 0.8f);
         }
     }
 
@@ -2056,6 +2069,8 @@ public partial class ScenePlayer
         AddSystemBar(menu);
     }
 
+    private bool _aConfigRowsTraced;
+
     private float BuildConfigPage(Control page, Action? onClosed)
     {
         TextureRect background = UiPicture(page, 84 + _configTab, Vector2.Zero);
@@ -2086,6 +2101,11 @@ public partial class ScenePlayer
                 }
 
                 object[] data = ButtonRow(row);
+                if (_a1Game && _configTab == 1 && !_aConfigRowsTraced)
+                {
+                    Trace($"##   MESSAGE row {at}->{row}: ({data[0]}, {data[1]}) {data[2]} pic {data[3]} {data[4]} {data[5]} \"{data[6]}\"");
+                }
+
                 if ((int)data[3] < 0 && (int)data[5] < 0)
                 {
                     continue;
@@ -2122,7 +2142,12 @@ public partial class ScenePlayer
                 }
                 else if ((int)data[3] >= 0 && !AddColorReset(page, row, data, () => OpenConfig(onClosed)))
                 {
-                    UiPicture(page, (int)data[3], new Vector2((int)data[0], (int)data[1])).TooltipText = (string)data[6];
+                    TextureRect picture = UiPicture(page, (int)data[3], new Vector2((int)data[0], (int)data[1]));
+                    picture.TooltipText = (string)data[6];
+                    if (_a1Game && _configTab == 1 && picture.Texture?.GetWidth() >= 600)
+                    {
+                        AddAConfigSample(page, picture);
+                    }
                 }
             }
         }
@@ -2132,7 +2157,17 @@ public partial class ScenePlayer
             AddRadioGroup(page, group, () => OpenConfig(onClosed));
         }
 
+        if (_a1Game && _configTab == 1)
+        {
+            _aConfigRowsTraced = true;
+        }
+
         AddExitSkitRows(page, _configTab, () => OpenConfig(onClosed));
+
+        if (_a1Game && _configTab == 1)
+        {
+            AddAConfigSample(page, AConfigSampleBox);
+        }
 
         if (_configTab == 1)
         {

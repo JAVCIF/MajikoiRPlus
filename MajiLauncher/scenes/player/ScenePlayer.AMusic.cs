@@ -194,8 +194,9 @@ public partial class ScenePlayer
 
     private static readonly Vector2 AEventIconAnchor = new(35, 34);
 
-    // In the Special Edition, Event.dat holds the events of all five games: only the running
-    // game's are listed, i.e. those whose script is in the first mounted Script*.pac (Script2 in A-2).
+    // Event.dat can hold the events of several games (all five in the SE, every game in A Plus): only
+    // the running game's are listed, i.e. those whose script is in the first mounted Script*.pac
+    // (Script2 for A-2 in the SE, Script in a standalone game).
     private string _aEventTraced = "";
 
     private List<int> AEventsOfThisGame(DatTable events)
@@ -206,8 +207,9 @@ public partial class ScenePlayer
             all.Add(r);
         }
 
+        // Standalone games too: A Plus's Event.dat holds every game's events (411 rows).
         Nexas.Pac.PacArchive? own = null;
-        if (_seEngine && _game != null)
+        if (_game != null)
         {
             foreach (Nexas.Pac.PacArchive archive in _game.Files.Archives)
             {
@@ -232,6 +234,7 @@ public partial class ScenePlayer
             Trace($"## events: {mine.Count} of {events.Rows.Count} belong to this game ({own.Name})");
         }
 
+        // If the game's pac has none of them, the full list is kept.
         return mine.Count > 0 ? mine : all;
     }
 

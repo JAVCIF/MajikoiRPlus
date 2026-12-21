@@ -1112,7 +1112,7 @@ public partial class ScenePlayer : Control, INexasHost
                 return LayerFlip(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
             case 178:
                 return ScreenFadeMode(2, Int(a, 0), Int(a, 1), Int(a, 2));
-            case 392 when _seEngine:
+            case 392 when _seEngine || _plusGame:
                 return SeDefaultBgm();
             case 0: case 1: case 9: case 13: case 14: case 15: case 17: case 25: case 31: case 53:
             case 55: case 56: case 74: case 75: case 84: case 85: case 104: case 105: case 106:
@@ -2394,11 +2394,7 @@ public partial class ScenePlayer : Control, INexasHost
         StartTyping();
         _nameText.Text = _speaker;
         _nameText.Visible = _speaker.Length > 0;
-        if (PlusEnglish)
-        {
-            FitPlusEnglish();
-        }
-        else if (AStyleText)
+        if (AStyleText)
         {
             FitAStyleLines();
         }
