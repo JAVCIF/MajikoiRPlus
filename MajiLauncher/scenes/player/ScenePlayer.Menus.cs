@@ -1586,7 +1586,7 @@ public partial class ScenePlayer
     {
         HideQuickInfo();
         SaveData? data = ReadSlot(slot);
-        if (!_originalGame)
+        if (!_originalGame || !OgClassic)
         {
             // S and A series, as in the original: the plate left of the bar, level with the cell.
             ShowSlotPreview(_quickBar, slot, data, new Vector2(-SlotPreviewSize.X, Mathf.Clamp(y - 27, 4, 600 - SlotPreviewSize.Y - 4)));
