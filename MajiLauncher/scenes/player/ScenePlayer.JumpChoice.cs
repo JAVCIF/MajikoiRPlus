@@ -104,7 +104,7 @@ public partial class ScenePlayer
         }
 
         // The screen is covered by a still picture: more time per frame can be spent so the jump ends sooner.
-        ulong end = Time.GetTicksMsec() + 120;
+        ulong end = Time.GetTicksMsec() + 250;
         while (_jumpToChoice && Time.GetTicksMsec() < end)
         {
             // It also stops at a selection screen (map, choosing who to go out with): it waits for a script button.
@@ -171,6 +171,7 @@ public partial class ScenePlayer
         _jumpToChoice = false;
         _jumpFirstClick = false;
         _stage.Visible = true;
+        BuildPendingStands();
         RenderPendingJumpMessage();
         FinishTyping();
         AudioServer.SetBusMute(0, false);
