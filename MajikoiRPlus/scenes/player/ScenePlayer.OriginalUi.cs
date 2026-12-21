@@ -1562,6 +1562,12 @@ public partial class ScenePlayer
         // detrás el fondo del título (Momoyo).
         if (_originalGame && _extraMode != 2)
         {
+            // Fork: Momoyo con el puño (hg010000.bmp de Visual.pac), el fondo de esos modos en Steam.
+            if (_game?.LoadImage("hg010000.bmp") is Image momoyo)
+            {
+                menu.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(momoyo), MouseFilter = MouseFilterEnum.Ignore });
+            }
+
             return;
         }
 
