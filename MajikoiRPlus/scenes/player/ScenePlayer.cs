@@ -1368,7 +1368,9 @@ public partial class ScenePlayer : Control, INexasHost
 
     private BuiltinResult LayersClearWhenDone(int id, int wait)
     {
-        if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer))
+        // Fork: una animación en bucle que ya dio una vuelta completa (las luces de Zhui-Zhui en A-2) se quita en el acto;
+        // esperar a que acabara la vuelta la dejaba encima del retrato siguiente. Solo se espera la primera vuelta (エア・吹上).
+        if (wait == 0 || _jumpToChoice || _restoring || !_nmvLayers.TryGetValue(id, out NmvLayer? layer) || (layer.Loop && layer.Time >= Math.Max(layer.File.DurationMs, 1)))
         {
             ClearLayer(id);
             return BuiltinResult.Continue;

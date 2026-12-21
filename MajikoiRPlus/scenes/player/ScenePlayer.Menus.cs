@@ -2701,8 +2701,35 @@ public partial class ScenePlayer
                 ImageTexture? thumb = Thumbnail($"cg:{open[0]}", open[0]);
                 var picture = new TextureRect { Texture = thumb, Position = at, Size = new Vector2(144, 108), MouseFilter = MouseFilterEnum.Stop };
                 menu.AddChild(picture);
-                picture.MouseEntered += () => picture.SelfModulate = new Color(1.25f, 1.25f, 1.25f);
-                picture.MouseExited += () => picture.SelfModulate = Colors.White;
+                Label? count = null;
+                Tween? blink = null;
+                picture.MouseEntered += () =>
+                {
+                    picture.SelfModulate = new Color(1.25f, 1.25f, 1.25f);
+                    if (_originalGame)
+                    {
+                        // Fork: como Steam, la miniatura destella y muestra cuántas variantes se han visto.
+                        if (count != null)
+                        {
+                            count.Visible = true;
+                        }
+
+                        blink?.Kill();
+                        blink = picture.CreateTween().SetLoops();
+                        blink.TweenProperty(picture, "self_modulate", new Color(1.55f, 1.55f, 1.55f), 0.18);
+                        blink.TweenProperty(picture, "self_modulate", Colors.White, 0.18);
+                    }
+                };
+                picture.MouseExited += () =>
+                {
+                    blink?.Kill();
+                    blink = null;
+                    picture.SelfModulate = Colors.White;
+                    if (count != null)
+                    {
+                        count.Visible = false;
+                    }
+                };
                 picture.GuiInput += @event =>
                 {
                     if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
@@ -2711,6 +2738,18 @@ public partial class ScenePlayer
                         ViewCg(open);
                     }
                 };
+                if (_originalGame)
+                {
+                    UiPicture(menu, UiAnim(257), at);
+                    count = UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(0, 80), 20, new Vector2(138, 26));
+                    count.HorizontalAlignment = HorizontalAlignment.Right;
+                    count.AddThemeColorOverride("font_color", new Color(1f, 0.84f, 0.3f));
+                    count.AddThemeColorOverride("font_outline_color", new Color(0.35f, 0.12f, 0.02f));
+                    count.AddThemeConstantOverride("outline_size", 6);
+                    count.MouseFilter = MouseFilterEnum.Ignore;
+                    count.Visible = false;
+                    continue;
+                }
             }
 
             UiPicture(menu, UiAnim(257), at);

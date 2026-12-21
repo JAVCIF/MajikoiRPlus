@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-21 #117 (original: fondo hg010000 en CG/Replay/Eventos)";
+    private const string ForkBuild = "2026-12-21 #118 (CG: contador y destello al pasar el ratón; luces en bucle se quitan al instante)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
