@@ -8,6 +8,24 @@
       "args": ["build", "${workspaceFolder}/MajikoiRPlus/MajikoiRPlus.csproj"],
       "problemMatcher": "$msCompile",
       "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "APK de Android (y se instala si hay teléfono por USB)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "${workspaceFolder}\\MajikoiRPlus\\build_android.bat"],
+      "options": { "cwd": "${workspaceFolder}\\MajikoiRPlus" },
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "Exe de Windows",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "${workspaceFolder}\\MajikoiRPlus\\build_windows.bat"],
+      "options": { "cwd": "${workspaceFolder}\\MajikoiRPlus" },
+      "problemMatcher": [],
+      "group": "build"
     }
   ]
 }

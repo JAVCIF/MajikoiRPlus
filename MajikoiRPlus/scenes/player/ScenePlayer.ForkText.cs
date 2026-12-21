@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-21 #147 (build_android.bat y build_windows.bat)";
+    private const string ForkBuild = "2026-12-21 #148 (tareas de VS Code para el APK y el exe)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
