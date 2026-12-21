@@ -348,9 +348,18 @@ public sealed class GameData : IDisposable
                 continue;
             }
 
+            // When the folder chosen as base is the Special Edition, only its assets are used (faces, stands, CGs,
+            // voices, music...). Its scripts (Script1-5) and per-game packs belong to another engine: the SE's
+            // System.bin won over the standalone A-2 one and the game stayed on a black screen.
+            bool special = IsSpecialEdition(folder);
             foreach (string path in System.IO.Directory.GetFiles(folder, "*.pac", Nexas.Pac.GamePath.AnyCase))
             {
                 string name = System.IO.Path.GetFileNameWithoutExtension(path);
+                if (special && (name.StartsWith("Script", StringComparison.OrdinalIgnoreCase) || SeGamePac(name) > 0))
+                {
+                    continue;
+                }
+
                 if (!name.StartsWith("Update", StringComparison.OrdinalIgnoreCase) &&
                     !name.Equals("Config", StringComparison.OrdinalIgnoreCase))
                 {
