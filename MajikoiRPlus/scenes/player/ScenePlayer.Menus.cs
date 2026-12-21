@@ -1740,7 +1740,8 @@ public partial class ScenePlayer
     {
         UpdateQuickBar(delta);
         UpdateQuickConfig(delta);
-        bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen && _choiceBox.Visible == false;
+        // Fork: en la serie A la barra de botones sigue en las opciones, como en el original.
+        bool inGame = _vm != null && !IsSystemScript(_vm.ScriptName) && !_menuOpen && (_choiceBox.Visible == false || _a1Game);
         _controlBar.Visible = inGame && !_windowHidden;
         if (!inGame)
         {

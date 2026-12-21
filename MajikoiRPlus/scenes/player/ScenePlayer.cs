@@ -2772,6 +2772,28 @@ public partial class ScenePlayer : Control, INexasHost
             _choiceBox.AddThemeConstantOverride("separation", 3);
             _choiceBox.Position = new Vector2((800 - width) / 2, centre - 47 / 2f - (count - 1) * 50 / 2f);
         }
+        else if (_a1Game)
+        {
+            // Fork: serie A como el original (medido en la A-2 suelta): placas del ancho de la opción más larga,
+            // centradas en x y hacia y=282, con el texto a la izquierda.
+            var probe = new Label();
+            StyleText(probe);
+            Font probeFont = probe.GetThemeFont("font");
+            int probeSize = probe.GetThemeFontSize("font_size");
+            probe.Free();
+            float longest = 0;
+            int count = 0;
+            foreach (string text in _choices)
+            {
+                longest = Math.Max(longest, probeFont.GetStringSize(text, HorizontalAlignment.Left, -1, probeSize).X);
+                count += text.Length > 0 ? 1 : 0;
+            }
+
+            width = Math.Clamp(longest + 28, 300, 760);
+            float centre = _window.Visible ? 180 : 282;
+            _choiceBox.AddThemeConstantOverride("separation", 3);
+            _choiceBox.Position = new Vector2((800 - width) / 2, centre - 47 / 2f - (Math.Max(count, 1) - 1) * 50 / 2f);
+        }
 
         for (int i = 0; i < _choices.Count; i++)
         {
@@ -2810,6 +2832,12 @@ public partial class ScenePlayer : Control, INexasHost
             else
             {
                 StyleText(label);
+                if (_a1Game)
+                {
+                    label.HorizontalAlignment = HorizontalAlignment.Left;
+                    label.Position = new Vector2(12, 0);
+                    label.Size = new Vector2(width - 12, 47);
+                }
             }
 
             Font labelFont = label.GetThemeFont("font");
