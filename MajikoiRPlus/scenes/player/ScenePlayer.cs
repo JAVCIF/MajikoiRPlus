@@ -2415,7 +2415,8 @@ public partial class ScenePlayer : Control, INexasHost
             _lastVoice = voice.Success ? voice.Groups[1].Value : "";
         }
 
-        if (voice.Success)
+        // Al saltar a la siguiente decisión no se cargan voces (el audio está silenciado); la última se reproduce al parar.
+        if (voice.Success && !_jumpToChoice)
         {
             PlayVoice(_lastVoice);
         }

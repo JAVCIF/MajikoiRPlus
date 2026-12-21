@@ -74,7 +74,8 @@ public partial class ScenePlayer
             return;
         }
 
-        ulong end = Time.GetTicksMsec() + 30;
+        // La pantalla está tapada con una foto fija: se puede gastar más tiempo por fotograma y terminar antes.
+        ulong end = Time.GetTicksMsec() + 120;
         while (_jumpToChoice && Time.GetTicksMsec() < end)
         {
             if (_vm.Finished || _menuOpen || _choiceBox.Visible || OgSelecting)
@@ -142,7 +143,20 @@ public partial class ScenePlayer
             PlayVoice(_lastVoice);
         }
 
-        _jumpCover?.QueueFree();
+        // La foto se desvanece en vez de desaparecer de golpe.
+        if (_jumpCover?.GetChild(0) is TextureRect picture)
+        {
+            CanvasLayer cover = _jumpCover;
+            picture.MouseFilter = Control.MouseFilterEnum.Ignore;
+            Tween fade = CreateTween();
+            fade.TweenProperty(picture, "modulate:a", 0f, 0.15);
+            fade.TweenCallback(Callable.From(cover.QueueFree));
+        }
+        else
+        {
+            _jumpCover?.QueueFree();
+        }
+
         _jumpCover = null;
         if (unread)
         {
