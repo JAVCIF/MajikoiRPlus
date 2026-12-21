@@ -716,13 +716,38 @@ public partial class ScenePlayer
         var preview = new Control { MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 20 };
         menu.AddChild(preview);
 
-        int newest = NewestSlot(0, OgNormalSlots);
-        for (int i = 0; i < 10; i++)
+        // The list refills in place when scrolling (the whole menu used to reopen, so the bar couldn't be
+        // dragged).
+        Action syncBar = () => { };
+        void Fill()
         {
-            int index = _ogSaveScroll + i;
-            int slot = OgListSlot(index);
-            object[] row = ButtonRow(15 + i);
-            AddOriginalSaveStrip(list, preview, save, slot, new Vector2((int)row[0], (int)row[1]), slot == newest, onClosed, Reopen);
+            foreach (Node child in list.GetChildren())
+            {
+                list.RemoveChild(child);
+                child.QueueFree();
+            }
+
+            preview.Visible = false;
+            int newest = NewestSlot(0, OgNormalSlots);
+            for (int i = 0; i < 10; i++)
+            {
+                int index = _ogSaveScroll + i;
+                int slot = OgListSlot(index);
+                object[] row = ButtonRow(15 + i);
+                AddOriginalSaveStrip(list, preview, save, slot, new Vector2((int)row[0], (int)row[1]), slot == newest, onClosed, Reopen);
+            }
+
+            syncBar();
+        }
+
+        void ScrollTo(int to)
+        {
+            to = Math.Clamp(to, 0, maxScroll);
+            if (to != _ogSaveScroll)
+            {
+                _ogSaveScroll = to;
+                Fill();
+            }
         }
 
         list.GuiInput += @event =>
@@ -731,69 +756,188 @@ public partial class ScenePlayer
                 wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
             {
                 list.AcceptEvent();
-                int to = Math.Clamp(_ogSaveScroll + (wheel.ButtonIndex == MouseButton.WheelUp ? -1 : 1), 0, maxScroll);
-                if (to != _ogSaveScroll)
-                {
-                    _ogSaveScroll = to;
-                    Reopen();
-                }
+                ScrollTo(_ogSaveScroll + (wheel.ButtonIndex == MouseButton.WheelUp ? -1 : 1));
             }
         };
 
-        var bar = new Control { Position = new Vector2(770, 35), Size = new Vector2(30, 530), MouseFilter = MouseFilterEnum.Pass };
-        menu.AddChild(bar);
-        UiPicture(bar, 26, Vector2.Zero);
-        float thumbHeight = Math.Max(20, 530f * 10 / total);
-        bar.AddChild(new ColorRect
-        {
-            Color = new Color(0.62f, 0.86f, 0.8f, 0.9f),
-            Position = new Vector2(5, (530 - thumbHeight) * _ogSaveScroll / maxScroll),
-            Size = new Vector2(20, thumbHeight),
-            MouseFilter = MouseFilterEnum.Ignore,
-        });
-        bar.GuiInput += @event =>
-        {
-            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
-            {
-                bar.AcceptEvent();
-                _ogSaveScroll = (int)Math.Round(maxScroll * Mathf.Clamp(click.Position.Y / 530f, 0, 1));
-                Reopen();
-            }
-        };
+        syncBar = AddOgPagedScrollBar(menu, total, 10, () => _ogSaveScroll, ScrollTo);
+        Fill();
 
         UiPicture(menu, SystemInt(237 + (save ? 0 : 1), save ? 72 : 73), Vector2.Zero);
 
-        var tabs = new Control { Position = new Vector2(0, 565), MouseFilter = MouseFilterEnum.Ignore };
+        // On Steam the 1~/25~/…/MOVE/DELETE/EDIT row sits right under the last slot (y≈538), not 30 px lower
+        // against TITLE/EXIT/BACK.
+        var tabs = new Control { Position = new Vector2(0, 535), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(tabs);
         UiPicture(tabs, SystemInt(201, 37), Vector2.Zero);
+        float tabY = (int)ButtonRow(36)[1];
+        TextureRect TabButton(int row, Action press, bool alternate = false)
+        {
+            TextureRect button = RowButton(tabs, row, Vector2.Zero, press, alternate);
+            button.Position = new Vector2(button.Position.X, button.Position.Y - (int)ButtonRow(row)[1] + tabY);
+            return button;
+        }
+
         int[] jumps = { 0, 24, 49, 74, OgNormalSlots };
         for (int i = 0; i < jumps.Length; i++)
         {
             int to = Math.Min(jumps[i], maxScroll);
-            RowButton(tabs, 36 + i, Vector2.Zero, () =>
-            {
-                _ogSaveScroll = to;
-                Reopen();
-            });
+            TabButton(36 + i, () => ScrollTo(to));
         }
 
-        RowButton(tabs, 41, Vector2.Zero, () =>
+        TabButton(41, () =>
         {
             _ogMoveMode = !_ogMoveMode;
             _ogDeleteMode = false;
             _ogMoveFrom = -1;
             Reopen();
         }, alternate: !_ogMoveMode);
-        RowButton(tabs, 42, Vector2.Zero, () =>
+        TabButton(42, () =>
         {
             _ogDeleteMode = !_ogDeleteMode;
             _ogMoveMode = false;
             _ogMoveFrom = -1;
             Reopen();
         }, alternate: !_ogDeleteMode);
-        RowButton(tabs, 43, Vector2.Zero, () => { }, alternate: true);
+        TabButton(43, () => { }, alternate: true);
+        if (_trace != null)
+        {
+            var rows = new System.Text.StringBuilder("## guardado: filas 36-43");
+            for (int row = 36; row <= 43; row++)
+            {
+                object[] data = ButtonRow(row);
+                rows.Append($" {row}=({data[0]},{data[1]}) anim {data[3]}/{data[4]}");
+            }
+
+            Trace(rows.ToString());
+        }
 
         AddOriginalSystemBar(menu);
+    }
+
+    // Original scroll bar (rail, 3-piece thumb and arrows from Interface.spm, like the backlog) for lists
+    // paged by rows (the slots).
+    private Action AddOgPagedScrollBar(Control menu, int total, int visible, Func<int> current, Action<int> scrollTo)
+    {
+        const float trackTop = 38, trackBottom = 534, downArrowY = 538;
+        const float trackHeight = trackBottom - trackTop;
+        int maxScroll = Math.Max(1, total - visible);
+        var bar = new Control { Position = new Vector2(770, 0), Size = new Vector2(30, 600), MouseFilter = MouseFilterEnum.Ignore };
+        menu.AddChild(bar);
+        UiPicture(bar, SystemInt(180, 26), Vector2.Zero);
+        var rail = new Control { Position = new Vector2(0, trackTop), Size = new Vector2(30, trackHeight), MouseFilter = MouseFilterEnum.Stop };
+        bar.AddChild(rail);
+        var thumb = new Control { Size = new Vector2(30, 40), MouseFilter = MouseFilterEnum.Stop };
+        bar.AddChild(thumb);
+        int topPiece = SystemInt(181, 27), middlePiece = SystemInt(182, 28), bottomPiece = SystemInt(183, 29);
+        float capTop = UiTexture(topPiece)?.Texture.GetHeight() ?? 10;
+        float capBottom = UiTexture(bottomPiece)?.Texture.GetHeight() ?? 10;
+        float size = Mathf.Round(Math.Clamp(trackHeight * visible / Math.Max(1, total), capTop + capBottom + 10, trackHeight));
+        UiPicture(thumb, topPiece, Vector2.Zero);
+        TextureRect middle = UiPicture(thumb, middlePiece, new Vector2(0, capTop));
+        middle.StretchMode = TextureRect.StretchModeEnum.Scale;
+        middle.Size = new Vector2(middle.Size.X, Math.Max(0, size - capTop - capBottom));
+        UiPicture(thumb, bottomPiece, new Vector2(0, size - capBottom));
+        thumb.Size = new Vector2(30, size);
+        float travel = Math.Max(1, trackHeight - size);
+
+        UiButton(bar, SystemInt(184, 30), Vector2.Zero, () => scrollTo(current() - 1));
+        UiButton(bar, SystemInt(185, 31), new Vector2(0, downArrowY), () => scrollTo(current() + 1));
+
+        void Sync()
+        {
+            if (IsInstanceValid(thumb))
+            {
+                thumb.Position = new Vector2(0, trackTop + travel * Math.Clamp(current() / (float)maxScroll, 0, 1));
+            }
+        }
+
+        void DragTo(float y, float grab) =>
+            scrollTo((int)Math.Round(maxScroll * Mathf.Clamp((y - grab - trackTop) / travel, 0, 1)));
+
+        float grabOffset = 0;
+        thumb.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } press)
+            {
+                thumb.AcceptEvent();
+                grabOffset = press.Position.Y;
+            }
+            else if (@event is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } drag)
+            {
+                thumb.AcceptEvent();
+                DragTo(thumb.Position.Y + drag.Position.Y, grabOffset);
+            }
+        };
+        rail.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
+            {
+                rail.AcceptEvent();
+                DragTo(trackTop + click.Position.Y, size / 2);
+            }
+        };
+
+        Sync();
+        return Sync;
+    }
+
+    // Slot text in Classic mode like Steam: fixed 9 px cells per half-width character (18 for full-width),
+    // tall narrow letters, yellow with a black edge, cut at 52 bytes.
+    private const int OgSlotCell = 9, OgSlotFontSize = 22, OgSlotBytes = 52;
+    private static readonly Color OgSlotYellow = new(0.94f, 0.94f, 0.2f);
+
+    private static bool OgWide(char c) => c > 0x7f && !(c >= '\uff61' && c <= '\uff9f');
+
+    private static string OgSlotCut(string text)
+    {
+        int bytes = 0;
+        for (int i = 0; i < text.Length; i++)
+        {
+            bytes += OgWide(text[i]) ? 2 : 1;
+            if (bytes > OgSlotBytes)
+            {
+                return text[..i];
+            }
+        }
+
+        return text;
+    }
+
+    private void OgMonoText(Control parent, string text, Vector2 baseline)
+    {
+        Font font = _originalFont ?? _font;
+        float half = Math.Max(1, font.GetStringSize("0", HorizontalAlignment.Left, -1, OgSlotFontSize).X);
+        float scale = OgSlotCell / half;
+        int cells = 0;
+        foreach (char c in text)
+        {
+            cells += OgWide(c) ? 2 : 1;
+        }
+
+        var box = new Control
+        {
+            Position = baseline - new Vector2(0, font.GetAscent(OgSlotFontSize)),
+            Size = new Vector2(cells * OgSlotCell, font.GetHeight(OgSlotFontSize)),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        float ascent = font.GetAscent(OgSlotFontSize);
+        box.Draw += () =>
+        {
+            box.DrawSetTransform(Vector2.Zero, 0, new Vector2(scale, 1));
+            float x = 0;
+            foreach (char c in text)
+            {
+                float cell = (OgWide(c) ? 2 : 1) * OgSlotCell;
+                string glyph = c.ToString();
+                float width = font.GetStringSize(glyph, HorizontalAlignment.Left, -1, OgSlotFontSize).X * scale;
+                var at = new Vector2((x + (cell - width) / 2) / scale, ascent);
+                box.DrawStringOutline(font, at, glyph, HorizontalAlignment.Left, -1, OgSlotFontSize, 4, Colors.Black);
+                box.DrawString(font, at, glyph, HorizontalAlignment.Left, -1, OgSlotFontSize, OgSlotYellow);
+                x += cell;
+            }
+        };
+        parent.AddChild(box);
     }
 
     private void AddOriginalSaveStrip(Control list, Control preview, bool save, int slot, Vector2 at, bool newest,
@@ -805,7 +949,7 @@ public partial class ScenePlayer
         {
             if (_ogMoveMode)
             {
-                if (_ogMoveFrom < 0 && data != null)
+                if (_ogMoveFrom < 0 && data != null && !auto)
                 {
                     _ogMoveFrom = slot;
                     reopen();
@@ -828,7 +972,7 @@ public partial class ScenePlayer
                     });
                 }
             }
-            else if (_ogDeleteMode && data != null)
+            else if (_ogDeleteMode && data != null && !auto)
             {
                 Confirm(21, () =>
                 {
@@ -865,7 +1009,7 @@ public partial class ScenePlayer
                 });
             }
         });
-        if (_ogDeleteMode || slot == _ogMoveFrom)
+        if ((_ogDeleteMode && !auto) || slot == _ogMoveFrom)
         {
             var marked = UiTexture(SystemInt(204, 43));
             if (marked != null)
@@ -898,7 +1042,15 @@ public partial class ScenePlayer
         }
 
         Font font = _originalFont ?? _font;
-        if (data != null)
+        if (OgClassic)
+        {
+            if (data != null)
+            {
+                OgMonoText(list, OgSlotCut(data.OgSlotText.Length > 0 ? data.OgSlotText : data.Text), at + new Vector2(50, 30));
+                OgMonoText(list, data.OgDate.Length > 0 ? data.OgDate : data.Date, at + new Vector2(559, 30));
+            }
+        }
+        else if (data != null)
         {
             OgLabel(list, data.Date, at + new Vector2(45, 5), 14, font, 300);
             string line = (data.Name.Length > 0 ? $"[{data.Name}] " : "") + data.Text.Replace("\n", " ");
@@ -909,7 +1061,7 @@ public partial class ScenePlayer
             OgLabel(list, "NO DATA", at + new Vector2(45, 14), 15, font, 300);
         }
 
-        if (newest)
+        if (newest && !OgClassic)
         {
             UiPicture(list, 65, at + new Vector2(770, 26));
         }

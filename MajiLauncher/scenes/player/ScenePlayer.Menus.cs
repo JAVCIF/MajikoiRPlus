@@ -602,6 +602,10 @@ public partial class ScenePlayer
         public string OriginalLine { get; set; } = "";
         public string OgFile { get; set; } = "";
 
+        // Original slot text and date exactly as Steam shows them (with " |" and seconds).
+        public string OgSlotText { get; set; } = "";
+        public string OgDate { get; set; } = "";
+
         // The message's @sNN size (0 = normal); the saved text no longer carries the tag.
         public int TextSize { get; set; }
 
