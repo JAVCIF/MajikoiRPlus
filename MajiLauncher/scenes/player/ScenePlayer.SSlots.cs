@@ -385,6 +385,9 @@ public partial class ScenePlayer
 
         _lastMessagePoint = null;
         _waitingClick = false;
+        // The checkpoint lands after the saved line's BeginMessage; without this the first line showed as free
+        // text (large, centred, no box) in the A series.
+        _messageBegun = true;
         _vm.Resume(ScriptValue.Zero);
         Trace($"## original save {Path.GetFileName(path)}: {scriptName} checkpoint {checkpoint} -> {ip}");
     }
