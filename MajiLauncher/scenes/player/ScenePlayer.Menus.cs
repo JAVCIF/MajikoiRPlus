@@ -476,6 +476,9 @@ public partial class ScenePlayer
 
         // Message text size (@sNN); 0 = normal.
         public int TextSize { get; set; }
+
+        // Choice entry of the original ("[ Choice ]" and the options, the picked one marked ">").
+        public bool Choice { get; set; }
     }
 
     private const int BacklogJumpPoints = 200;
@@ -1311,6 +1314,8 @@ public partial class ScenePlayer
         // The engine clears the screen when returning to the title; the original Majikoi's title script
         // does not clear layers and Effect.bin's calendar (EF_07_A.spm, "March 3") stayed on top.
         ResetScreen();
+        // A new game starts with an empty backlog (the previous one used to carry over).
+        _backlog.Clear();
         Callable.From(() => LoadScript("System.bin", TitleLabel)).CallDeferred();
     }
 

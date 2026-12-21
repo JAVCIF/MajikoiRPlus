@@ -933,8 +933,51 @@ public partial class ScenePlayer
 
 public partial class ScenePlayer
 {
+    // Original backlog in the S/A order: name on top, text below, voice at the left (clicking there plays
+    // it; anywhere else on the row jumps to that line) and choices as "[ Choice ]". No cells: the row is
+    // only highlighted under the mouse, like on Steam.
+    private static readonly Color OgChoiceColor = new(1f, 0.92f, 0.3f);
+
+    private void RecordChoice(List<string> options, int picked)
+    {
+        var lines = new System.Text.StringBuilder("[ Choice ]");
+        for (int i = 0; i < options.Count; i++)
+        {
+            if (options[i].Length > 0)
+            {
+                lines.Append('\n').Append(i == picked ? "> " : "   ").Append(options[i]);
+            }
+        }
+
+        _backlog.Add(new LogEntry("", lines.ToString(), "") { Choice = true, Color = OgChoiceColor });
+    }
+
+    private bool _ogUiDumped;
+
+    private void DumpOriginalUi()
+    {
+        if (_trace == null || _ogUiDumped)
+        {
+            return;
+        }
+
+        _ogUiDumped = true;
+        string dir = ProjectSettings.GlobalizePath(DebugDir).PathJoin("ui_original");
+        DirAccess.MakeDirRecursiveAbsolute(dir);
+        for (int id = 15; id <= 40; id++)
+        {
+            if (UiTexture(id) is { } piece && piece.Texture.GetImage() is Image image)
+            {
+                image.SavePng(dir.PathJoin($"{id:000}_{image.GetWidth()}x{image.GetHeight()}_{piece.Origin.X}_{piece.Origin.Y}.png"));
+            }
+        }
+
+        Trace("## original interface 15-40 dumped to " + dir);
+    }
+
     private void OpenOriginalBacklog()
     {
+        DumpOriginalUi();
         Control menu = OpenMenu(null);
         Font font = _originalFont ?? _font;
         var scroll = new ScrollContainer
@@ -953,25 +996,27 @@ public partial class ScenePlayer
         int textWidth = SystemInt(121, 620);
         foreach (LogEntry entry in _backlog)
         {
+            bool named = entry.Name.Length > 0 && !entry.Choice;
             var text = new Label
             {
                 Text = entry.Text,
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                Position = new Vector2(textX, 12),
+                AutowrapMode = entry.Choice ? TextServer.AutowrapMode.Off : TextServer.AutowrapMode.WordSmart,
+                Position = new Vector2(textX, 11 + (named ? OriginalLineHeight : 0)),
                 Size = new Vector2(textWidth, 0),
                 MouseFilter = MouseFilterEnum.Ignore,
             };
             StyleOriginalText(text, font);
-            if (entry.Name.Length > 0 && OriginalSpeakerColor(entry.Name) is Color speaker)
+            Color? colour = entry.Choice ? entry.Color : entry.Name.Length > 0 ? OriginalSpeakerColor(entry.Name) : null;
+            if (colour is Color tint)
             {
-                text.AddThemeColorOverride("font_color", speaker);
-                text.AddThemeColorOverride("font_outline_color", speaker.Darkened(0.78f));
+                text.AddThemeColorOverride("font_color", tint);
+                text.AddThemeColorOverride("font_outline_color", tint.Darkened(0.78f));
             }
 
             Vector2 measured = font.GetMultilineStringSize(entry.Text, HorizontalAlignment.Left, textWidth, OriginalTextSize);
-            int lines = Math.Max(1, (int)Math.Ceiling(measured.Y / Math.Max(1, font.GetHeight(OriginalTextSize)) - 0.01));
-            float textHeight = lines * OriginalLineHeight;
-            float height = Math.Max(textHeight + 22, 49);
+            int lines = Math.Max(entry.Text.Split('\n').Length,
+                Math.Max(1, (int)Math.Ceiling(measured.Y / Math.Max(1, font.GetHeight(OriginalTextSize)) - 0.01)));
+            float height = Math.Max((lines + (named ? 1 : 0)) * OriginalLineHeight + 22, 49);
 
             var box = new Control { CustomMinimumSize = new Vector2(770, height), MouseFilter = MouseFilterEnum.Pass };
             list.AddChild(box);
@@ -981,79 +1026,53 @@ public partial class ScenePlayer
             box.AddChild(hover);
             BacklogBox(pieces, SystemInt(168, 19), SystemInt(169, 20), SystemInt(170, 21), height);
             BacklogBox(hover, SystemInt(171, 22), SystemInt(172, 23), SystemInt(173, 24), height);
-            box.MouseEntered += () => hover.Visible = true;
+            bool active = entry.Point != null || entry.Voice.Length > 0;
+            box.MouseEntered += () => hover.Visible = active;
             box.MouseExited += () => hover.Visible = false;
             if (entry.Point != null)
             {
-                LogEntry line = entry;
-                box.TooltipText = "Go back to this line";
+                box.TooltipText = _system.Language == MajiRemake.Game.LanguagePacks.Japanese ? "この行に戻る" : "Go back to this line";
+            }
+
+            if (named)
+            {
+                Label name = OgLabel(box, entry.Name, new Vector2(textX - 4, 11), OriginalTextSize, font, textWidth);
+                name.Size = new Vector2(textWidth, OriginalLineHeight);
+            }
+
+            box.AddChild(text);
+            LogEntry line = entry;
+            int voiceColumn = textX - 20;
+            if (entry.Voice.Length > 0)
+            {
+                string voice = entry.Voice;
+                UiButton(box, SystemInt(174, 25), new Vector2(14, height / 2f), () => PlayVoice(voice));
+            }
+
+            if (active)
+            {
                 box.GuiInput += @event =>
                 {
-                    if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                    if (@event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
+                    {
+                        return;
+                    }
+
+                    if (click.Position.X < voiceColumn && line.Voice.Length > 0)
+                    {
+                        box.AcceptEvent();
+                        PlayVoice(line.Voice);
+                    }
+                    else if (line.Point != null)
                     {
                         box.AcceptEvent();
                         Callable.From(() => JumpToBacklogLine(line)).CallDeferred();
                     }
                 };
             }
-
-            if (entry.Name.Length > 0)
-            {
-                Label name = OgLabel(box, entry.Name, new Vector2(24, 12), 18, font, textX - 50);
-                name.HorizontalAlignment = HorizontalAlignment.Right;
-                Color? colour = OriginalSpeakerColor(entry.Name);
-                if (colour != null)
-                {
-                    name.AddThemeColorOverride("font_color", colour.Value);
-                }
-            }
-
-            box.AddChild(text);
-            if (entry.Voice.Length > 0)
-            {
-                string voice = entry.Voice;
-                UiButton(box, SystemInt(174, 25), new Vector2(textX - 16, 12 + OriginalLineHeight / 2f), () => PlayVoice(voice));
-            }
         }
 
-        var bar = new Control { Position = new Vector2(770, 0), Size = new Vector2(30, 600), MouseFilter = MouseFilterEnum.Pass };
-        menu.AddChild(bar);
-        UiPicture(bar, 26, Vector2.Zero);
-        var thumb = new ColorRect { Color = new Color(0.62f, 0.86f, 0.8f, 0.9f), Size = new Vector2(20, 40), MouseFilter = MouseFilterEnum.Ignore };
-        bar.AddChild(thumb);
-        void SyncThumb()
-        {
-            if (!IsInstanceValid(scroll))
-            {
-                return;
-            }
-
-            VScrollBar v = scroll.GetVScrollBar();
-            double range = Math.Max(1, v.MaxValue - v.Page);
-            float size = (float)Math.Clamp(600 * v.Page / Math.Max(1, v.MaxValue), 20, 600);
-            thumb.Size = new Vector2(20, size);
-            thumb.Position = new Vector2(5, (float)((600 - size) * Math.Clamp(scroll.ScrollVertical / range, 0, 1)));
-        }
-
-        scroll.GetVScrollBar().ValueChanged += _ => SyncThumb();
-        bar.GuiInput += @event =>
-        {
-            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } ||
-                @event is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left })
-            {
-                bar.AcceptEvent();
-                VScrollBar v = scroll.GetVScrollBar();
-                float y = ((InputEventMouse)@event).Position.Y;
-                scroll.ScrollVertical = (int)((v.MaxValue - v.Page) * Mathf.Clamp(y / 600f, 0, 1));
-            }
-        };
-
-        Callable.From(() =>
-        {
-            scroll.ScrollVertical = (int)scroll.GetVScrollBar().MaxValue;
-            SyncThumb();
-        }).CallDeferred();
-
+        AddOriginalScrollBar(menu, scroll);
         scroll.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown })
@@ -1067,6 +1086,118 @@ public partial class ScenePlayer
             }
         };
         AddOriginalSystemBar(menu, false);
+    }
+
+    // Backlog scroll bar like Steam's: up arrow, rail with a light rounded thumb, down arrow; the thumb
+    // can be dragged and a click on the rail jumps there.
+    private void AddOriginalScrollBar(Control menu, ScrollContainer scroll)
+    {
+        const float barX = 770, barWidth = 30, arrow = 34, trackTop = arrow + 4, trackHeight = 600 - (arrow + 4) * 2;
+        var bar = new Control { Position = new Vector2(barX, 0), Size = new Vector2(barWidth, 600), MouseFilter = MouseFilterEnum.Ignore };
+        menu.AddChild(bar);
+        UiPicture(bar, 26, Vector2.Zero);
+        var rail = new Panel { Position = new Vector2(10, trackTop), Size = new Vector2(10, trackHeight), MouseFilter = MouseFilterEnum.Stop };
+        rail.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(0.03f, 0.22f, 0.22f, 0.75f),
+            CornerRadiusTopLeft = 5, CornerRadiusTopRight = 5, CornerRadiusBottomLeft = 5, CornerRadiusBottomRight = 5,
+        });
+        bar.AddChild(rail);
+        var thumb = new Panel { Position = new Vector2(7, trackTop), Size = new Vector2(16, 40), MouseFilter = MouseFilterEnum.Stop };
+        thumb.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(0.72f, 0.95f, 0.92f),
+            BorderColor = new Color(1f, 1f, 1f, 0.95f),
+            BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
+            CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
+            ShadowColor = new Color(0, 0, 0, 0.35f), ShadowSize = 2,
+        });
+        bar.AddChild(thumb);
+
+        Button Arrow(bool up)
+        {
+            var button = new Button
+            {
+                Text = up ? "▲" : "▼",
+                Position = new Vector2(2, up ? 2 : 600 - arrow - 2),
+                Size = new Vector2(barWidth - 4, arrow),
+                FocusMode = Control.FocusModeEnum.None,
+                MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+            };
+            var normal = new StyleBoxFlat
+            {
+                BgColor = new Color(0.05f, 0.42f, 0.4f), BorderColor = new Color(0.75f, 0.95f, 0.92f),
+                BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
+                CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6, CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6,
+            };
+            var lit = (StyleBoxFlat)normal.Duplicate();
+            lit.BgColor = new Color(0.1f, 0.62f, 0.58f);
+            button.AddThemeStyleboxOverride("normal", normal);
+            button.AddThemeStyleboxOverride("hover", lit);
+            button.AddThemeStyleboxOverride("pressed", lit);
+            button.AddThemeColorOverride("font_color", new Color(0.85f, 1f, 0.97f));
+            button.AddThemeColorOverride("font_hover_color", Colors.White);
+            button.AddThemeFontSizeOverride("font_size", 14);
+            button.Pressed += () => scroll.ScrollVertical = Math.Max(0, scroll.ScrollVertical + (up ? -120 : 120));
+            bar.AddChild(button);
+            return button;
+        }
+
+        Arrow(true);
+        Arrow(false);
+
+        void Sync()
+        {
+            if (!IsInstanceValid(scroll) || !IsInstanceValid(thumb))
+            {
+                return;
+            }
+
+            VScrollBar v = scroll.GetVScrollBar();
+            double range = Math.Max(1, v.MaxValue - v.Page);
+            float size = (float)Math.Clamp(trackHeight * v.Page / Math.Max(1, v.MaxValue), 30, trackHeight);
+            thumb.Size = new Vector2(16, size);
+            thumb.Position = new Vector2(7, trackTop + (float)((trackHeight - size) * Math.Clamp(scroll.ScrollVertical / range, 0, 1)));
+        }
+
+        void ScrollTo(float y, float grab)
+        {
+            VScrollBar v = scroll.GetVScrollBar();
+            float travel = Math.Max(1, trackHeight - thumb.Size.Y);
+            float at = Mathf.Clamp((y - grab - trackTop) / travel, 0, 1);
+            scroll.ScrollVertical = (int)((v.MaxValue - v.Page) * at);
+        }
+
+        float grabOffset = 0;
+        thumb.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } press)
+            {
+                thumb.AcceptEvent();
+                grabOffset = press.Position.Y;
+            }
+            else if (@event is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } drag)
+            {
+                thumb.AcceptEvent();
+                ScrollTo(thumb.Position.Y + drag.Position.Y, grabOffset);
+            }
+        };
+        rail.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
+            {
+                rail.AcceptEvent();
+                ScrollTo(trackTop + click.Position.Y, thumb.Size.Y / 2);
+            }
+        };
+
+        scroll.GetVScrollBar().ValueChanged += _ => Sync();
+        scroll.GetVScrollBar().Changed += Sync;
+        Callable.From(() =>
+        {
+            scroll.ScrollVertical = (int)scroll.GetVScrollBar().MaxValue;
+            Sync();
+        }).CallDeferred();
     }
 
     private void BacklogBox(Control parent, int top, int middle, int bottom, float height)
