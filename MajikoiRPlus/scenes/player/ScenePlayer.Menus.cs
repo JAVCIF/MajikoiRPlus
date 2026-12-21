@@ -2029,12 +2029,15 @@ public partial class ScenePlayer
     // Fork: espacio de guardado de la serie A como el original (SE): número en la pestaña, miniatura
     // pegada, la línea en grande con la fuente de mensajes y la fecha a la derecha en amarillo;
     // los vacíos, « NO DATA » centrado en rojo.
+    // Fork: centro horizontal de la casilla del número (medido sobre la A-3).
+    private const float SlotNumberCenter = 12.5f;
+
     private void DrawASlot(Control menu, int slot, SaveData? data, Vector2 position)
     {
         // Fork: el número con las mismas cifras en imagen que la barra rápida; en los AUTO, "AUTO" encima.
         bool auto = IsAutoSlot(slot);
         string digits = (auto ? slot - 99 : slot + 1).ToString();
-        float digitX = position.X + 17 - (digits.Length - 1) * 4.5f;
+        float digitX = position.X + SlotNumberCenter - (digits.Length - 1) * 4.5f;
         float digitY = position.Y + (auto ? 31 : 24);
         foreach (char digit in digits)
         {
@@ -2045,7 +2048,7 @@ public partial class ScenePlayer
 
         if (auto)
         {
-            UiPicture(menu, UiAnim(78), position + new Vector2(17, 16));
+            UiPicture(menu, UiAnim(78), position + new Vector2(SlotNumberCenter, 16));
         }
 
         if (data == null)
