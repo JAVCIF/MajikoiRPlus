@@ -453,6 +453,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
         else
         {
+            ImportAProgress();
             ImportAchievementProgress();
         }
 

@@ -11,7 +11,9 @@ public partial class ScenePlayer
 
     private void SkipToNextChoice()
     {
-        if (_choiceBox.Visible && !_jumpToChoice && !_menuOpen)
+        // Not during the selection phase either (choosing who to go out with, maps), like the original.
+        bool selecting = OgSelecting || (_waitingButton && _vm != null && !IsSystemScript(_vm.ScriptName));
+        if ((_choiceBox.Visible || selecting) && !_jumpToChoice && !_menuOpen)
         {
             Notice("選択肢ではジャンプできません");
             return;
@@ -22,10 +24,24 @@ public partial class ScenePlayer
             return;
         }
 
-        // Like the original: if the current line is unread, the jump does not start (notice only).
-        if (_waitingClick && !_system.Read.Contains(_currentReadKey))
+        // Like the original: with "skip read text only", an unread current line stops the jump before it
+        // starts (notice only). With "skip all" it asks for confirmation and also skips unread text.
+        if (!JumpSkipsUnread && _waitingClick && !_system.Read.Contains(_currentReadKey))
         {
             Notice("未読文はジャンプできません");
+            return;
+        }
+
+        // The picture covering the screen is taken a moment later, without the confirmation window.
+        Confirm(24, () => GetTree().CreateTimer(0.05).Timeout += StartJump, AskNextChoice);
+    }
+
+    private bool JumpSkipsUnread => !SkipReadOnly || _skipAll;
+
+    private void StartJump()
+    {
+        if (_jumpToChoice || _vm == null || _menuOpen || _choiceBox.Visible)
+        {
             return;
         }
 
@@ -92,7 +108,7 @@ public partial class ScenePlayer
 
             if (_waitingClick)
             {
-                if (!_jumpFirstClick && !_system.Read.Contains(_currentReadKey))
+                if (!_jumpFirstClick && !JumpSkipsUnread && !_system.Read.Contains(_currentReadKey))
                 {
                     EndJump(true);
                     return;

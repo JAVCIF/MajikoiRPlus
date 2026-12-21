@@ -45,12 +45,9 @@ public partial class ScenePlayer
             entries = null;
         }
 
-        if (entries == null)
-        {
-            return;
-        }
-
+        entries ??= new List<OgScriptEntry>();
         int used = 0, skipped = 0, unlocked = 0;
+        var exactScripts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (OgScriptEntry entry in entries)
         {
             if (entry.Executed.Length == 0 || _game.LoadScript(entry.Name) is not NexasScript script)
@@ -67,6 +64,7 @@ public partial class ScenePlayer
             }
 
             used++;
+            exactScripts.Add(entry.Name);
             int lastLine = -1;
             foreach (var (checkpoint, voice) in lines)
             {
@@ -105,7 +103,8 @@ public partial class ScenePlayer
             }
         }
 
-        Trace($"## retroactive achievements {game}: {used} scripts used, {skipped} from another edition (skipped), {unlocked} unlocked");
+        int fromScenes = ImportEndingsFromScenes(game, exactScripts);
+        Trace($"## retroactive achievements {game}: {used} scripts used, {skipped} from another edition (skipped), {unlocked} unlocked, {fromScenes} from seen scenes");
     }
 
     // Script lines: checkpoint (op 29) where each text starts and its voice (if any).
