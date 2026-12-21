@@ -2304,7 +2304,8 @@ public partial class ScenePlayer
             return;
         }
 
-        if (_a1Game)
+        // Majikoi S has the same backlog as the A games (rows, 【name】, voice icon, scroll bar).
+        if (_a1Game || SStyleGame)
         {
             OpenABacklog();
             return;
