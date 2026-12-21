@@ -28,6 +28,8 @@ public partial class ScenePlayer
         public Dictionary<int, Dictionary<int, int>> Arrays { get; set; } = new();
 
         public string Language { get; set; } = "";
+
+        public string MessageFontName { get; set; } = "";
     }
 
     private static bool _originalGame;
@@ -2093,13 +2095,13 @@ public partial class ScenePlayer
     {
         TextureRect background = UiPicture(page, 84 + _configTab, Vector2.Zero);
         float height = background.Texture?.GetHeight() ?? 525;
-        if (_configTab == 1 && !_a1Game)
+        if (_configTab == 1 && !_a1Game && !SStyleGame)
         {
             AddTextSizeRowS(page, () => OpenConfig(onClosed));
         }
         else if (_configTab == 1)
         {
-            AddFontNameRowA(page);
+            AddFontNameRowA(page, () => OpenConfig(onClosed));
         }
 
         if (_configTab == 0 && !_a1Game)
@@ -2158,10 +2160,22 @@ public partial class ScenePlayer
 
                     group.Add(row);
                 }
+                // In S the sample-text bar is a row with no picture of its own (only the hover one,
+                // 249); the box comes from that picture placed at the row's position.
+                else if (SStyleGame && _configTab == 1 && (int)data[3] < 0 && (int)data[4] < 0 && (int)data[1] != 640 &&
+                         UiTexture((int)data[5]) is { } bar)
+                {
+                    AddAConfigSample(page, new Rect2(new Vector2((int)data[0], (int)data[1]) + bar.Origin, bar.Texture.GetSize()));
+                }
                 else if ((int)data[3] >= 0 && !AddColorReset(page, row, data, () => OpenConfig(onClosed)))
                 {
                     TextureRect picture = UiPicture(page, (int)data[3], new Vector2((int)data[0], (int)data[1]));
                     picture.TooltipText = (string)data[6];
+                    if (_configTab == 1 && (int)data[1] == 640 && CanPickFont)
+                    {
+                        int step = (int)data[0] < 470 ? -1 : 1;
+                        OnLeftClick(picture, () => StepMessageFont(step, () => OpenConfig(onClosed)));
+                    }
                     if (_a1Game && _configTab == 1 && picture.Texture?.GetWidth() >= 600)
                     {
                         AddAConfigSample(page, picture);
