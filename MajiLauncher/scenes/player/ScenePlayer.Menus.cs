@@ -2030,7 +2030,7 @@ public partial class ScenePlayer
     // right next to it, the line in large message font and the date on the right in yellow;
     // empty ones show « NO DATA » centred in red.
     // Horizontal centre of the number box (measured on A-3).
-    private const float SlotNumberCenter = 12.5f;
+    private const float SlotNumberCenter = 14f;
 
     private void DrawASlot(Control menu, int slot, SaveData? data, Vector2 position)
     {
