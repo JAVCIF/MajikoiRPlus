@@ -66,9 +66,10 @@ public partial class ScenePlayer
         line.AddThemeFontOverride("font", lineFont);
         line.AddThemeFontSizeOverride("font_size", 16);
         line.AddThemeConstantOverride("line_spacing", 2);
-        line.AddThemeColorOverride("font_color", new Color(0.08f, 0.08f, 0.12f));
-        line.AddThemeColorOverride("font_outline_color", Colors.White);
-        line.AddThemeConstantOverride("outline_size", 3);
+        // Same colour as the row: choices yellow, dialogue in the speaker colour, narration white.
+        line.AddThemeColorOverride("font_color", PreviewLineColor(data));
+        line.AddThemeColorOverride("font_outline_color", Colors.Black);
+        line.AddThemeConstantOverride("outline_size", 4);
         preview.AddChild(line);
 
         var date = new Label
@@ -119,6 +120,22 @@ public partial class ScenePlayer
         }
 
         return string.Join("\n", lines.GetRange(0, System.Math.Min(lines.Count, maxLines)));
+    }
+
+    private Color PreviewLineColor(SaveData data)
+    {
+        if (_originalGame)
+        {
+            return OgSlotLineColor(data);
+        }
+
+        string text = data.Text.TrimStart();
+        if (text.StartsWith('【') || text.StartsWith('['))
+        {
+            return SlotYellow;
+        }
+
+        return SpeakerTextColor(data.NameKey.Length > 0 ? data.NameKey : data.Name) ?? Colors.White;
     }
 
     private void ShowSlotPreview(Control parent, int slot, SaveData? data, Vector2 position)
