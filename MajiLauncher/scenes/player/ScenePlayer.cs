@@ -435,6 +435,10 @@ public partial class ScenePlayer : Control, INexasHost
             // Like the original game, the button bar starts locked (orange button).
             _barLocked = true;
         }
+        else if (SStyleGame)
+        {
+            ApplyA1Layout();
+        }
 
         _vm = new NexasVm(this) { Log = Log, PopOnlyCallArgs = _a1Game || _originalGame, A4Ops = _a4Game || _seEngine };
         LoadSystemData();

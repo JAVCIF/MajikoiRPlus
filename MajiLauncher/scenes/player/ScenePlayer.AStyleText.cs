@@ -585,7 +585,10 @@ public partial class ScenePlayer
 
     // Every A game, A Plus included, in any language: the patches were built on the Japanese release,
     // so the box is the original's (face at the bottom left, large text, ruled lines, speaker colour).
-    private bool AStyleText => !_originalGame && _a1Game;
+    // Majikoi S too: its system.dat has the same box as the A games (fields 12 places earlier) and the
+    // original draws it the same way (name, large speaker-coloured text, ruled lines, @s).
+    private bool SStyleGame => !_originalGame && !_a1Game && _game != null;
+    private bool AStyleText => !_originalGame && (_a1Game || SStyleGame);
 
     private static string HangingIndentFull(string text)
     {
@@ -945,7 +948,7 @@ public partial class ScenePlayer
         {
             ApplyOriginalLayout();
         }
-        else if (_a1Game)
+        else if (_a1Game || SStyleGame)
         {
             ApplyA1Layout();
         }
