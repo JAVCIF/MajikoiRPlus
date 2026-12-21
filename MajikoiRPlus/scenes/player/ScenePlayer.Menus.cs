@@ -2510,9 +2510,9 @@ public partial class ScenePlayer
 
         var bar = new Control
         {
-            Position = _originalGame ? new Vector2(SystemInt(196, 448), 570) : aMusic ? new Vector2(370, 2) : new Vector2(150, 570),
+            // Fork: en el original las pestañas van arriba a la derecha (x de system.dat 196), como en Steam.
+            Position = _originalGame ? new Vector2(SystemInt(196, 448), 0) : aMusic ? new Vector2(370, 2) : new Vector2(150, 570),
             MouseFilter = MouseFilterEnum.Ignore,
-            Visible = !(_originalGame && mode == 2),
         };
         menu.AddChild(bar);
         UiPicture(bar, UiAnim(55), Vector2.Zero);
@@ -2546,7 +2546,11 @@ public partial class ScenePlayer
 
         if (_originalGame)
         {
-            AddOriginalSystemBar(menu, false);
+            // Fork: sin EXIT/BACK aparte; la barra de sonido (✕, ◀◀, ▶, ▶▶, ■, BACK) como en Steam y en los A.
+            if (mode != 2 || !AMusicMode)
+            {
+                AddASoundBar(menu);
+            }
         }
         else if (!aMusic)
         {
@@ -2565,6 +2569,12 @@ public partial class ScenePlayer
         {
             // Serie A: la columna de la derecha con flechas y barra, una página por paso.
             AddAScrollColumn(menu, _extraPage, Math.Max(0, pages - 1), 1, Math.Max(1, pages), show);
+            return;
+        }
+
+        if (_originalGame)
+        {
+            AddExtraScroll(menu, _extraPage, Math.Max(0, pages - 1), 1, Math.Max(1, pages), show);
             return;
         }
 
@@ -2653,9 +2663,8 @@ public partial class ScenePlayer
     private void BuildCgMode(Control menu)
     {
         int rows = _game?.CgMode?.Rows.Count ?? 0;
-        ExtraGrid grid = _originalGame
-            ? new ExtraGrid(4, 3, new Vector2(38, 65), new Vector2(183, 164))
-            : ThumbnailGrid(276);
+        // Fork: el original va en la rejilla de Steam (system.dat 276: 5x4 desde 12,64).
+        ExtraGrid grid = ThumbnailGrid(276);
         int perPage = grid.PerPage;
         int pages = (rows + perPage - 1) / perPage;
         for (int i = 0; i < perPage; i++)
@@ -2693,9 +2702,12 @@ public partial class ScenePlayer
             UiPicture(menu, UiAnim(257), at);
             if (_originalGame)
             {
-                var count = UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(0, 111), 14, new Vector2(144, 24));
-                count.HorizontalAlignment = HorizontalAlignment.Center;
-                count.AddThemeConstantOverride("outline_size", 4);
+                if (!OgClassic)
+                {
+                    var count = UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(0, 86), 14, new Vector2(140, 22));
+                    count.HorizontalAlignment = HorizontalAlignment.Right;
+                    count.AddThemeConstantOverride("outline_size", 4);
+                }
             }
             else if (!AExtras)
             {
@@ -2974,6 +2986,12 @@ public partial class ScenePlayer
     {
         DatTable? events = _game?.Events;
         int count = events?.Rows.Count ?? 0;
+        if (_originalGame && events != null)
+        {
+            BuildOgEventList(menu, events, count);
+            return;
+        }
+
         if (AExtras && events != null)
         {
             BuildAEventList(menu, events, count);

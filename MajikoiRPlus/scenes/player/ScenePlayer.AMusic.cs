@@ -18,7 +18,7 @@ public partial class ScenePlayer
 
     private bool _aMusicGridTraced;
 
-    private bool AMusicMode => (_a1Game || SStyleGame) && !_originalGame && _game?.LoadSpm(BgmNameSpm) != null;
+    private bool AMusicMode => (_a1Game || SStyleGame || _originalGame) && _game?.LoadSpm(BgmNameSpm) != null;
 
     // Rejilla de la lista en system.dat: columnas, filas, origen x/y, paso x/y.
     private ExtraGrid AMusicGrid()
@@ -52,7 +52,7 @@ public partial class ScenePlayer
 
     private void AddASoundBar(Control menu)
     {
-        var bar = new Control { Position = ASoundBarAt, MouseFilter = MouseFilterEnum.Ignore };
+        var bar = new Control { Position = _originalGame ? new Vector2(SystemInt(198, 480), 570) : ASoundBarAt, MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(bar);
         UiPicture(bar, UiAnim(53), Vector2.Zero);
         RowButton(bar, UiRow(69), Vector2.Zero, () => HideAExtraButtons(menu));
@@ -198,6 +198,134 @@ public partial class ScenePlayer
     }
 
     private static readonly Vector2 AEventIconAnchor = new(35, 34);
+
+    // Fork: modo eventos del original como en Steam: por filas, el título de EventName.spm centrado en la
+    // barra, y al pasar el ratón la barra se ilumina y sale una ventanita con título, tipo y subtítulo.
+    private void BuildOgEventList(Control menu, DatTable events, int count)
+    {
+        DumpAEventData(events);
+        ExtraGrid grid = ListGrid(294);
+        int totalRows = (count + grid.Columns - 1) / grid.Columns;
+        int maxTop = Math.Max(0, totalRows - grid.Rows);
+        int top = Math.Clamp(_extraPage, 0, maxTop);
+        _extraPage = top;
+        Control? tip = null;
+        for (int i = 0; i < grid.PerPage; i++)
+        {
+            int index = top * grid.Columns + i;
+            if (index >= count)
+            {
+                break;
+            }
+
+            object[] row = events.Rows[index];
+            string script = row.Length > 4 ? row[4] as string ?? "" : "";
+            bool open = _system.PlayedScripts.Contains(script.ToLowerInvariant());
+            Vector2 at = grid.At(i, columnFirst: false);
+            int chosen = index;
+            TextureRect bar = UiButton(menu, UiAnim(261), at, () =>
+            {
+                if (open)
+                {
+                    StartModeScript("EventMode.bin", chosen, 8);
+                }
+                else
+                {
+                    Notice("一度も見たことがないイベントです");
+                }
+            });
+            if (!open)
+            {
+                continue;
+            }
+
+            Vector2 barSize = bar.Size == Vector2.Zero ? new Vector2(360, 35) : bar.Size;
+            string title = row.Length > 1 ? row[1]?.ToString() ?? "" : "";
+            if (SpmImage(EventNameSpm, index) is Image name)
+            {
+                var picture = new TextureRect
+                {
+                    Texture = ImageTexture.CreateFromImage(name),
+                    MouseFilter = MouseFilterEnum.Ignore,
+                    Size = new Vector2(name.GetWidth(), name.GetHeight()),
+                };
+                picture.Position = SpmOrigin(EventNameSpm, index) is Vector2 nameOrigin
+                    ? bar.Position + (barSize / 2).Floor() + nameOrigin
+                    : bar.Position + ((barSize - picture.Size) / 2).Floor();
+                menu.AddChild(picture);
+            }
+            else
+            {
+                Label label = UiLabel(menu, title, at, 16, barSize);
+                label.HorizontalAlignment = HorizontalAlignment.Center;
+                label.VerticalAlignment = VerticalAlignment.Center;
+            }
+
+            string type = row[0] is int t ? _game!.EventTypeName(t) : "";
+            string subtitle = "";
+            foreach (int column in new[] { 2, 3, 5, 6 })
+            {
+                if (row.Length > column && row[column] is string { Length: > 0 } text && text != script)
+                {
+                    subtitle = text;
+                    break;
+                }
+            }
+
+            bar.MouseEntered += () =>
+            {
+                bar.SelfModulate = new Color(1.35f, 1.3f, 0.55f);
+                tip?.QueueFree();
+                float tipY = bar.Position.Y + barSize.Y + 96 > 560 ? bar.Position.Y - 92 : bar.Position.Y + barSize.Y - 2;
+                tip = OgEventTip(menu, new Vector2(bar.Position.X + 8, tipY), title, type, subtitle);
+            };
+            bar.MouseExited += () =>
+            {
+                tip?.QueueFree();
+                tip = null;
+            };
+        }
+
+        AddExtraScroll(menu, top, maxTop, grid.Rows, totalRows, ReopenExtra);
+    }
+
+    private Control OgEventTip(Control menu, Vector2 at, string title, string type, string subtitle)
+    {
+        var size = new Vector2(340, subtitle.Length > 0 ? 90 : 62);
+        var tip = new Control { Position = at, Size = size, MouseFilter = MouseFilterEnum.Ignore, ZIndex = 5 };
+        menu.AddChild(tip);
+        tip.AddChild(new ColorRect { Size = size, Color = new Color(0.12f, 0.12f, 0.55f), MouseFilter = MouseFilterEnum.Ignore });
+        tip.AddChild(new ColorRect { Position = new Vector2(2, 2), Size = size - new Vector2(4, 4), Color = new Color(0.97f, 0.97f, 0.95f, 0.96f), MouseFilter = MouseFilterEnum.Ignore });
+        void Line(string text, float y, Color colour)
+        {
+            var label = new Label
+            {
+                Text = text,
+                Position = new Vector2(6, y),
+                Size = new Vector2(size.X - 12, 26),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            label.AddThemeFontOverride("font", OriginalTextFont);
+            label.AddThemeFontSizeOverride("font_size", 20);
+            label.AddThemeColorOverride("font_color", colour);
+            label.AddThemeColorOverride("font_outline_color", Colors.Black);
+            label.AddThemeConstantOverride("outline_size", 4);
+            tip.AddChild(label);
+        }
+
+        void Rule(float y) => tip.AddChild(new ColorRect { Position = new Vector2(6, y), Size = new Vector2(size.X - 12, 2), Color = new Color(0.1f, 0.1f, 0.1f), MouseFilter = MouseFilterEnum.Ignore });
+        Line(title, 4, new Color(1f, 0.92f, 0.2f));
+        Rule(31);
+        Line(type, 33, Colors.White);
+        if (subtitle.Length > 0)
+        {
+            Rule(60);
+            Line(subtitle, 62, new Color(0.35f, 0.9f, 1f));
+        }
+
+        return tip;
+    }
 
     // Event.dat puede traer los eventos de varios juegos (los cinco en la SE, todos en A Plus): solo
     // van los del juego abierto, los que tienen su script en el primer Script*.pac montado (Script2 en
@@ -361,7 +489,7 @@ public partial class ScenePlayer
     private void BuildAMusicList(Control menu, DatTable order, int count)
     {
         _aMusicNames.Clear();
-        ExtraGrid grid = AMusicGrid();
+        ExtraGrid grid = _originalGame ? ListGrid(282) : AMusicGrid();
         int totalRows = (count + grid.Columns - 1) / grid.Columns;
         int maxTop = Math.Max(0, totalRows - grid.Rows);
         int top = Math.Clamp(_extraPage, 0, maxTop);
@@ -402,7 +530,31 @@ public partial class ScenePlayer
             PlaceAMusicName(name, row, bar);
         }
 
-        AddAScrollColumn(menu, top, maxTop, grid.Rows, totalRows, ReopenExtra);
+        AddExtraScroll(menu, top, maxTop, grid.Rows, totalRows, ReopenExtra);
+    }
+
+    // Fork: en el original, la barra del original (carril 26 y flechas 30/31) y la rueda; en los A, su columna.
+    private void AddExtraScroll(Control menu, int top, int maxTop, int visible, int total, Action<int> show)
+    {
+        if (!_originalGame)
+        {
+            AddAScrollColumn(menu, top, maxTop, visible, total, show);
+            return;
+        }
+
+        AddOgPagedScrollBar(menu, maxTop + 1, 1, () => top, to => show(Math.Clamp(to, 0, maxTop)));
+        menu.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: true } wheel &&
+                wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                int next = Math.Clamp(top + (wheel.ButtonIndex == MouseButton.WheelUp ? -1 : 1), 0, maxTop);
+                if (next != top)
+                {
+                    show(next);
+                }
+            }
+        };
     }
 
     // Columna derecha como la del original: flecha arriba (128), carril (42), barra (43-45) y

@@ -42,7 +42,7 @@ public partial class ScenePlayer
         >= 80 and <= 83 => s - 20,
         41 => 31, 42 => 32,
         44 => 34, 45 => 35,
-        >= 70 and <= 74 => s - 20,
+        >= 69 and <= 74 => s - 20,
         _ => s,
     };
 
