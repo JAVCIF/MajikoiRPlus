@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #81 (luz de S con su alfa real; selector de fuente también en japonés; carpeta fonts)";
+    private const string ForkBuild = "2026-12-20 #82 (S: modos extra como los A; EventName.spm ampliado al cargar)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;

@@ -18,7 +18,7 @@ public partial class ScenePlayer
 
     private bool _aMusicGridTraced;
 
-    private bool AMusicMode => _a1Game && !_originalGame && _game?.LoadSpm(BgmNameSpm) != null;
+    private bool AMusicMode => (_a1Game || SStyleGame) && !_originalGame && _game?.LoadSpm(BgmNameSpm) != null;
 
     // Rejilla de la lista en system.dat: columnas, filas, origen x/y, paso x/y.
     private ExtraGrid AMusicGrid()
@@ -46,7 +46,7 @@ public partial class ScenePlayer
 
     // Modos extra de la serie A con la disposición del original: título arriba a la izquierda,
     // pestañas arriba a la derecha, columna de desplazamiento y barra de sonido abajo (sin EXIT).
-    private bool AExtras => _a1Game && !_originalGame;
+    private bool AExtras => (_a1Game || SStyleGame) && !_originalGame;
 
     private static readonly Vector2 ASoundBarAt = new(485, 570);
 
