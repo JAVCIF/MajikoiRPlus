@@ -2682,9 +2682,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private bool KeepPromptWindow()
     {
-        // Fork: en el original (Steam) el clic cierra el cuadro (og_344) y las opciones salen solas, sin
-        // volver a mostrar "Skip the prologue?".
-        if (true || !_originalGame || _vm == null || _window.Visible || _backlog.Count == 0 ||
+        if (!_originalGame || _vm == null || _window.Visible || _backlog.Count == 0 ||
             !System.IO.Path.GetFileNameWithoutExtension(_vm.ScriptName).Equals("act_a_op", StringComparison.OrdinalIgnoreCase))
         {
             return false;
