@@ -965,6 +965,7 @@ public partial class ScenePlayer : Control, INexasHost
                 return ShowChoices(a.Count > 3 && !a[3].IsString ? a[3].Int : 0);
             case Builtins.LayerLoadSpm when !_originalGame:
                 // S: the frame and time bar of timed choices (SelectMenuTimeLimit.spm).
+                StopSkipBeforeTimedChoice(Str(a, 1));
                 ShowSpmLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
                 return BuiltinResult.Continue;
 
@@ -2126,6 +2127,9 @@ public partial class ScenePlayer : Control, INexasHost
         public readonly Queue<(Vector2 Target, double Seconds, int Mode)> Motions = new();
         public Tween? Motion;
         public Tween? Fade;
+
+        // The stand is appearing (towards opaque): a save at that moment stores it opaque.
+        public bool FadingIn;
     }
 
     private BuiltinResult WaitOriginalStand(int slot)
@@ -2220,6 +2224,7 @@ public partial class ScenePlayer : Control, INexasHost
                 fade.TweenProperty(ghost, "modulate:a", 0f, time / 100.0);
                 fade.TweenCallback(Callable.From(ghost.QueueFree));
                 Info(current).Fade = fade;
+                Info(current).FadingIn = false;
             }
 
             current.Texture = picture.Value.Texture;
@@ -2235,16 +2240,18 @@ public partial class ScenePlayer : Control, INexasHost
             Texture = picture.Value.Texture,
             Offset = -picture.Value.Origin,
             Position = StandHome(slot),
-            Modulate = new Color(1, 1, 1, time > 0 ? 0 : 1),
+            // When skipping or jumping it appears at once (it used to be half visible and was saved that way).
+            Modulate = new Color(1, 1, 1, time > 0 && !Skipping ? 0 : 1),
         };
         _layers.AddChild(sprite);
         _stands[slot] = sprite;
         Info(sprite).Character = character;
-        if (time > 0)
+        if (time > 0 && !Skipping)
         {
             Tween fadeIn = sprite.CreateTween();
             fadeIn.TweenProperty(sprite, "modulate:a", 1.0f, time / 100.0);
             Info(sprite).Fade = fadeIn;
+            Info(sprite).FadingIn = true;
         }
     }
 
@@ -2795,6 +2802,27 @@ public partial class ScenePlayer : Control, INexasHost
     }
 
     private static readonly Color PickedChoiceColor = new(1f, 0.92f, 0.3f);
+
+    // Timed choices: the jump to the next choice and skip mode stop when the time bar starts being
+    // built, so its animation (the border filling up) is seen in full.
+    private void StopSkipBeforeTimedChoice(string file)
+    {
+        if (!file.Contains("TimeLimit", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (_jumpToChoice)
+        {
+            EndJump(false);
+            Notice("次の選択肢まで進みました");
+        }
+
+        if (_skipMode)
+        {
+            SetSkipMode(false);
+        }
+    }
 
     private int _choiceTimerGeneration;
 
