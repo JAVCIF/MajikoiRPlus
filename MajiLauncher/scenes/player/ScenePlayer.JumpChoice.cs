@@ -69,6 +69,8 @@ public partial class ScenePlayer
         _jumpCover.AddChild(picture);
         AddChild(_jumpCover);
         AudioServer.SetBusMute(0, true);
+        // Nothing is drawn under the picture while the jump lasts (saves every frame on Android).
+        _stage.Visible = false;
     }
 
     private void JumpStep()
@@ -168,6 +170,7 @@ public partial class ScenePlayer
         Trace($"## jump to the choice: {_jumpLines} lines in {Time.GetTicksMsec() - _jumpStarted} ms; {_jumpFrames} frames, {_jumpBusyUsec / 1000} ms working, {_jumpMessageUsec / 1000} ms in messages, {_jumpPointUsec / 1000} ms in backlog points");
         _jumpToChoice = false;
         _jumpFirstClick = false;
+        _stage.Visible = true;
         RenderPendingJumpMessage();
         FinishTyping();
         AudioServer.SetBusMute(0, false);

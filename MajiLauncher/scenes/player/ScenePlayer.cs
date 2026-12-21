@@ -604,7 +604,12 @@ public partial class ScenePlayer : Control, INexasHost
             _vm.Resume(ScriptValue.Zero);
         }
 
-        UpdateNmvLayers(delta);
+        // .nmv animations are not decoded during the jump to the next choice.
+        if (!_jumpToChoice)
+        {
+            UpdateNmvLayers(delta);
+        }
+
         UpdateShakes(delta);
         UpdateWarps(delta);
         UpdateOriginalLayers(delta);
@@ -2444,7 +2449,11 @@ public partial class ScenePlayer : Control, INexasHost
 
         _shownRaw = raw;
         string text = NexasScript.CleanText(raw);
-        _messageText.Text = text;
+        // While jumping the box text is not changed either (Godot lays it out again at once).
+        if (!(_jumpToChoice && AStyleText))
+        {
+            _messageText.Text = text;
+        }
         _shownText = text;
         _shownName = _speaker;
         _shownNameKey = _speakerKey;
@@ -2572,6 +2581,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         _jumpPendingMessage = null;
+        _messageText.Text = NexasScript.CleanText(pending.Raw);
         _speaker = pending.Speaker;
         _speakerKey = pending.SpeakerKey;
         RenderMessage(pending.Face, pending.Raw, pending.Mode, 0);
