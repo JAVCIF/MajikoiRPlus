@@ -16,6 +16,8 @@ public partial class ScenePlayer
 
     private readonly List<(TextureRect Name, int Row)> _aMusicNames = new();
 
+    private bool _aMusicGridTraced;
+
     private bool AMusicMode => _a1Game && !_originalGame && _game?.LoadSpm(BgmNameSpm) != null;
 
     // Rejilla de la lista en system.dat: columnas, filas, origen x/y, paso x/y.
@@ -33,8 +35,261 @@ public partial class ScenePlayer
             grid = new ExtraGrid(2, 13, new Vector2(20, 45), new Vector2(380, 40));
         }
 
-        Trace($"## modo música: rejilla {grid.Columns}x{grid.Rows} en {grid.Origin} paso {grid.Step} (campo {field}{(sane ? "" : ", no válido: valores por defecto")})");
+        if (!_aMusicGridTraced)
+        {
+            _aMusicGridTraced = true;
+            Trace($"## modo música: rejilla {grid.Columns}x{grid.Rows} en {grid.Origin} paso {grid.Step} (campo {field}{(sane ? "" : ", no válido: valores por defecto")})");
+        }
+
         return grid;
+    }
+
+    // Modos extra de la serie A con la disposición del original: título arriba a la izquierda,
+    // pestañas arriba a la derecha, columna de desplazamiento y barra de sonido abajo (sin EXIT).
+    private bool AExtras => _a1Game && !_originalGame;
+
+    private static readonly Vector2 ASoundBarAt = new(485, 570);
+
+    private void AddASoundBar(Control menu)
+    {
+        var bar = new Control { Position = ASoundBarAt, MouseFilter = MouseFilterEnum.Ignore };
+        menu.AddChild(bar);
+        UiPicture(bar, UiAnim(53), Vector2.Zero);
+        RowButton(bar, UiRow(69), Vector2.Zero, () => HideAExtraButtons(menu));
+        RowButton(bar, UiRow(70), Vector2.Zero, () => StepMusic(-1));
+        RowButton(bar, UiRow(71), Vector2.Zero, () => PlayMusicTrack(Math.Max(0, _musicTrack)));
+        RowButton(bar, UiRow(72), Vector2.Zero, () => StepMusic(1));
+        RowButton(bar, UiRow(73), Vector2.Zero, () =>
+        {
+            _bgm.Stop();
+            RefreshAMusicNames();
+        });
+        RowButton(bar, UiRow(74), Vector2.Zero, CloseMenu);
+    }
+
+    // ✕ de la barra: oculta botones y lista para ver el fondo; cualquier clic los devuelve.
+    private void HideAExtraButtons(Control menu)
+    {
+        var hidden = new List<CanvasItem>();
+        foreach (Node child in menu.GetChildren())
+        {
+            if (child is CanvasItem item && item.Visible && child.GetIndex() > 0)
+            {
+                item.Visible = false;
+                hidden.Add(item);
+            }
+        }
+
+        var catcher = new Control { Size = Screen, MouseFilter = MouseFilterEnum.Stop };
+        menu.AddChild(catcher);
+        catcher.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: true })
+            {
+                catcher.AcceptEvent();
+                foreach (CanvasItem item in hidden)
+                {
+                    if (IsInstanceValid(item))
+                    {
+                        item.Visible = true;
+                    }
+                }
+
+                catcher.QueueFree();
+            }
+        };
+    }
+
+    // ── Modo eventos ──────────────────────────────────────────────────────────────────────
+    // Cada barra lleva el nombre del evento (EventName.spm) y el icono del personaje
+    // (CharIcon.spm); la fecha y la ruta salen en una ventanita (piezas de ayuda 102-110) al
+    // pasar el ratón, como en el original.
+    private const string EventNameSpm = "EventName.spm";
+    private const string CharIconSpm = "CharIcon.spm";
+
+    private void BuildAEventList(Control menu, DatTable events, int count)
+    {
+        DumpAEventData(events);
+        ExtraGrid grid = AListGrid(479, "eventos");
+        int totalRows = (count + grid.Columns - 1) / grid.Columns;
+        int maxTop = Math.Max(0, totalRows - grid.Rows);
+        int top = Math.Clamp(_extraPage, 0, maxTop);
+        _extraPage = top;
+        Control? tip = null;
+        for (int i = 0; i < grid.PerPage; i++)
+        {
+            int index = top * grid.Columns + i;
+            if (index >= count)
+            {
+                break;
+            }
+
+            object[] row = events.Rows[index];
+            string script = row.Length > 4 ? row[4] as string ?? "" : "";
+            bool open = _system.PlayedScripts.Contains(script.ToLowerInvariant());
+            Vector2 at = grid.At(i, columnFirst: false);
+            int chosen = index;
+            TextureRect bar = UiButton(menu, UiAnim(261), at, () =>
+            {
+                if (open)
+                {
+                    StartModeScript("EventMode.bin", chosen, 8);
+                }
+                else
+                {
+                    Notice("一度も見たことがないイベントです");
+                }
+            });
+            if (!open)
+            {
+                continue;
+            }
+
+            Vector2 barSize = bar.Size == Vector2.Zero ? new Vector2(360, 35) : bar.Size;
+            if (SpmImage(EventNameSpm, index) is Image name)
+            {
+                var picture = new TextureRect
+                {
+                    Texture = ImageTexture.CreateFromImage(name),
+                    MouseFilter = MouseFilterEnum.Ignore,
+                    Size = new Vector2(name.GetWidth(), name.GetHeight()),
+                };
+                picture.Position = bar.Position + ((barSize - picture.Size) / 2).Floor();
+                menu.AddChild(picture);
+            }
+
+            int character = AEventCharacter(row);
+            if (character >= 0 && _game?.RenderSpm(CharIconSpm, character) is var (icon, origin))
+            {
+                menu.AddChild(new TextureRect
+                {
+                    Texture = ImageTexture.CreateFromImage(icon),
+                    MouseFilter = MouseFilterEnum.Ignore,
+                    Size = new Vector2(icon.GetWidth(), icon.GetHeight()),
+                    Position = bar.Position + new Vector2(origin.X, origin.Y),
+                });
+            }
+
+            string date = row.Length > 1 ? row[1]?.ToString() ?? "" : "";
+            string route = row[0] is int type ? _game!.EventTypeName(type) : "";
+            bar.MouseEntered += () =>
+            {
+                tip?.QueueFree();
+                tip = AEventTip(menu, bar.Position + new Vector2(10, barSize.Y - 4), date, route);
+            };
+            bar.MouseExited += () =>
+            {
+                tip?.QueueFree();
+                tip = null;
+            };
+        }
+
+        AddAScrollColumn(menu, top, maxTop, grid.Rows, totalRows, ReopenExtra);
+        AddASoundBar(menu);
+    }
+
+    // Icono del personaje: la columna de Event.dat que lo indique; si no se sabe, el tipo (ruta).
+    private int AEventCharacter(object[] row) => row.Length > 0 && row[0] is int type ? type : -1;
+
+    private Control AEventTip(Control menu, Vector2 at, string date, string route)
+    {
+        var size = new Vector2(340, 64);
+        var tip = new Control { Position = at, Size = size, MouseFilter = MouseFilterEnum.Ignore, ZIndex = 5 };
+        menu.AddChild(tip);
+        // Ventana de nueve piezas: esquinas, bordes estirados y centro.
+        int[,] pieces = { { 102, 103, 104 }, { 105, 106, 107 }, { 108, 109, 110 } };
+        float left = 10, right = 13, upper = 10, lower = 14;
+        float[] xs = { 0, left, size.X - right }, ws = { left, size.X - left - right, right };
+        float[] ys = { 0, upper, size.Y - lower }, hs = { upper, size.Y - upper - lower, lower };
+        for (int r = 0; r < 3; r++)
+        {
+            for (int c = 0; c < 3; c++)
+            {
+                TextureRect piece = UiPicture(tip, UiAnim(pieces[r, c]), new Vector2(xs[c], ys[r]));
+                piece.StretchMode = TextureRect.StretchModeEnum.Scale;
+                piece.Position = new Vector2(xs[c], ys[r]);
+                piece.Size = new Vector2(ws[c], hs[r]);
+            }
+        }
+
+        Label TipLabel(string text, float y, Color colour)
+        {
+            var label = new Label
+            {
+                Text = text,
+                Position = new Vector2(8, y),
+                Size = new Vector2(size.X - 21, 24),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            label.AddThemeFontOverride("font", MessageFont);
+            label.AddThemeFontSizeOverride("font_size", 19);
+            label.AddThemeColorOverride("font_color", colour);
+            label.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.08f, 0.02f));
+            label.AddThemeConstantOverride("outline_size", 5);
+            tip.AddChild(label);
+            return label;
+        }
+
+        TipLabel(date, 4, new Color(1f, 0.92f, 0.2f));
+        tip.AddChild(new ColorRect { Position = new Vector2(10, 31), Size = new Vector2(size.X - 23, 2), Color = new Color(0.1f, 0.08f, 0.05f), MouseFilter = MouseFilterEnum.Ignore });
+        TipLabel(route, 34, Colors.White);
+        return tip;
+    }
+
+    // Con --trace: las tablas de eventos y las SPM de nombres e iconos, una vez.
+    private bool _aEventDumped;
+
+    private void DumpAEventData(DatTable events)
+    {
+        if (_trace == null || _aEventDumped || _game == null)
+        {
+            return;
+        }
+
+        _aEventDumped = true;
+        Trace($"## volcado Event.dat: {events.Rows.Count} filas");
+        for (int r = 0; r < events.Rows.Count && r < 40; r++)
+        {
+            Trace($"##   evento {r}: {string.Join(" | ", events.Rows[r])}");
+        }
+
+        DatTable? types = _game.EventTypes;
+        if (types != null)
+        {
+            for (int r = 0; r < types.Rows.Count; r++)
+            {
+                Trace($"##   tipo {r}: {string.Join(" | ", types.Rows[r])}");
+            }
+        }
+
+        foreach (string file in new[] { EventNameSpm, CharIconSpm })
+        {
+            SpmFile? spm = _game.LoadSpm(file);
+            Trace(spm == null
+                ? $"## volcado {file}: no se pudo leer"
+                : $"## volcado {file}: {spm.Animations.Count} animaciones; 0: \"{(spm.Animations.Count > 0 ? spm.Animations[0].Name : "")}\"");
+            for (int a = 0; spm != null && a < spm.Animations.Count && a < 40; a++)
+            {
+                int[] p = spm.Animations[a].Frames.Count > 0 ? spm.Animations[a].Frames[0].Patterns : Array.Empty<int>();
+                string box = p.Length > 0 && p[0] >= 0 && p[0] < spm.Patterns.Count
+                    ? $"{spm.Patterns[p[0]].Bounds.Size.X}x{spm.Patterns[p[0]].Bounds.Size.Y} en {spm.Patterns[p[0]].Bounds.Position}"
+                    : "vacía";
+                Trace($"##   {file} {a}: \"{spm.Animations[a].Name}\" {box}");
+            }
+        }
+    }
+
+    private ExtraGrid AListGrid(int seField, string what)
+    {
+        int d = _seEngine || _a3Game ? -46 : _a2Game ? -59 : 0;
+        int field = seField + 46 + d;
+        var grid = new ExtraGrid(SystemInt(field, 2), SystemInt(field + 1, 13),
+            new Vector2(SystemInt(field + 2, 20), SystemInt(field + 3, 45)),
+            new Vector2(SystemInt(field + 4, 380), SystemInt(field + 5, 40)));
+        bool sane = grid.Columns is >= 1 and <= 4 && grid.Rows is >= 4 and <= 20 &&
+                    grid.Step.X is >= 100 and <= 800 && grid.Step.Y is >= 20 and <= 80;
+        return sane ? grid : new ExtraGrid(2, 13, new Vector2(20, 45), new Vector2(380, 40));
     }
 
     private const int AMusicColumnX = 770;

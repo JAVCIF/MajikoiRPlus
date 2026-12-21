@@ -136,8 +136,9 @@ public partial class ScenePlayer
         }
     }
 
-    // En el modo música no sale: la canción ya se ve en la lista que el jugador está eligiendo.
-    private bool MusicModeShown => _extraMode == 2;
+    // En los modos extra (CG, música, replay, eventos) no sale: en música la canción ya se ve en la
+    // lista y en los demás taparía las pestañas de arriba.
+    private bool MusicModeShown => _extraMode != 0 && _menu != null;
 
     // El título carga sus botones (TitleMenu_0..5.png) antes del BgmPlayB de la canción.
     private bool TitleMenuOnScreen()

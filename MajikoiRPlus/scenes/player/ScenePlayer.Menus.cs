@@ -2359,7 +2359,7 @@ public partial class ScenePlayer
         int title = mode switch { 1 => 91, 2 => 92, 4 => 93, _ => 94 };
         // Fork: modo música de la serie A con la disposición del original (título arriba a la
         // izquierda, pestañas arriba a la derecha, barra de sonido abajo y sin EXIT).
-        bool aMusic = mode == 2 && AMusicMode;
+        bool aMusic = AExtras;
         UiPicture(menu, UiAnim(title), _originalGame || aMusic ? Vector2.Zero : new Vector2(10, 5));
 
         if (TitleGallery && mode is 1 or 4)
@@ -2424,10 +2424,22 @@ public partial class ScenePlayer
         {
             AddSystemBar(menu, allowTitle: false);
         }
+        else if (mode is 1 or 4)
+        {
+            // CG y Replay: solo el BACK de la barra de sonido, en su sitio (sin EXIT).
+            RowButton(menu, UiRow(74), ASoundBarAt, CloseMenu);
+        }
     }
 
     private void PageButtons(Control menu, int pages, Action<int> show)
     {
+        if (AExtras)
+        {
+            // Serie A: la columna de la derecha con flechas y barra, una página por paso.
+            AddAScrollColumn(menu, _extraPage, Math.Max(0, pages - 1), 1, Math.Max(1, pages), show);
+            return;
+        }
+
         if (pages <= 1)
         {
             return;
@@ -2667,9 +2679,15 @@ public partial class ScenePlayer
             UiLabel(menu, $"{index + 1:00}  {title}", at + new Vector2(14, 7), 16, new Vector2(330, 22));
         }
 
+        if (aList)
+        {
+            AddASoundBar(menu);
+            return;
+        }
+
         var bar = new Control
         {
-            Position = _originalGame ? new Vector2(SystemInt(198, 480), 570) : aList ? new Vector2(485, 570) : new Vector2(460, 530),
+            Position = _originalGame ? new Vector2(SystemInt(198, 480), 570) : aList ? ASoundBarAt : new Vector2(460, 530),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         menu.AddChild(bar);
@@ -2781,6 +2799,12 @@ public partial class ScenePlayer
     {
         DatTable? events = _game?.Events;
         int count = events?.Rows.Count ?? 0;
+        if (AExtras && events != null)
+        {
+            BuildAEventList(menu, events, count);
+            return;
+        }
+
         ExtraGrid grid = ListGrid(294);
         int perPage = grid.PerPage;
         int pages = (count + perPage - 1) / perPage;
