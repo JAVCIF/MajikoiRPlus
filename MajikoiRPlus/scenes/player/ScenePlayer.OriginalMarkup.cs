@@ -267,11 +267,28 @@ public partial class ScenePlayer
         return _ogRich;
     }
 
+    private ulong _messageStartMs;
+
+    // Fork: en la serie A, @tNNNN@k es un instante de la voz en centésimas (@t0500 = 5,00 s): el texto
+    // que sigue aparece cuando la voz llega ahí (Benkei: "...perfectly." y a los 5 s "Hm...?"). Sin voz,
+    // cuenta desde que salió el mensaje.
     private bool UpdateContinueLine(double delta)
     {
         if (!_continueLine || _typing || _skipMode || _skipToChoice)
         {
             return false;
+        }
+
+        if (_a1Game && !_originalGame)
+        {
+            double at = _voice.Playing ? _voice.GetPlaybackPosition() : (Time.GetTicksMsec() - _messageStartMs) / 1000.0;
+            if (at * 100 >= _continueWait)
+            {
+                _messageContinues = true;
+                Advance();
+            }
+
+            return true;
         }
 
         _autoWait += delta;
