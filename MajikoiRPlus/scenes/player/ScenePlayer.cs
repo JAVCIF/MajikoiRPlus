@@ -1341,7 +1341,9 @@ public partial class ScenePlayer : Control, INexasHost
     private readonly Dictionary<(ulong, string), ulong> _effectEnds = new();
     private readonly Dictionary<(ulong, string), List<Tween>> _chainedTweens = new();
 
-    private bool ChainArg(IReadOnlyList<ScriptValue> a) => _a1Game && !_originalGame && Int(a, 4) == 1;
+    // S también (mismo motor): sin esto la barra de las opciones con tiempo límite salía entera de golpe
+    // y los rebotes de capas (LayerMove encadenados) se pisaban.
+    private bool ChainArg(IReadOnlyList<ScriptValue> a) => (_a1Game || SStyleGame) && !_originalGame && Int(a, 4) == 1;
 
     private Tween? EffectTween(Node node, string property, int time, bool chain = false)
     {
