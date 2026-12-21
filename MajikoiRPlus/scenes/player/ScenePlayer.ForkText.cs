@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-20 #67 (mazazo de A-1 standalone: espera al borrar con 0x1000)";
+    private const string ForkBuild = "2026-12-20 #68 (cuadro de la serie A con @sNN: tamaño, interlineado y renglones)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;
@@ -29,6 +29,8 @@ public partial class ScenePlayer
     // medidos en capturas, para que cada línea quede apoyada sobre su renglón.
     private const float ATextTop = 43f;
     private static readonly float[] ARuleOffsets = { 70f, 104f, 138f };
+    private const int ARuleMax = 6;
+    private const float ALineFirstRule = 27f; // el primer renglón queda 27 px bajo el inicio del texto
     private const float ARuleLeft = 170f;
     private const float ARuleRight = 756f;
     private static readonly Color ARuleLight = new(1f, 0.988f, 0.808f);
@@ -589,11 +591,17 @@ public partial class ScenePlayer
         return string.Join('\n', lines);
     }
 
+    // Escala del mensaje por su etiqueta @sNNMM (NN = tamaño de letra; 22 es el normal). El original
+    // escala con ella el interlineado, la posición de la primera línea y los renglones: un texto con
+    // @s1823 (A-2) mete cuatro líneas de 18 px cada ~27 px donde caben tres normales.
+    private float _aSizeScale = 1f;
+    private float APitch => ALinePitch * _aSizeScale;
+
     private void FitAStyleLines()
     {
         _messageText.Text = HangingIndentFull(_messageText.Text);
         Font font = AFont;
-        int size = (int)Math.Round(22 * TextScale);
+        int size = (int)Math.Round(22 * _aSizeScale * TextScale);
         float longest = 0;
         foreach (string line in _messageText.Text.Split('\n'))
         {
@@ -603,17 +611,18 @@ public partial class ScenePlayer
         float condense = longest > ATextWidth ? Math.Max(AMinCondense, ATextWidth / longest) : 1f;
         _messageText.AddThemeFontSizeOverride("font_size", size);
         _messageText.AddThemeConstantOverride("line_spacing",
-            Math.Max(0, (int)Math.Round(ALinePitch * TextScale) - (int)font.GetHeight(size)));
+            Math.Max(0, (int)Math.Round(APitch * TextScale) - (int)font.GetHeight(size)));
         _messageText.Scale = new Vector2(condense, 1f);
-        _messageText.Position = new Vector2(_messageText.Position.X, _window.Position.Y + ATextTop);
-        Trace($"## texto serie A: estrechado {condense:0.00}, línea más larga {longest:0} px");
+        _messageText.Position = new Vector2(_messageText.Position.X, _window.Position.Y + ATextTop * _aSizeScale);
+        Trace($"## texto serie A: estrechado {condense:0.00}, línea más larga {longest:0} px" +
+            (_aSizeScale != 1f ? $", tamaño {size} cada {APitch:0.#} px (@s)" : ""));
         _messageText.Size = new Vector2(ATextWidth / condense + 2, _messageText.Size.Y);
 
         _nameText.HorizontalAlignment = HorizontalAlignment.Left;
         _nameText.Position = new Vector2(_messageText.Position.X, _nameText.Position.Y);
         _nameText.Size = new Vector2(ATextWidth, _nameText.Size.Y);
 
-        ApplyALook(_messageText, (int)ALinePitch);
+        ApplyALook(_messageText, (int)APitch);
         ApplyALook(_nameText, (int)_nameText.Size.Y);
     }
 
@@ -819,8 +828,9 @@ public partial class ScenePlayer
         }
 
         _aRules = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
-        foreach (float y in ARuleOffsets)
+        for (int rule = 0; rule < ARuleMax; rule++)
         {
+            float y = ARuleOffsets[0] + rule * ALinePitch;
             _aRules.AddChild(new ColorRect
             {
                 Color = ARuleLight, Position = new Vector2(ARuleLeft, y), Size = new Vector2(ARuleRight - ARuleLeft, 1),
@@ -872,10 +882,14 @@ public partial class ScenePlayer
             _aRules.Position = _window.Position;
             _aRules.Visible = windowVisible && AStyleText && !_freeText && _window.Visible;
             // Fork: un renglón por cada línea del mensaje, como el original (antes siempre tres).
-            int lines = Math.Clamp(_messageText.Text.TrimEnd('\n').Split('\n').Length, 1, ARuleOffsets.Length);
+            // Con @s los renglones siguen el interlineado del mensaje (y pueden ser más de tres).
+            int lines = Math.Clamp(_messageText.Text.TrimEnd('\n').Split('\n').Length, 1, _aSizeScale < 1f ? ARuleMax : ARuleOffsets.Length);
+            float first = ARuleOffsets[0] - (ATextTop + ALineFirstRule) + (ATextTop + ALineFirstRule) * _aSizeScale;
             for (int i = 0; i < _aRules.GetChildCount(); i++)
             {
-                ((CanvasItem)_aRules.GetChild(i)).Visible = i / 2 < lines;
+                var rule = (Control)_aRules.GetChild(i);
+                rule.Position = new Vector2(rule.Position.X, first + (i / 2) * APitch + i % 2);
+                rule.Visible = i / 2 < lines;
             }
         }
     }
