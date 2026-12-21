@@ -59,9 +59,9 @@ public partial class ScenePlayer
         {
             Text = data.Text.Replace("\n", "").Replace("\u3000", " ").Trim(),
             Position = new Vector2(162, 8),
-            Size = new Vector2(230, 78),
+            CustomMinimumSize = new Vector2(230, 0),
             AutowrapMode = TextServer.AutowrapMode.Arbitrary,
-            ClipText = true,
+            MaxLinesVisible = 3,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         line.AddThemeFontOverride("font", _originalGame ? OriginalTextFont : MessageFont);
@@ -71,6 +71,7 @@ public partial class ScenePlayer
         line.AddThemeColorOverride("font_outline_color", Colors.White);
         line.AddThemeConstantOverride("outline_size", 3);
         preview.AddChild(line);
+        line.Size = new Vector2(230, 78);
 
         var date = new Label
         {
