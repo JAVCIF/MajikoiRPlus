@@ -600,6 +600,7 @@ public partial class ScenePlayer
         public string Name { get; set; } = "";
         public string NameKey { get; set; } = "";
         public string Text { get; set; } = "";
+        public string Comment { get; set; } = "";
         public string Date { get; set; } = "";
         public string ReadKey { get; set; } = "";
         public OriginalEdition Edition { get; set; }
@@ -1177,6 +1178,7 @@ public partial class ScenePlayer
         }
         _menuThumbnail = null;
         _menuClosed = null;
+        ResetSlotModes();
     }
 
     private void AddSystemBar(Control menu, bool allowTitle = true)
@@ -1868,6 +1870,13 @@ public partial class ScenePlayer
             return;
         }
 
+        // Delete mode lasts while the menu is open; closing it turns it off.
+        Action? closed = onClosed;
+        onClosed = () =>
+        {
+            ResetSlotModes();
+            closed?.Invoke();
+        };
         Control menu = OpenMenu(onClosed);
         UiPicture(menu, save ? 88 : 89, new Vector2(10, 5));
         var tabs = new Control { Position = new Vector2(10, 535), MouseFilter = MouseFilterEnum.Ignore };
@@ -1884,14 +1893,28 @@ public partial class ScenePlayer
             }, alternate: false);
         }
 
-        if (!save)
+        // Move, delete and rename, when saving and loading, as in the original (rows 61-63).
+        RowButton(tabs, 61, Vector2.Zero, () =>
         {
-            RowButton(tabs, 62, Vector2.Zero, () =>
-            {
-                _deleteMode = !_deleteMode;
-                OpenSaveLoad(save, onClosed);
-            }, alternate: !_deleteMode);
-        }
+            bool on = !_moveMode;
+            ResetSlotModes();
+            _moveMode = on;
+            OpenSaveLoad(save, onClosed);
+        }, alternate: !_moveMode);
+        RowButton(tabs, 62, Vector2.Zero, () =>
+        {
+            bool on = !_deleteMode;
+            ResetSlotModes();
+            _deleteMode = on;
+            OpenSaveLoad(save, onClosed);
+        }, alternate: !_deleteMode);
+        RowButton(tabs, 63, Vector2.Zero, () =>
+        {
+            bool on = !_renameMode;
+            ResetSlotModes();
+            _renameMode = on;
+            OpenSaveLoad(save, onClosed);
+        }, alternate: !_renameMode);
 
         // One list like the original (1-100, then the AUTO slots) scrolled row by row with the wheel, the
         // arrows or by dragging the bar; the tabs only jump to the start of each block.
@@ -1928,6 +1951,40 @@ public partial class ScenePlayer
         SaveData? data = ReadSlot(slot);
         TextureRect row = UiButton(menu, 56, position, () =>
         {
+            if (_moveMode || _renameMode)
+            {
+                if (IsAutoSlot(slot))
+                {
+                    Notice("このデータは保護されています", NoticeKind.Error);
+                }
+                else if (_renameMode && data != null)
+                {
+                    AskSlotComment(slot, data, () => OpenSaveLoad(save, onClosed));
+                }
+                else if (_moveMode && _moveFrom < 0 && data != null)
+                {
+                    _moveFrom = slot;
+                    OpenSaveLoad(save, onClosed);
+                }
+                else if (_moveMode && _moveFrom >= 0 && slot != _moveFrom)
+                {
+                    int from = _moveFrom;
+                    Confirm(20, () =>
+                    {
+                        SwapSaveSlots(from, slot);
+                        _moveFrom = -1;
+                        OpenSaveLoad(save, onClosed);
+                    });
+                }
+
+                return;
+            }
+
+            if (_deleteMode && data == null && !IsAutoSlot(slot))
+            {
+                return;
+            }
+
             if (IsAutoSlot(slot) && (save || _deleteMode && data != null))
             {
                 Notice("このデータは保護されています", NoticeKind.Error);
@@ -1994,6 +2051,11 @@ public partial class ScenePlayer
         if (_deleteMode || IsAutoSlot(slot))
         {
             row.Modulate = IsAutoSlot(slot) ? new Color(1f, 0.62f, 0.68f) : new Color(1, 0.8f, 0.8f);
+        }
+
+        if (slot == _moveFrom && _moveMode)
+        {
+            row.Modulate = new Color(1f, 1f, 0.6f);
         }
     }
 
@@ -2067,7 +2129,7 @@ public partial class ScenePlayer
             menu.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(thumbnail), Position = position + new Vector2(36, 6), MouseFilter = MouseFilterEnum.Ignore });
         }
 
-        string line = data.Text.Replace("\n", " ").Replace("\u3000", " ").Trim();
+        string line = (data.Comment.Length > 0 ? data.Comment : data.Text).Replace("\n", " ").Replace("\u3000", " ").Trim();
         // The text is clipped before the date, like the original.
         var clip = new Control { Position = position + new Vector2(93, 7), Size = new Vector2(446, 34), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(clip);

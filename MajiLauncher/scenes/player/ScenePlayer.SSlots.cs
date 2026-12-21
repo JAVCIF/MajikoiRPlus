@@ -229,6 +229,7 @@ public partial class ScenePlayer
             Vm = new NexasVm.State { Script = slot.State.Str("スクリプトファイル名") },
             Name = slot.State.Str("名前"),
             Text = text,
+            Comment = info.Str("セーブタグ").Trim(),
             Date = $"{info.Int("セーブ年", 0):0000}/{info.Int("セーブ月", 0):00}/{info.Int("セーブ日", 0):00} " +
                    $"{info.Int("セーブ時", 0):00}:{info.Int("セーブ分", 0):00}",
         };
@@ -369,7 +370,21 @@ public partial class ScenePlayer
 
         if (state.Group("立ちキャラ") is SVarMap stands)
         {
-            foreach (var (key, stand) in stands.Groups)
+            // In the A series the stands sit one level deeper (plane 0 -> slot -> stand), like the layers.
+            var standGroups = new List<KeyValuePair<string, SVarMap>>();
+            foreach (var (key, group) in stands.Groups)
+            {
+                if (group.Has("番号"))
+                {
+                    standGroups.Add(new(key, group));
+                }
+                else
+                {
+                    standGroups.AddRange(group.Groups);
+                }
+            }
+
+            foreach (var (key, stand) in standGroups)
             {
                 if (int.TryParse(key, out int standSlot) && stand.Int("番号", -1) is int standId and >= 0)
                 {
@@ -385,6 +400,18 @@ public partial class ScenePlayer
 
         _lastMessagePoint = null;
         _waitingClick = false;
+        // Saved at a choice: the options are in the save (選択肢) and the checkpoint lands just before ChoiceShow.
+        if (state.Group("選択肢") is SVarMap savedChoices)
+        {
+            _choices.Clear();
+            foreach (var (key, text) in savedChoices.Strings)
+            {
+                if (int.TryParse(key, out int index) && index >= 0)
+                {
+                    AddChoice(index, text);
+                }
+            }
+        }
         // The checkpoint lands after the saved line's BeginMessage; without this the first line showed as free
         // text (large, centred, no box) in the A series.
         _messageBegun = true;

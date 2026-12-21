@@ -1032,14 +1032,8 @@ public partial class ScenePlayer
                     int from = _ogMoveFrom;
                     Confirm(20, () =>
                     {
-                        foreach (string extension in new[] { "json", "png" })
-                        {
-                            string target = ProjectSettings.GlobalizePath(SlotPath(slot, extension));
-                            DirAccess.RemoveAbsolute(target);
-                            DirAccess.RenameAbsolute(ProjectSettings.GlobalizePath(SlotPath(from, extension)), target);
-                        }
-
-                        MoveOriginalSlotFile(from, slot);
+                        // Moving swaps both slots (if the target is empty it is just moved).
+                        SwapSaveSlots(from, slot);
                         _ogMoveFrom = -1;
                         reopen();
                     });
