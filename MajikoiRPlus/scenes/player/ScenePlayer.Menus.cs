@@ -1426,10 +1426,9 @@ public partial class ScenePlayer
         }
 
         UiPicture(_quickBar, UiAnim(47), Vector2.Zero);
-        // Fork: en el original en Clásico, como Steam, la barra no tiene espacios propios: es un acceso directo a
-        // los guardados normales (1-99) y luego a los AUTO.
-        bool ogQuick = _originalGame && OgClassic;
-        int quickTotal = ogQuick ? OgNormalSlots + OgAutoSlots : 40;
+        // Fork: en todos los juegos y modos, como en los originales, la barra no tiene espacios propios: es un
+        // acceso directo a los guardados normales y luego a los AUTO (un solo sistema de guardado).
+        int quickTotal = QuickNormalSlots + QuickAutoSlots;
         _quickScroll = Math.Clamp(_quickScroll, 0, quickTotal - 10);
         RowButton(_quickBar, 14, Vector2.Zero, () =>
         {
@@ -1446,14 +1445,14 @@ public partial class ScenePlayer
             _quickLocked = !_quickLocked;
             RefreshQuickBar();
         }, alternate: _quickLocked ^ (_a1Game || _originalGame)); // Fork: como el panel de botones, naranja = fijado en la serie A
-        int newest = ogQuick ? NewestSlot(0, OgNormalSlots) : NewestSlot(200, 240);
+        int newest = NewestSlot(0, QuickNormalSlots);
         for (int i = 0; i < 10; i++)
         {
-            int slot = ogQuick ? OgListSlot(_quickScroll + i) : 200 + _quickScroll + i;
-            bool ogAuto = ogQuick && slot >= OgAutoFirst;
+            int slot = QuickSlot(_quickScroll + i);
+            bool ogAuto = slot >= QuickAutoFirst;
             object[] row = ButtonRow(15 + i);
             var at = new Vector2((int)row[0], (int)row[1]);
-            bool used = ogQuick ? ReadSlot(slot) != null : FileAccess.FileExists(SlotPath(slot, "json"));
+            bool used = ReadSlot(slot) != null;
             var cell = new Control { Position = at, Size = new Vector2(30, 50), MouseFilter = MouseFilterEnum.Stop };
             _quickBar.AddChild(cell);
 
@@ -1461,12 +1460,20 @@ public partial class ScenePlayer
             if (ogAuto)
             {
                 box.SelfModulate = new Color(1f, 0.62f, 0.66f);
-                UiPicture(cell, 64, new Vector2(15, 12));
+                if (_originalGame)
+                {
+                    UiPicture(cell, 64, new Vector2(15, 12));
+                }
+                else
+                {
+                    Label autoLabel = UiLabel(cell, "AUTO", new Vector2(0, 6), 9, new Vector2(30, 12));
+                    autoLabel.HorizontalAlignment = HorizontalAlignment.Center;
+                }
             }
 
             var number = new Control { MouseFilter = MouseFilterEnum.Ignore };
             cell.AddChild(number);
-            string digits = (ogQuick ? ogAuto ? slot - OgAutoFirst + 1 : slot + 1 : slot - 199).ToString();
+            string digits = (ogAuto ? slot - QuickAutoFirst + 1 : slot + 1).ToString();
             float x = 15 - (digits.Length - 1) * 4.5f;
             foreach (char digit in digits)
             {
@@ -1531,6 +1538,13 @@ public partial class ScenePlayer
         }
     }
 
+    // Fork: guardados que recorre la barra rápida: los normales del juego y luego sus AUTO.
+    private int QuickNormalSlots => _originalGame ? OgNormalSlots : 100;
+    private int QuickAutoFirst => _originalGame ? OgAutoFirst : AutoFirst;
+    private int QuickAutoSlots => _originalGame ? OgAutoSlots : AAutoSlots;
+
+    private int QuickSlot(int index) => index < QuickNormalSlots ? index : QuickAutoFirst + index - QuickNormalSlots;
+
     private readonly Dictionary<bool, AtlasTexture?> _quickBoxes = new();
 
     private TextureRect QuickBox(Control parent, bool marked)
@@ -1591,7 +1605,7 @@ public partial class ScenePlayer
         }
 
         string label = slot >= 200 ? $"QUICK {slot - 199:00}"
-            : _originalGame && slot >= OgAutoFirst ? $"AUTO {slot - OgAutoFirst + 1:00}"
+            : slot >= QuickAutoFirst ? $"AUTO {slot - QuickAutoFirst + 1:00}"
             : $"No.{slot + 1:00}";
         UiLabel(info, label, new Vector2(0, 112), 12);
         if (data != null)

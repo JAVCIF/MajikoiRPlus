@@ -493,18 +493,19 @@ public partial class ScenePlayer
             return;
         }
 
+        // Fork: sin espacios rápidos aparte: va al primer guardado normal libre o, si están todos ocupados,
+        // al más viejo (con confirmación).
         int slot = -1;
-        ulong oldest = ulong.MaxValue;
-        for (int s = 200; s < 240; s++)
+        DateTime oldest = DateTime.MaxValue;
+        for (int s = 0; s < QuickNormalSlots; s++)
         {
-            string path = SlotPath(s, "json");
-            if (!FileAccess.FileExists(path))
+            if (ReadSlot(s) == null)
             {
                 slot = s;
                 break;
             }
 
-            ulong modified = FileAccess.GetModifiedTime(path);
+            DateTime modified = AutoSlotTime(s);
             if (modified < oldest)
             {
                 oldest = modified;
@@ -522,7 +523,13 @@ public partial class ScenePlayer
 
     private void MobileQuickLoad()
     {
-        int newest = NewestSlot(200, 240);
+        int newest = NewestSlot(0, QuickNormalSlots);
+        int newestAuto = NewestSlot(QuickAutoFirst, QuickAutoFirst + QuickAutoSlots);
+        if (newestAuto >= 0 && (newest < 0 || AutoSlotTime(newestAuto) > AutoSlotTime(newest)))
+        {
+            newest = newestAuto;
+        }
+
         if (newest < 0 || ReadSlot(newest) is not SaveData data)
         {
             return;
