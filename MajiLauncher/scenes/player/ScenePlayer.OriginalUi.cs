@@ -830,15 +830,74 @@ public partial class ScenePlayer
 
     // Original scroll bar (rail, 3-piece thumb and arrows from Interface.spm, like the backlog) for lists
     // paged by rows (the slots).
-    private Action AddOgPagedScrollBar(Control menu, int total, int visible, Func<int> current, Action<int> scrollTo)
+    private Action AddOgPagedScrollBar(Control menu, int total, int visible, Func<int> current, Action<int> scrollTo, bool live = true)
     {
         int maxScroll = Math.Max(1, total - visible);
         return AddOgScrollRail(menu, visible / (float)Math.Max(1, total), () => current() / (float)maxScroll,
-            f => scrollTo((int)Math.Round(maxScroll * f)), step => scrollTo(current() + step));
+            f => scrollTo((int)Math.Round(maxScroll * f)), step => scrollTo(current() + step), live);
+    }
+
+    // Scroll-bar dragging. The whole rail takes it (the thumb doesn't catch the mouse): on press the
+    // mouse-to-thumb distance is fixed and the drag follows the mouse, so the thumb can jump (by rows)
+    // without losing the drag, up or down. If the list rebuilds while moving (extra modes), "live" is false:
+    // only the thumb moves and the list changes on release.
+    private static void AttachRailDrag(Control rail, Control thumb, Func<float> travel, Action<float> moved, Action<float> released)
+    {
+        thumb.MouseFilter = MouseFilterEnum.Ignore;
+        foreach (Node child in thumb.GetChildren())
+        {
+            if (child is Control piece)
+            {
+                piece.MouseFilter = MouseFilterEnum.Ignore;
+            }
+        }
+
+        float trackTop = rail.Position.Y;
+        bool dragging = false;
+        float grab = 0, fraction = 0;
+        void Move(float y)
+        {
+            float span = Math.Max(1, travel());
+            fraction = Mathf.Clamp((y - grab) / span, 0, 1);
+            thumb.Position = new Vector2(thumb.Position.X, trackTop + span * fraction);
+            moved(fraction);
+        }
+
+        rail.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
+            {
+                rail.AcceptEvent();
+                if (button.Pressed)
+                {
+                    float top = thumb.Position.Y - trackTop;
+                    grab = button.Position.Y >= top && button.Position.Y <= top + thumb.Size.Y ? button.Position.Y - top : thumb.Size.Y / 2;
+                    dragging = true;
+                    Move(button.Position.Y);
+                }
+                else if (dragging)
+                {
+                    dragging = false;
+                    released(fraction);
+                }
+            }
+            else if (dragging && @event is InputEventMouseMotion motion)
+            {
+                rail.AcceptEvent();
+                if ((motion.ButtonMask & MouseButtonMask.Left) == 0)
+                {
+                    dragging = false;
+                    released(fraction);
+                    return;
+                }
+
+                Move(motion.Position.Y);
+            }
+        };
     }
 
     // The same bar for things that scroll by pixels (config). page = visible part (0-1).
-    private Action AddOgScrollRail(Control menu, float page, Func<float> current, Action<float> scrollTo, Action<int> step)
+    private Action AddOgScrollRail(Control menu, float page, Func<float> current, Action<float> scrollTo, Action<int> step, bool live = true)
     {
         const float trackTop = 38, trackBottom = 534, downArrowY = 538;
         const float trackHeight = trackBottom - trackTop;
@@ -872,34 +931,25 @@ public partial class ScenePlayer
             }
         }
 
-        void DragTo(float y, float grab)
-        {
-            scrollTo(Mathf.Clamp((y - grab - trackTop) / travel, 0, 1));
-            Sync();
-        }
-
-        float grabOffset = 0;
-        thumb.GuiInput += @event =>
-        {
-            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } press)
+        AttachRailDrag(rail, thumb, () => travel,
+            f =>
             {
-                thumb.AcceptEvent();
-                grabOffset = press.Position.Y;
-            }
-            else if (@event is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } drag)
+                if (live)
+                {
+                    scrollTo(f);
+                }
+            },
+            f =>
             {
-                thumb.AcceptEvent();
-                DragTo(thumb.Position.Y + drag.Position.Y, grabOffset);
-            }
-        };
-        rail.GuiInput += @event =>
-        {
-            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
-            {
-                rail.AcceptEvent();
-                DragTo(trackTop + click.Position.Y, size / 2);
-            }
-        };
+                if (live)
+                {
+                    Sync();
+                }
+                else
+                {
+                    scrollTo(f);
+                }
+            });
 
         Sync();
         return Sync;
@@ -1425,36 +1475,11 @@ public partial class ScenePlayer
             thumb.Position = new Vector2(0, trackTop + (float)((trackHeight - size) * Math.Clamp(scroll.ScrollVertical / range, 0, 1)));
         }
 
-        void ScrollTo(float y, float grab)
+        AttachRailDrag(rail, thumb, () => trackHeight - thumb.Size.Y, f =>
         {
             VScrollBar v = scroll.GetVScrollBar();
-            float travel = Math.Max(1, trackHeight - thumb.Size.Y);
-            float at = Mathf.Clamp((y - grab - trackTop) / travel, 0, 1);
-            scroll.ScrollVertical = (int)((v.MaxValue - v.Page) * at);
-        }
-
-        float grabOffset = 0;
-        thumb.GuiInput += @event =>
-        {
-            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } press)
-            {
-                thumb.AcceptEvent();
-                grabOffset = press.Position.Y;
-            }
-            else if (@event is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } drag)
-            {
-                thumb.AcceptEvent();
-                ScrollTo(thumb.Position.Y + drag.Position.Y, grabOffset);
-            }
-        };
-        rail.GuiInput += @event =>
-        {
-            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
-            {
-                rail.AcceptEvent();
-                ScrollTo(trackTop + click.Position.Y, thumb.Size.Y / 2);
-            }
-        };
+            scroll.ScrollVertical = (int)((v.MaxValue - v.Page) * f);
+        }, _ => Sync());
 
         scroll.GetVScrollBar().ValueChanged += _ => Sync();
         scroll.GetVScrollBar().Changed += Sync;
@@ -1530,6 +1555,13 @@ public partial class ScenePlayer
         if (AExtras && _game?.LoadImage("visual_mode.png") is Image modeBackground)
         {
             menu.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(modeBackground), Size = Screen, MouseFilter = MouseFilterEnum.Ignore });
+            return;
+        }
+
+        // On Steam only music mode shows the room (system.dat 265); CG, Replay and Event keep the title
+        // background (Momoyo) behind.
+        if (_originalGame && _extraMode != 2)
+        {
             return;
         }
 

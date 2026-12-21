@@ -2923,9 +2923,8 @@ public partial class ScenePlayer
     {
         DatTable? scenes = _game?.Scenes;
         int count = scenes?.Rows.Count ?? 0;
-        ExtraGrid grid = _originalGame
-            ? new ExtraGrid(4, 3, new Vector2(38, 65), new Vector2(183, 164))
-            : ThumbnailGrid(288);
+        // Steam grid for Replay too (system.dat 288: 5x4).
+        ExtraGrid grid = ThumbnailGrid(288);
         int perPage = grid.PerPage;
         int pages = (count + perPage - 1) / perPage;
         for (int i = 0; i < perPage; i++)

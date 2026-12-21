@@ -542,7 +542,7 @@ public partial class ScenePlayer
             return;
         }
 
-        AddOgPagedScrollBar(menu, maxTop + 1, 1, () => top, to => show(Math.Clamp(to, 0, maxTop)));
+        AddOgPagedScrollBar(menu, Math.Max(total, visible + maxTop), visible, () => top, to => show(Math.Clamp(to, 0, maxTop)), live: false);
         menu.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true } wheel &&
@@ -569,12 +569,28 @@ public partial class ScenePlayer
             const float trackTop = 37, trackHeight = 496;
             float height = Math.Max(30, trackHeight * visible / Math.Max(visible, total));
             float y = trackTop + (trackHeight - height) * top / maxTop;
-            TextureRect cap = UiPicture(menu, UiAnim(43), new Vector2(AMusicColumnX, y));
-            TextureRect middle = UiPicture(menu, UiAnim(44), new Vector2(AMusicColumnX, y + 10));
+            // The thumb goes in a container so it can be dragged (the rail takes the mouse).
+            var rail = new Control { Position = new Vector2(AMusicColumnX, trackTop), Size = new Vector2(30, trackHeight), MouseFilter = MouseFilterEnum.Stop };
+            menu.AddChild(rail);
+            var thumb = new Control { Position = new Vector2(AMusicColumnX, y), Size = new Vector2(30, height) };
+            menu.AddChild(thumb);
+            UiPicture(thumb, UiAnim(43), Vector2.Zero);
+            TextureRect middle = UiPicture(thumb, UiAnim(44), new Vector2(0, 10));
             middle.StretchMode = TextureRect.StretchModeEnum.Scale;
             middle.Size = new Vector2(middle.Size.X, Math.Max(0, height - 20));
-            UiPicture(menu, UiAnim(45), new Vector2(AMusicColumnX, y + height - 10));
-            _ = cap;
+            UiPicture(thumb, UiAnim(45), new Vector2(0, height - 10));
+            AttachRailDrag(rail, thumb, () => trackHeight - height, _ => { }, f =>
+            {
+                int to = (int)Math.Round(maxTop * f);
+                if (to != top)
+                {
+                    show(to);
+                }
+                else
+                {
+                    thumb.Position = new Vector2(AMusicColumnX, y);
+                }
+            });
         }
 
         menu.GuiInput += @event =>
