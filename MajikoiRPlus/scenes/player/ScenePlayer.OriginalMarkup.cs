@@ -48,22 +48,45 @@ public partial class ScenePlayer
     // salía del cuadro). Si justo antes hay una línea vacía (@n@n), se encoge lo que crece la grande.
     private void ShrinkLineBeforeLarge(StringBuilder code, int size, int baseSize)
     {
-        int end = code.Length - 1;
-        while (end >= 0 && code[end] == ' ')
+        // Fork: se saltan las etiquetas ([font_size=22] de un @s2222 en el renglón vacío).
+        int SkipBack(int at)
         {
-            end--;
+            while (at >= 0)
+            {
+                if (code[at] == ' ')
+                {
+                    at--;
+                    continue;
+                }
+
+                if (code[at] == ']')
+                {
+                    int open = at;
+                    while (open >= 0 && code[open] != '[')
+                    {
+                        open--;
+                    }
+
+                    if (open >= 0 && code.ToString(open, at - open + 1) != "[lb]")
+                    {
+                        at = open - 1;
+                        continue;
+                    }
+                }
+
+                break;
+            }
+
+            return at;
         }
 
+        int end = SkipBack(code.Length - 1);
         if (end < 1 || code[end] != '\n')
         {
             return;
         }
 
-        int previous = end - 1;
-        while (previous >= 0 && code[previous] == ' ')
-        {
-            previous--;
-        }
+        int previous = SkipBack(end - 1);
 
         if (previous >= 0 && code[previous] != '\n')
         {
@@ -83,7 +106,8 @@ public partial class ScenePlayer
 
         int start = previous + 1;
         string blank = code.ToString(start, end - start + 1);
-        code.Remove(start, blank.Length).Insert(start, $"[font_size={small}]{blank}[/font_size]");
+        string cleared = System.Text.RegularExpressions.Regex.Replace(blank, @"\[font_size=\d+\]", "");
+        code.Remove(start, blank.Length).Insert(start, $"[font_size={small}]{cleared}[/font_size]");
     }
 
     private OriginalMarkup ParseOriginalMarkup(string raw)
