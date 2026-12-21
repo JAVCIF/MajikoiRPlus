@@ -597,6 +597,9 @@ public partial class ScenePlayer
 
         // The message's @sNN size (0 = normal); the saved text no longer carries the tag.
         public int TextSize { get; set; }
+
+        // The message's @tNNNN@k tail (it continues by itself); the saved text has no tags.
+        public string ContinueTail { get; set; } = "";
         public int[]? OgRegisters { get; set; }
         public SelectState? OgSelect { get; set; }
 
@@ -652,6 +655,7 @@ public partial class ScenePlayer
             Edition = _game?.Edition ?? OriginalEdition.Unknown,
             OriginalLine = _originalGame && !OgSelecting ? _ogLineText : "",
             TextSize = ATagged ? _aTagW * 100 + _aTagH : 0,
+            ContinueTail = _originalGame ? "" : ContinuationEnd.Match(_shownRaw).Value.Trim(),
         };
         foreach (var (id, sprite) in _layerSprites)
         {
@@ -824,6 +828,11 @@ public partial class ScenePlayer
             : data.TextSize > 0 && !data.FreeText
                 ? (data.TextSize < 100 ? $"@s{data.TextSize:00}{data.TextSize:00}" : $"@s{data.TextSize:0000}") + data.Text
                 : data.Text;
+        if (data.OriginalLine.Length == 0 && data.ContinueTail.Length > 0)
+        {
+            restored += data.ContinueTail;
+        }
+
         ShowMessage(data.FaceStand, restored, data.FreeText ? FreeTextMode : 0);
         if (data.Voice.Length > 0 && _lastVoice != data.Voice)
         {

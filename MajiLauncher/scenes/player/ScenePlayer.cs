@@ -2360,6 +2360,10 @@ public partial class ScenePlayer : Control, INexasHost
         AchievementMessage(raw);
         bool append = _messageContinues && _window.Visible && _shownRaw.Length > 0;
         _messageContinues = false;
+        if (!append)
+        {
+            _messageStartMs = Time.GetTicksMsec();
+        }
         int shownBefore = append ? TypedTotal : 0;
         Match voice = VoiceTag.Match(raw);
         if (!append || voice.Success)
