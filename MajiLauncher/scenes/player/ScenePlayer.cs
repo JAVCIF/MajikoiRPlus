@@ -2408,6 +2408,7 @@ public partial class ScenePlayer : Control, INexasHost
             }
         }
 
+        bool appendNoName = _ogAppendNoName;
         _ogAppendNoName = false;
 
         _shownRaw = raw;
@@ -2420,7 +2421,7 @@ public partial class ScenePlayer : Control, INexasHost
         if (append && _backlog.Count > 0)
         {
             // Update the entry (keeps its point, colour and @s size).
-            _backlog[^1] = _backlog[^1] with { Name = _speaker, Text = text };
+            _backlog[^1] = _backlog[^1] with { Name = appendNoName ? _backlog[^1].Name : _speaker, Text = text };
         }
         else
         {
@@ -2478,6 +2479,11 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         ApplyOriginalMarkup(raw);
+        if (_originalGame)
+        {
+            UpdateOriginalRows();
+        }
+
         if (shownBefore > 0)
         {
             _typed = Math.Min(shownBefore, TypedTotal);

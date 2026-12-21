@@ -345,8 +345,12 @@ public partial class ScenePlayer
                 // like on Steam ("Stand tall and fight fair!" then BEGIN!!! with Tesshin's face).
                 int face = FaceFromHTag(Str(a, 0));
                 RememberOriginalLine(-1, face, "", Str(a, 0));
-                SetSpeakerName("");
-                _ogAppendNoName = true;
+                if (OgClassic)
+                {
+                    SetSpeakerName("");
+                    _ogAppendNoName = true;
+                }
+
                 if (face >= 0)
                 {
                     ShowOriginalFace(face);

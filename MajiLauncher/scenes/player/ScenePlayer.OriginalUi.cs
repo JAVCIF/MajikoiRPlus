@@ -122,15 +122,25 @@ public partial class ScenePlayer
             label.AddThemeColorOverride("font_shadow_color", edge with { A = 0.7f });
         }
 
+        UpdateOriginalRows();
+    }
+
+    private void UpdateOriginalRows()
+    {
+        // CleanText trims leading @n ("@s2222@n @s3038Let's do this!" ends up on one line), but the rich
+        // label does draw them: count the rules on what is actually shown.
+        string shown = _ogRichActive && _shownRaw.Length > 0
+            ? Nexas.Formats.NexasScript.CleanText("\u0001" + _shownRaw)[1..]
+            : _messageText.Text;
         Font font = OriginalTextFont;
-        Vector2 size = font.GetMultilineStringSize(_messageText.Text, HorizontalAlignment.Left, _messageText.Size.X, OriginalTextSize);
+        Vector2 size = font.GetMultilineStringSize(shown, HorizontalAlignment.Left, _messageText.Size.X, OriginalTextSize);
         _ogRuleCount = Math.Clamp((int)Math.Ceiling(size.Y / Math.Max(1, font.GetHeight(OriginalTextSize)) - 0.01), 1, _ogRules.Count);
         float room = 600 - 8 - (_window.Position.Y + OriginalFirstBaseline);
         _ogRuleCount = Math.Min(_ogRuleCount, 1 + (int)(room / Math.Max(1, OriginalLineHeight)));
         // Like the original, no rule under empty lines (@n@n before BEGIN!!!). Only when no line wraps;
         // otherwise there is no telling which row is empty.
         _ogEmptyRows.Clear();
-        string[] rows = _messageText.Text.Split('\n');
+        string[] rows = shown.Split('\n');
         bool wraps = false;
         foreach (string row in rows)
         {
