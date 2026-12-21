@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-21 #102 (slots: amarillo en decisiones, color del personaje en diálogos, autos rojos como Steam)";
+    private const string ForkBuild = "2026-12-21 #103 (original: color por hablante en slots y al restaurar, cambio de modo en caliente)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;

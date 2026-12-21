@@ -604,6 +604,7 @@ public partial class ScenePlayer
 
         // Fork: texto y fecha del slot del original tal cual los muestra Steam (con " |" y segundos).
         public string OgSlotText { get; set; } = "";
+        public int OgSpeaker { get; set; } = -1;
         public string OgDate { get; set; } = "";
 
         // Fork: tamaño @sNN del mensaje (0 = normal); el texto guardado ya va sin la etiqueta.
@@ -667,6 +668,7 @@ public partial class ScenePlayer
             OriginalLine = _originalGame && !OgSelecting ? _ogLineText : "",
             TextSize = ATagged ? _aTagW * 100 + _aTagH : 0,
             ContinueTail = _originalGame ? "" : ContinuationEnd.Match(_shownRaw).Value.Trim(),
+            OgSpeaker = _originalGame ? _ogColorChar : -1,
         };
         foreach (var (id, sprite) in _layerSprites)
         {
@@ -832,6 +834,12 @@ public partial class ScenePlayer
 
         _speaker = data.Name;
         _speakerKey = data.NameKey;
+        if (_originalGame)
+        {
+            // Fork: quien habla en la línea restaurada (si no, el color de Clásico quedaba del último mensaje).
+            _ogColorChar = data.OgSpeaker;
+        }
+
         _restoring = true;
         _messageBegun = !data.FreeText;
         // Fork: se vuelve a poner la etiqueta @sNN para que el mensaje restaurado salga a su tamaño.

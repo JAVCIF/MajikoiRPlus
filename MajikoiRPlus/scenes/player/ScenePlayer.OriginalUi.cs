@@ -1110,7 +1110,14 @@ public partial class ScenePlayer
     private Color OgSlotLineColor(SaveData data)
     {
         bool choice = (data.OgSlotText.Length > 0 ? data.OgSlotText : data.Text).Contains('|') || data.Text.Contains(" /");
-        return !choice && data.Name.Length > 0 && OriginalSpeakerColor(data.Name) is Color speaker ? speaker : SlotYellow;
+        if (choice)
+        {
+            return SlotYellow;
+        }
+
+        // Fork: diálogo con el color de quien habla (como en Steam, aunque el nombre aún sea "Attacker"); la narración y los pensamientos de Yamato, en blanco.
+        return OriginalCharColor(data.OgSpeaker) ?? (data.OgSpeaker < 0 && data.Name.Length > 0 ? OriginalSpeakerColor(data.Name) : null)
+            ?? OriginalFontColor(10);
     }
 
     private void DrawOgModernSlot(Control list, int slot, SaveData? data, Vector2 at)

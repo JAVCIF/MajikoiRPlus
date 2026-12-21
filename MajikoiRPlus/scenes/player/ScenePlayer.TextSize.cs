@@ -36,6 +36,9 @@ public partial class ScenePlayer
         if (_originalGame)
         {
             ApplyOriginalLayout();
+            // Fork: al cambiar Clásico/Moderno con un mensaje en pantalla, el nombre se quita o se pone ya.
+            _nameText.Text = OgClassic ? "" : _shownName;
+            _nameText.Visible = _messageText.Visible && _window.Visible && _nameText.Text.Length > 0 && !_freeText;
             StyleOriginalMessage(OriginalMessageColor(_shownNameKey));
             return;
         }

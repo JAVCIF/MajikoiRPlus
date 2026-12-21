@@ -48,16 +48,14 @@ public partial class ScenePlayer
 
     // Fork: en Clásico el color sale de quién habla (og_345 arg 0, fila de Char.dat), como en Steam: Miyako
     // va en morado aunque el nombre aún sea "Attacker". En Moderno, por el nombre que se muestra.
-    private Color? OriginalMessageColor(string name)
-    {
-        if (OgClassic && _ogColorChar >= 0 && _ogColorChar != SystemInt(497, 476) && _game?.Characters is { } chars &&
-            _ogColorChar < chars.Rows.Count && chars.Rows[_ogColorChar].Length > 1 && chars.Rows[_ogColorChar][1] is int index && index >= 0)
-        {
-            return OriginalFontColor(index);
-        }
+    private Color? OriginalMessageColor(string name) =>
+        OgClassic && OriginalCharColor(_ogColorChar) is Color colour ? colour : OriginalSpeakerColor(name);
 
-        return OriginalSpeakerColor(name);
-    }
+    private Color? OriginalCharColor(int speaker) =>
+        speaker >= 0 && speaker != SystemInt(497, 476) && _game?.Characters is { } chars && speaker < chars.Rows.Count &&
+        chars.Rows[speaker].Length > 1 && chars.Rows[speaker][1] is int index && index >= 0
+            ? OriginalFontColor(index)
+            : null;
 
     private Color? OriginalSpeakerColor(string name)
     {
