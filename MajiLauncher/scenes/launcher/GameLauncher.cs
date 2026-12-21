@@ -1530,6 +1530,42 @@ public partial class GameLauncher : Control
         }
 
         column.AddChild(soundRow);
+        var traceRow = new HBoxContainer();
+        traceRow.AddThemeConstantOverride("separation", 20);
+        var trace = new CheckButton
+        {
+            Text = T("Save logs (trace)", "ログを保存（トレース）"),
+            ButtonPressed = GameIdentity.TraceLogs,
+            FocusMode = FocusModeEnum.None,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+            TooltipText = T("Each game writes its own trace_<game>.txt; attach it when reporting an issue. Applies the next time a game starts.",
+                "ゲームごとに trace_<ゲーム>.txt を書き出します。不具合の報告に添付してください。次にゲームを起動したときから有効です。"),
+        };
+        trace.AddThemeFontOverride("font", bold);
+        trace.AddThemeFontSizeOverride("font_size", 18);
+        trace.AddThemeColorOverride("font_color", Colors.White);
+        trace.AddThemeColorOverride("font_hover_color", Colors.White);
+        trace.AddThemeColorOverride("font_pressed_color", Colors.White);
+        trace.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
+        trace.Toggled += on =>
+        {
+            GameIdentity.TraceLogs = on;
+            PlaySound(_hoverSound);
+        };
+        traceRow.AddChild(trace);
+        if (!OS.HasFeature("mobile"))
+        {
+            Button openLogs = MakeButton(T("Open logs folder", "ログフォルダーを開く"), new Vector2(200, 36));
+            openLogs.Pressed += () =>
+            {
+                string folder = MajiRemake.Player.ScenePlayer.DebugFolder;
+                DirAccess.MakeDirRecursiveAbsolute(folder);
+                OS.ShellOpen(folder);
+            };
+            traceRow.AddChild(openLogs);
+        }
+
+        column.AddChild(traceRow);
         column.AddChild(new HSeparator());
 
         var heading = new Label { Text = T("Game folders", "ゲームフォルダー") };

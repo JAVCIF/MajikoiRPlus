@@ -399,6 +399,7 @@ public partial class ScenePlayer : Control, INexasHost
 
     private void StartGame()
     {
+        OpenGameTrace();
         _game = GameData.Open(_system.Language, _gameDirectory);
         Trace("## mount: " + GameData.LastMount);
         Trace($"## engine messages: {EngineMessages.Count} from {EngineMessages.Source}");
@@ -858,7 +859,9 @@ public partial class ScenePlayer : Control, INexasHost
                 // appears on normal dialogue); on-screen text is a message without a preceding
                 // BeginMessage. With the A-series style it is drawn by the free-text mode;
                 // otherwise by ScreenText.
-                _messageKind = AStyleText ? 0 : _a4Game || _seEngine ? (!_messageBegun ? 112 : 0) : Int(a, 0);
+                // In the original Majikoi the first argument is the speaking character (476 = the system
+                // one, "Skip the prologue?"), not a message kind: there it always goes in the box.
+                _messageKind = AStyleText || _originalGame ? 0 : _a4Game || _seEngine ? (!_messageBegun ? 112 : 0) : Int(a, 0);
                 ShowMessage(Int(a, 1), Str(a, 3), AStyleText && !_messageBegun ? FreeTextMode : 0);
                 _messageKind = 0;
                 _waitingClick = true;
@@ -3082,7 +3085,10 @@ public partial class ScenePlayer : Control, INexasHost
     // without screenshots, to diagnose exported builds.
     private static bool TraceRequested =>
         Array.Exists(OS.GetCmdlineArgs(), a => a == "--trace") ||
-        Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--trace");
+        Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--trace") ||
+        GameIdentity.TraceLogs;
+
+    public static string DebugFolder => ProjectSettings.GlobalizePath(DebugDir);
 
     private static bool ShotsEnabled => DebugCapture && OS.HasFeature("editor");
 
@@ -3108,6 +3114,15 @@ public partial class ScenePlayer : Control, INexasHost
         Trace(line.ToString());
     }
 
+    // The log folder is emptied once per launcher session, and each game writes its own
+    // trace_<game>.txt (opened in StartGame). With several games open, or one after another, the others'
+    // logs are kept. Reopening the same game in the same session appends to its file. Enabled with
+    // --trace or with "Save logs" in Settings.
+    private static bool _debugRunCleaned;
+    private static readonly HashSet<string> _tracedThisSession = new();
+    private bool _traceEnabled;
+    private readonly List<string> _pendingTrace = new();
+
     private void OpenDebugRun()
     {
         if (!(DebugCapture && OS.HasFeature("editor")) && !TraceRequested)
@@ -3115,30 +3130,78 @@ public partial class ScenePlayer : Control, INexasHost
             return;
         }
 
+        _traceEnabled = true;
         string dir = ProjectSettings.GlobalizePath(DebugDir);
-        if (DirAccess.DirExistsAbsolute(dir))
+        if (!_debugRunCleaned && DirAccess.DirExistsAbsolute(dir))
         {
             foreach (string file in DirAccess.GetFilesAt(dir))
             {
                 DirAccess.RemoveAbsolute(dir.PathJoin(file));
             }
         }
-        else
+        else if (!DirAccess.DirExistsAbsolute(dir))
         {
             DirAccess.MakeDirRecursiveAbsolute(dir);
         }
 
+        _debugRunCleaned = true;
         using (var ignore = FileAccess.Open(DebugDir + "/.gdignore", FileAccess.ModeFlags.Write))
         {
         }
+    }
 
-        _trace = FileAccess.Open(DebugDir + "/trace.txt", FileAccess.ModeFlags.Write);
+    private string TraceKey()
+    {
+        int dramaCd = GameData.DramaCdNumber(_gameDirectory);
+        return _originalGame ? (dramaCd > 0 ? $"dramacd{dramaCd}" : "majikoi")
+            : _plusGame ? "a-plus"
+            : _seEngine ? $"se-a{GameData.SeGame}"
+            : _a5Game ? "a5" : _a4Game ? "a4" : _a3Game ? "a3" : _a2Game ? "a2" : _a1Game ? "a1" : "s";
+    }
+
+    private void OpenGameTrace()
+    {
+        if (!_traceEnabled)
+        {
+            return;
+        }
+
+        _trace?.Close();
+        string key = TraceKey();
+        string path = DebugDir + "/trace_" + key + ".txt";
+        bool again = !_tracedThisSession.Add(key) && FileAccess.FileExists(path);
+        _trace = again ? FileAccess.Open(path, FileAccess.ModeFlags.ReadWrite) : FileAccess.Open(path, FileAccess.ModeFlags.Write);
+        if (_trace == null)
+        {
+            return;
+        }
+
+        if (again)
+        {
+            _trace.SeekEnd();
+            _trace.StoreLine("");
+            _trace.StoreLine("## ─────────── " + DateTime.Now.ToString("HH:mm:ss") + " ───────────");
+        }
+
+        foreach (string line in _pendingTrace)
+        {
+            _trace.StoreLine(line);
+        }
+
+        _pendingTrace.Clear();
+        _trace.Flush();
     }
 
     private int _traceLines;
 
     private void Trace(string line)
     {
+        if (_trace == null && _traceEnabled && _pendingTrace.Count < 2000)
+        {
+            _pendingTrace.Add(line);
+            return;
+        }
+
         _trace?.StoreLine(line);
         if (_trace != null && ++_traceLines % 50 == 0)
         {
