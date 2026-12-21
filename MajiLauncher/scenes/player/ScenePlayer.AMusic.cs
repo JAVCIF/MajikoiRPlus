@@ -650,8 +650,22 @@ public partial class ScenePlayer
 
         int[] patterns = spm.Animations[animation].Frames[0].Patterns;
         return patterns.Length > 0 && patterns[0] >= 0 && patterns[0] < spm.Patterns.Count
-            ? spm.Patterns[patterns[0]].Bounds.Position
+            ? SpmPatternArea(spm.Patterns[patterns[0]]).Position
             : null;
+    }
+
+    // The original's English patch (BGMName.spm) widens each part's destination (-160..160) but leaves the
+    // pattern box at the Japanese width (-66..66); Steam draws the whole part, so the area is the union of
+    // both (otherwise long titles were cut off at the sides).
+    private static Rect2I SpmPatternArea(SpmFile.Pattern pattern)
+    {
+        Rect2I area = pattern.Bounds;
+        foreach (SpmFile.Part part in pattern.Parts)
+        {
+            area = area.Merge(part.Destination);
+        }
+
+        return area;
     }
 
     private Image? RenderSpmImage(string file, int animation)
@@ -663,9 +677,28 @@ public partial class ScenePlayer
         }
 
         int[] patterns = spm.Animations[animation].Frames[0].Patterns;
-        return patterns.Length > 0 && patterns[0] >= 0 && patterns[0] < spm.Patterns.Count
-            ? _game!.RenderSpmPattern(spm, patterns[0])
-            : null;
+        if (patterns.Length == 0 || patterns[0] < 0 || patterns[0] >= spm.Patterns.Count)
+        {
+            return null;
+        }
+
+        SpmFile.Pattern pattern = spm.Patterns[patterns[0]];
+        Rect2I area = SpmPatternArea(pattern);
+        if (area == pattern.Bounds)
+        {
+            return _game!.RenderSpmPattern(spm, patterns[0]);
+        }
+
+        Image canvas = Image.CreateEmpty(Math.Max(area.Size.X, 1), Math.Max(area.Size.Y, 1), false, Image.Format.Rgba8);
+        foreach (SpmFile.Part part in pattern.Parts)
+        {
+            if (part.Image >= 0 && part.Image < spm.Images.Count && _game!.LoadImage(spm.Images[part.Image]) is Image source)
+            {
+                canvas.BlendRect(source, part.Source, part.Destination.Position - area.Position);
+            }
+        }
+
+        return canvas;
     }
 
     // Repaint the playing row when the track changes.

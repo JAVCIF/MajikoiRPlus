@@ -2700,16 +2700,7 @@ public partial class ScenePlayer
             }
 
             UiPicture(menu, UiAnim(257), at);
-            if (_originalGame)
-            {
-                if (!OgClassic)
-                {
-                    var count = UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(0, 86), 14, new Vector2(140, 22));
-                    count.HorizontalAlignment = HorizontalAlignment.Right;
-                    count.AddThemeConstantOverride("outline_size", 4);
-                }
-            }
-            else if (!AExtras)
+            if (!_originalGame && !AExtras)
             {
                 UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(100, 110), 12);
             }
