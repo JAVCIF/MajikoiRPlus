@@ -74,7 +74,9 @@ public partial class ScenePlayer
 
     // ── Face in the message box ── ShowMessage(mode, face, ...) passes the stand id of the face;
     // -1/-2 = no face. Position relative to the window, same convention as the OG (-24, -46).
-    private static readonly Vector2 AFaceOffset = new(-24, -46);
+    // Face offset from the box; ApplyA1Layout reads it from system.dat
+    // (SE: -10, -35). The fixed -24, -46 used before belonged to the original Majikoi.
+    private static Vector2 AFaceOffset = new(-10, -35);
     private Sprite2D? _aFace;
     private int _aFaceStand = -1;
     private readonly System.Collections.Generic.Dictionary<int, ImageTexture?> _aFaceTextures = new();
@@ -82,6 +84,7 @@ public partial class ScenePlayer
     private void ShowAFace(int face)
     {
         _aFaceStand = face;
+        RememberFace(face);
         if (!AStyleText || face < 0 || _game == null)
         {
             if (_aFace != null)
@@ -97,18 +100,112 @@ public partial class ScenePlayer
             Image? image = _game.LoadFace(face);
             texture = image != null ? ImageTexture.CreateFromImage(image) : null;
             _aFaceTextures[face] = texture;
-            Trace(texture != null ? $"## face {face}: {image!.GetWidth()}x{image.GetHeight()}" : $"## face {face}: no image");
+            string faceName = _game.Stands != null && face < _game.Stands.Rows.Count ? _game.Stands.Rows[face][2]?.ToString() ?? "" : "(row outside Stand.dat)";
+            Trace(texture != null ? $"## face {face}: {image!.GetWidth()}x{image.GetHeight()} ({faceName})" : $"## face {face}: no image ({faceName})");
         }
 
         if (_aFace == null)
         {
             _aFace = new Sprite2D { Centered = false, ZIndex = 1 };
             _stage.AddChild(_aFace);
+            // Like the original: wide faces (Ukita's is 335 px) go under the text and the name,
+            // which share the ZIndex but are drawn after it.
+            _stage.MoveChild(_aFace, Math.Min(_messageText.GetIndex(), _nameText.GetIndex()));
         }
 
         _aFace.Texture = texture;
         _aFace.Position = _window.Position + AFaceOffset;
         _aFace.Visible = texture != null && _window.Visible && !_freeText;
+    }
+
+    private static readonly Regex VoiceCharacter = new(@"@v(S\d{3})_", RegexOptions.Compiled);
+
+    // ShowMessage with face -1 (e.g. the SE's 120, -1 lines): the original shows the face of the
+    // speaking character if their stand is on screen. The character comes from the voice code
+    // (@vS067_...) and the stand is the one whose Stand.dat face is F_S067_....
+    private int SpeakerFace(string raw)
+    {
+        Match voice = VoiceCharacter.Match(raw);
+        if (!voice.Success || _game?.Stands == null)
+        {
+            return -1;
+        }
+
+        string key = "_" + voice.Groups[1].Value + "_";
+        int found = -1;
+        foreach (var (_, standId) in _standIds)
+        {
+            if (standId >= 0 && standId < _game.Stands.Rows.Count &&
+                (_game.Stands.Rows[standId][2]?.ToString() ?? "").Contains(key, StringComparison.OrdinalIgnoreCase))
+            {
+                found = standId;
+            }
+        }
+
+        string source = "stand on screen";
+        if (found < 0 && _lastFaceByVoice.TryGetValue(key, out int last))
+        {
+            // Characters with no stand in the scene (108IS in the previews, etc.): the last face they used.
+            found = last;
+            source = "last face used";
+        }
+
+        if (found < 0)
+        {
+            found = DefaultFace(key);
+            source = "Stand.dat base face";
+        }
+
+        Trace($"## automatic face {voice.Groups[1].Value}: {(found >= 0 ? $"{found} ({source})" : "no face in Stand.dat")}");
+        return found;
+    }
+
+    // Character (_S099_) -> last Stand.dat row used as their face.
+    private readonly System.Collections.Generic.Dictionary<string, int> _lastFaceByVoice = new(StringComparer.OrdinalIgnoreCase);
+
+    private void RememberFace(int standId)
+    {
+        if (standId < 0 || _game?.Stands == null || standId >= _game.Stands.Rows.Count)
+        {
+            return;
+        }
+
+        Match character = Regex.Match(_game.Stands.Rows[standId][2]?.ToString() ?? "", @"_(S\d{3})_");
+        if (character.Success)
+        {
+            _lastFaceByVoice["_" + character.Groups[1].Value + "_"] = standId;
+        }
+    }
+
+    // First Stand.dat row with a face for that character; the neutral one (_000_N) if there is one.
+    private int DefaultFace(string key)
+    {
+        if (_game?.Stands == null)
+        {
+            return -1;
+        }
+
+        int first = -1;
+        for (int i = 0; i < _game.Stands.Rows.Count; i++)
+        {
+            string face = _game.Stands.Rows[i][2]?.ToString() ?? "";
+            if (!face.Contains(key, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (face.Contains("_000_N", StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+
+            if (first < 0)
+            {
+                first = i;
+            }
+        }
+
+        return first;
     }
 
     private void UpdateAFace(bool windowVisible)
@@ -456,7 +553,8 @@ public partial class ScenePlayer
     }
 
     // A-4 style layout in English: A-4 and A-5 (not A-Plus, which has its own fitting).
-    private bool AStyleText => !_originalGame && _a4Game && !_plusGame && UseGrisaia;
+    // The whole A series (A-1 to A-5) uses the same box as A-4 (same sizes in system.dat).
+    private bool AStyleText => !_originalGame && _a1Game && !_plusGame && UseGrisaia;
 
     private static string HangingIndentFull(string text)
     {
@@ -669,6 +767,12 @@ public partial class ScenePlayer
         {
             _aRules.Position = _window.Position;
             _aRules.Visible = windowVisible && AStyleText && !_freeText && _window.Visible;
+            // One ruled line per message line, like the original (it used to be always three).
+            int lines = Math.Clamp(_messageText.Text.TrimEnd('\n').Split('\n').Length, 1, ARuleOffsets.Length);
+            for (int i = 0; i < _aRules.GetChildCount(); i++)
+            {
+                ((CanvasItem)_aRules.GetChild(i)).Visible = i / 2 < lines;
+            }
         }
     }
 

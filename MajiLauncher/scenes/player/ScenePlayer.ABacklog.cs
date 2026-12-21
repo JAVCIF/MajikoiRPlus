@@ -95,6 +95,8 @@ public partial class ScenePlayer
     {
         var layout = ABacklogLayout();
         Control menu = OpenMenu(null);
+        // The original does not show the track title in the backlog.
+        HideBgmTitle();
         float textWidth = UiTexture(layout.TextTop)?.Texture.GetWidth() ?? 635;
         float rowWidth = layout.X + textWidth;
         var scroll = new ScrollContainer

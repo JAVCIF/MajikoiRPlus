@@ -26,6 +26,13 @@ public partial class ScenePlayer
         : ConfigValue(RowErrorNotices, RowErrorNotices) == RowErrorNotices;
 
     // japanese: the text exactly as the exe has it (the table key); args fill %d / %s.
+    // Notice text colour. The original paints negative ones red (…できません,
+    // …ありません) and informative ones green (…しました, …戻りました); decided by the ending
+    // of the Japanese message.
+    private static readonly Color NoticeRed = new(1f, 0.16f, 0.16f);
+    private static readonly Color NoticeGreen = new(0.3f, 1f, 0.3f);
+    private static bool InformativeNotice(string japanese) => japanese.TrimEnd().EndsWith("ました", System.StringComparison.Ordinal);
+
     private void Notice(string japanese, NoticeKind kind = NoticeKind.Error, params object[] args)
     {
         string text = EngineMessages.Format(EngineMessages.Text(japanese, _system.Language), args)
@@ -54,6 +61,9 @@ public partial class ScenePlayer
         }
 
         _noticeLabel!.AddThemeFontOverride("font", MessageFont);
+        bool informative = InformativeNotice(japanese);
+        _noticeLabel.AddThemeColorOverride("font_color", informative ? NoticeGreen : NoticeRed);
+        _noticeLabel.AddThemeColorOverride("font_outline_color", informative ? new Color(0f, 0.12f, 0f) : new Color(0.15f, 0f, 0f));
         _noticeLabel.Text = text;
         _notice.ResetSize();
         _notice.Position = new Vector2(0, Screen.Y - _notice.Size.Y);

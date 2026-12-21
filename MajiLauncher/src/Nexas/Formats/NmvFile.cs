@@ -200,7 +200,9 @@ public sealed class NmvFile
                 }
 
                 byte[] colorJpeg = payload[(4 + maskSize)..];
-                Image color = Jpeg(colorJpeg, "color");
+                // The colour is BGR like variant 3 (checked: 打撃15_H comes out blue and
+                // 氷菓風エフェクト赤_H, "red", is only red with the swap).
+                Image color = SwapRedBlue(Jpeg(colorJpeg, "color"));
                 return new DecodedFrame(color, Image.CreateFromData(mask.GetWidth(), mask.GetHeight(), false, Image.Format.L8, a), colorJpeg);
             }
 
@@ -245,10 +247,17 @@ public sealed class NmvFile
 
             if (Variant == 0)
             {
-                int stride = (Width + 3) & ~3;
-                if (raw.Length != stride * Height * 4 && Height > 0 && raw.Length % (Height * 4) == 0)
+                // The height is what gets padded to 4, not the row: 驚き11.nmv (150×150) has 152 rows of
+                // 150 pixels. With 150×150 both readings are the same size; reading 152-pixel rows came out
+                // skewed. The extra rows are at the end (top of the image).
+                int stride = Width;
+                if (raw.Length < Width * Height * 4 || raw.Length % (Width * 4) != 0)
                 {
-                    stride = raw.Length / (Height * 4);
+                    stride = (Width + 3) & ~3;
+                    if (raw.Length != stride * Height * 4 && Height > 0 && raw.Length % (Height * 4) == 0)
+                    {
+                        stride = raw.Length / (Height * 4);
+                    }
                 }
 
                 if (stride < Width || raw.Length < stride * Height * 4)

@@ -197,18 +197,26 @@ public partial class ScenePlayer
 
     private void ApplyA1Layout()
     {
-        int d = _a3Game ? -46 : _a2Game ? -59 : 0;
+        // The Special Edition's system.dat has the A-3/A-4 layout in all five games
+        // (with the A-1 offset the A-1 box ended up at the top, y=19, and the name off screen).
+        int d = _seEngine || _a3Game ? -46 : _a2Game ? -59 : 0;
         var window = new Vector2(0, SystemInt(299 + d, 436));
         _window.Position = window;
         _messageText.Position = window + new Vector2(SystemInt(300 + d, 170), SystemInt(301 + d, 34));
         _nameText.Position = window + new Vector2(SystemInt(332 + d, 108) - 150, SystemInt(333 + d, 24) - 15);
         _clickIcon.Position = window + new Vector2(SystemInt(307 + d, 760), SystemInt(308 + d, 130));
+        var face = new Vector2(SystemInt(311 + d, -10), SystemInt(314 + d, -35));
+        if (face != AFaceOffset)
+        {
+            AFaceOffset = face;
+            Trace($"## A-series box: window {window}, face {face}");
+        }
     }
 
     private static int A1Field(int s) => s switch
     {
-        342 => _a3Game ? 308 : _a2Game ? 295 : 354,
-        343 => _a3Game ? 309 : _a2Game ? 296 : 355,
+        342 => _seEngine || _a3Game ? 308 : _a2Game ? 295 : 354,
+        343 => _seEngine || _a3Game ? 309 : _a2Game ? 296 : 355,
         _ => s,
     };
 

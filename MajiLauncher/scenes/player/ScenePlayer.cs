@@ -850,7 +850,7 @@ public partial class ScenePlayer : Control, INexasHost
                 // appears on normal dialogue); on-screen text is a message without a preceding
                 // BeginMessage. With the A-series style it is drawn by the free-text mode;
                 // otherwise by ScreenText.
-                _messageKind = AStyleText ? 0 : _a4Game ? (!_messageBegun ? 112 : 0) : Int(a, 0);
+                _messageKind = AStyleText ? 0 : _a4Game || _seEngine ? (!_messageBegun ? 112 : 0) : Int(a, 0);
                 ShowMessage(Int(a, 1), Str(a, 3), AStyleText && !_messageBegun ? FreeTextMode : 0);
                 _messageKind = 0;
                 _waitingClick = true;
@@ -864,16 +864,15 @@ public partial class ScenePlayer : Control, INexasHost
                 LayerLoadImage(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4));
                 return BuiltinResult.Continue;
             case Builtins.LayerMove:
-                return LayerMove(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
+                return LayerMove(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5), ChainArg(a));
             case Builtins.LayerFade:
-                return Animate(Layer(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5));
+                return Animate(Layer(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5), ChainArg(a));
             case Builtins.LayerScale:
-                return LayerScale(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
+                return LayerScale(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5), ChainArg(a));
             case Builtins.LayerRotate:
                 return Animate(Layer(Int(a, 0)), "rotation_degrees", (float)Int(a, 2), Int(a, 1), Int(a, 4));
             case Builtins.LayerClear:
-                ClearLayer(Int(a, 0));
-                return BuiltinResult.Continue;
+                return ClearLayerWhenPlayed(Int(a, 0));
 
             case Builtins.StandShow:
                 StandShow(Int(a, 0), Int(a, 1), Int(a, 3));
@@ -882,7 +881,7 @@ public partial class ScenePlayer : Control, INexasHost
                 StandShow(Int(a, 0), Int(a, 1), 0);
                 return BuiltinResult.Continue;
             case Builtins.StandFade:
-                return Animate(Stand(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5));
+                return Animate(Stand(Int(a, 0)), "modulate:a", Int(a, 3) / 100f, Int(a, 1), Int(a, 5), ChainArg(a));
             case Builtins.StandMotion:
                 return StandMotion(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
             case Builtins.StandHide:
@@ -1113,6 +1112,8 @@ public partial class ScenePlayer : Control, INexasHost
                 return LayerFlip(Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 5));
             case 178:
                 return ScreenFadeMode(2, Int(a, 0), Int(a, 1), Int(a, 2));
+            case 392 when _seEngine:
+                return SeDefaultBgm();
             case 0: case 1: case 9: case 13: case 14: case 15: case 17: case 25: case 31: case 53:
             case 55: case 56: case 74: case 75: case 84: case 85: case 104: case 105: case 106:
             case 110: case 121: case 159: case 160: case 175: case 254: case 353: case 354:
@@ -1224,14 +1225,14 @@ public partial class ScenePlayer : Control, INexasHost
         return text[start..end];
     }
 
-    private BuiltinResult Animate(CanvasItem? node, string property, Variant target, int time, int wait)
+    private BuiltinResult Animate(CanvasItem? node, string property, Variant target, int time, int wait, bool chain = false)
     {
         if (node == null)
         {
             return BuiltinResult.Continue;
         }
 
-        Tween? tween = EffectTween(node, property, time);
+        Tween? tween = EffectTween(node, property, time, chain);
         if (tween == null)
         {
             node.SetIndexed(property, target);
@@ -1269,13 +1270,51 @@ public partial class ScenePlayer : Control, INexasHost
         return Animate(_fade, "modulate:a", Mathf.Clamp(alpha, 0f, 1f), time, wait);
     }
 
-    private Tween? EffectTween(Node node, string property, int time)
+    // In the A series the fifth argument of LayerFade/LayerMove/LayerScale/StandFade (1) queues the
+    // animation after the running one instead of replacing it. Without this, on the day card
+    // (black → card 2 s → black) the last fade overrode the others and the screen stayed black.
+    private readonly Dictionary<(ulong, string), ulong> _effectEnds = new();
+    private readonly Dictionary<(ulong, string), List<Tween>> _chainedTweens = new();
+
+    private bool ChainArg(IReadOnlyList<ScriptValue> a) => _a1Game && !_originalGame && Int(a, 4) == 1;
+
+    private Tween? EffectTween(Node node, string property, int time, bool chain = false)
     {
         var key = (node.GetInstanceId(), property);
+        ulong now = Time.GetTicksMsec();
+        double delay = chain && !Skipping && !_jumpToChoice && _effectEnds.TryGetValue(key, out ulong end) && end > now ? (end - now) / 1000.0 : 0;
+        if (delay > 0 && _effectTweens.TryGetValue(key, out Tween? running) && running.IsValid())
+        {
+            if (!_chainedTweens.TryGetValue(key, out List<Tween>? earlier))
+            {
+                _chainedTweens[key] = earlier = new List<Tween>();
+            }
+
+            earlier.Add(running);
+            Tween next = node.CreateTween();
+            next.TweenInterval(delay);
+            _effectTweens[key] = next;
+            _effectEnds[key] = now + (ulong)(delay * 1000) + (ulong)Math.Max(0, (time & 0xFFFF) * 10);
+            return next;
+        }
+
+        if (_chainedTweens.Remove(key, out List<Tween>? chained))
+        {
+            foreach (Tween old in chained)
+            {
+                if (old.IsValid())
+                {
+                    old.Kill();
+                }
+            }
+        }
+
         if (_effectTweens.Remove(key, out Tween? previous) && previous.IsValid())
         {
             previous.Kill();
         }
+
+        _effectEnds[key] = now + (ulong)Math.Max(0, (time & 0xFFFF) * 10);
 
         // While jumping to the next choice, fades finish instantly; otherwise a BGM fade started
         // mid-jump was left half done.
@@ -1547,6 +1586,7 @@ public partial class ScenePlayer : Control, INexasHost
         public readonly Dictionary<int, ImageTexture> Frames = new();
         public double Time;
         public bool Loop;
+        public bool WaitOnClear;
         public int Shown = -1;
         public int Polarity; // 0 undecided, 1 light on dark, -1 dark on light
     }
@@ -1600,6 +1640,40 @@ public partial class ScenePlayer : Control, INexasHost
 
     private readonly Dictionary<int, NmvLayer> _nmvLayers = new();
 
+    // In the A series an NMV with 0x1000000 (タイピング1_5.nmv, the screen switch-off; 打撃15_H.nmv,
+    // the hammer blow) plays once, and the LayerClear(id, 0) that follows waits for it to finish
+    // before clearing it. Waiting at load time made the LayerScale that makes it full screen
+    // arrive after it had already ended.
+    private BuiltinResult ClearLayerWhenPlayed(int id)
+    {
+        if (_restoring || Skipping || _jumpToChoice || !_nmvLayers.TryGetValue(id, out NmvLayer? layer) || !layer.WaitOnClear)
+        {
+            ClearLayer(id);
+            return BuiltinResult.Continue;
+        }
+
+        double remaining = (Math.Max(layer.File.DurationMs, 1) - Math.Min(layer.Time, layer.File.DurationMs)) / 1000.0;
+        if (remaining <= 0.01)
+        {
+            ClearLayer(id);
+            return BuiltinResult.Continue;
+        }
+
+        Tween tween = layer.Sprite.CreateTween();
+        tween.TweenInterval(remaining);
+        tween.TweenCallback(Callable.From(() =>
+        {
+            if (_nmvLayers.TryGetValue(id, out NmvLayer? current) && ReferenceEquals(current, layer))
+            {
+                ClearLayer(id);
+            }
+        }));
+        _waitTweens.Add(tween);
+        _waitingEffects = true;
+        Trace($"## nmv {id}: LayerClear waits {(int)(remaining * 1000)} ms for it to finish");
+        return BuiltinResult.Wait;
+    }
+
     private void LayerLoadNmv(int id, string file, int x, int y, int flags)
     {
         byte[]? bytes = _game?.Read(file);
@@ -1619,7 +1693,13 @@ public partial class ScenePlayer : Control, INexasHost
         _layers.AddChild(sprite);
         _layerSprites[id] = sprite;
         _layerFiles[id] = (file, true, flags);
-        var layer = new NmvLayer { File = nmv, Sprite = sprite, Loop = (flags & 0x4000) == 0 };
+        // In the A series (A-5 numbering in the SE) "no loop" also arrives as 0x4000000
+        // (e.g. タイピング1_3.nmv with 0x4000401): it plays once and stays on the last frame.
+        var layer = new NmvLayer
+        {
+            File = nmv, Sprite = sprite, Loop = (flags & 0x4000) == 0 && (!_a1Game || (flags & 0x5000000) == 0),
+            WaitOnClear = _a1Game && (flags & 0x1000000) != 0,
+        };
         _nmvLayers[id] = layer;
         _traceNmvPolarity = (polarity, mean) => Trace($"## nmv {file}: brillo medio {mean}, " +
             (polarity > 0 ? "light on dark" : "dark on light (drawn in white)") + $", loop {(layer.Loop ? "yes" : "no")}");
@@ -1728,7 +1808,7 @@ public partial class ScenePlayer : Control, INexasHost
     private Vector2 LayerPoint(Sprite2D sprite, int x, int y) =>
         new Vector2(x, y) + (sprite.Texture?.GetSize() ?? Vector2.Zero) / 2;
 
-    private BuiltinResult LayerScale(int id, int time, int sx, int sy, int wait)
+    private BuiltinResult LayerScale(int id, int time, int sx, int sy, int wait, bool chain = false)
     {
         Sprite2D? sprite = Layer(id);
         if (sprite == null)
@@ -1737,7 +1817,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         var scale = new Vector2(sx, sy) / 100f;
-        Tween? tween = EffectTween(sprite, "scale", time);
+        Tween? tween = EffectTween(sprite, "scale", time, chain);
         if (tween == null)
         {
             sprite.Scale = scale;
@@ -1755,10 +1835,10 @@ public partial class ScenePlayer : Control, INexasHost
         return BuiltinResult.Continue;
     }
 
-    private BuiltinResult LayerMove(int id, int time, int x, int y, int wait)
+    private BuiltinResult LayerMove(int id, int time, int x, int y, int wait, bool chain = false)
     {
         Sprite2D? sprite = Layer(id);
-        return sprite == null ? BuiltinResult.Continue : Animate(sprite, "position", LayerPoint(sprite, x, y), time, wait);
+        return sprite == null ? BuiltinResult.Continue : Animate(sprite, "position", LayerPoint(sprite, x, y), time, wait, chain);
     }
 
     private const string VisualPrefix = "visual:";
@@ -2361,7 +2441,7 @@ public partial class ScenePlayer : Control, INexasHost
         _clickFrame = 0;
         _clickTime = 0;
         ApplyMessageMode(mode, raw);
-        ShowAFace(faceStand);
+        ShowAFace(faceStand == -1 && AStyleText ? SpeakerFace(raw) : faceStand);
         _speaker = "";
         _speakerKey = "";
         SaveData? previousPoint = _lastMessagePoint;
@@ -2745,6 +2825,7 @@ public partial class ScenePlayer : Control, INexasHost
         _bgm.VolumeDb = 0;
         _bgm.Play();
         Log($"♪ {name}");
+        FlashBgmTitle();
     }
 
     private void SetBgmVolume(int volume, int time)

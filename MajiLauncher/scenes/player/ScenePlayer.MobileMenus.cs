@@ -853,7 +853,9 @@ public partial class ScenePlayer
     {
         foreach (Node child in _ui.GetChildren())
         {
-            if (child is Control { ZIndex: 900 } box && !box.IsQueuedForDeletion())
+            // The engine notice panel also uses ZIndex 900 and stays hidden in _ui; it counted
+            // as an open dialog and after the first notice the game could not be closed.
+            if (child is Control { ZIndex: 900 } box && !box.IsQueuedForDeletion() && box.Visible && box != _notice)
             {
                 return true;
             }

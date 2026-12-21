@@ -549,7 +549,8 @@ public partial class ScenePlayer
         }
         else if (!ConfirmShowing())
         {
-            CloseAllMenus();
+            // The dialog goes over whatever is open (extra modes, save, config…) without closing it;
+            // closing the menus left the screen black and answering "no" did not bring it back.
             Confirm(27, QuitGame);
         }
 

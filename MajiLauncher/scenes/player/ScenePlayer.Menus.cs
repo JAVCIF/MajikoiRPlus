@@ -509,6 +509,11 @@ public partial class ScenePlayer
             }
 
             RestoreSave(point);
+            if (_seEngine)
+            {
+                Notice("クイックジャンプしました", NoticeKind.Save);
+            }
+
             if (voice.Length > 0)
             {
                 Callable.From(() => PlayVoice(voice)).CallDeferred();
@@ -639,7 +644,7 @@ public partial class ScenePlayer
             Name = _shownName,
             NameKey = _shownNameKey,
             Text = _shownText,
-            Date = DateTime.Now.ToString("yyyy/MM/dd HH:mm"),
+            Date = DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss"),
             ReadKey = _currentReadKey,
             Edition = _game?.Edition ?? OriginalEdition.Unknown,
             OriginalLine = _originalGame && !OgSelecting ? _ogLineText : "",
@@ -771,6 +776,12 @@ public partial class ScenePlayer
         _layers.Scale = new Vector2(data.CameraScaleX, data.CameraScaleY);
         _layers.Position = new Vector2(data.CameraX, data.CameraY);
         _fade.Modulate = new Color(1, 1, 1, data.Fade);
+        // Diagnostics for the backlog jump / load: which layers and veil are restored.
+        Trace($"## restored: veil {data.Fade:0.00}, camera ({data.CameraX}, {data.CameraY}) x{data.CameraScaleX:0.00}, free text {(data.FreeText ? "yes" : "no")}");
+        foreach (var (id, sprite) in _layerSprites)
+        {
+            Trace($"##   layer {id}: {(_layerFiles.TryGetValue(id, out var f) ? f.File : "?")} alpha {sprite.Modulate.A:0.00} z {sprite.ZIndex} visible {(sprite.Visible ? "yes" : "no")} pos {sprite.Position}");
+        }
         if (data.Bgm >= 0 && data.Bgm == _bgmNumber && _bgm.Playing)
         {
             EffectTween(_bgm, "volume_db", 0);
@@ -1078,6 +1089,7 @@ public partial class ScenePlayer
         _menuOpen = true;
         _menuClosed = onClosed;
         HideGameUi(true);
+        PinBgmTitle(true);
         return menu;
     }
 
@@ -1090,6 +1102,7 @@ public partial class ScenePlayer
         }
 
         _menu = null;
+        PinBgmTitle(false);
     }
 
     private void HideGameUi(bool hide)
@@ -1378,7 +1391,7 @@ public partial class ScenePlayer
         {
             _quickLocked = !_quickLocked;
             RefreshQuickBar();
-        }, alternate: _quickLocked);
+        }, alternate: _quickLocked ^ _a1Game); // like the button bar, orange = pinned in the A series
         int newest = NewestSlot(200, 240);
         for (int i = 0; i < 10; i++)
         {
@@ -1858,8 +1871,34 @@ public partial class ScenePlayer
                     LoadedNotice(slot);
                 });
             }
+            else if (slot >= 100)
+            {
+                // Like the original, loading an empty slot shows a notice instead of doing nothing.
+                Notice("AUTO %d番にはセーブされていません", NoticeKind.Error, SlotNumber(slot));
+            }
+            else
+            {
+                Notice("%d番にはセーブされていません", NoticeKind.Error, SlotNumber(slot));
+            }
         });
 
+        if (_a1Game)
+        {
+            DrawASlot(menu, slot, data, position);
+        }
+        else
+        {
+            DrawSlotDefault(menu, slot, data, position);
+        }
+
+        if (_deleteMode)
+        {
+            row.Modulate = new Color(1, 0.8f, 0.8f);
+        }
+    }
+
+    private void DrawSlotDefault(Control menu, int slot, SaveData? data, Vector2 position)
+    {
         string number = slot >= 100 ? $"AUTO {slot - 99:00}" : $"No.{slot + 1:000}";
         UiLabel(menu, number, position + new Vector2(14, 16), 14);
         Image? thumbnail = data != null ? SlotThumbnail(slot) : null;
@@ -1886,14 +1925,60 @@ public partial class ScenePlayer
         {
             UiLabel(menu, "NO DATA", position + new Vector2(175, 14), 14);
         }
+    }
 
-        if (_deleteMode)
+    // A-series save slot like the original (SE): number on the tab, thumbnail
+    // right next to it, the line in large message font and the date on the right in yellow;
+    // empty ones show « NO DATA » centred in red.
+    private void DrawASlot(Control menu, int slot, SaveData? data, Vector2 position)
+    {
+        Label number = SlotText(menu, slot >= 100 ? $"A{slot - 99}" : $"{slot + 1}", position + new Vector2(4, 9), 15,
+            Colors.White, new Color(0.25f, 0.2f, 0.1f), new Vector2(26, 28));
+        number.HorizontalAlignment = HorizontalAlignment.Center;
+        if (data == null)
         {
-            row.Modulate = new Color(1, 0.8f, 0.8f);
+            Label empty = SlotText(menu, "«  NO  DATA  »", position + new Vector2(36, 9), 19,
+                new Color(0.78f, 0.06f, 0.06f), new Color(1f, 0.97f, 0.9f), new Vector2(700, 28));
+            empty.HorizontalAlignment = HorizontalAlignment.Center;
+            return;
         }
+
+        if (SlotThumbnail(slot) is Image thumbnail)
+        {
+            thumbnail.Resize(50, 38, Image.Interpolation.Bilinear);
+            menu.AddChild(new ColorRect { Color = new Color(0.2f, 0.17f, 0.1f), Position = position + new Vector2(35, 5), Size = new Vector2(52, 40), MouseFilter = MouseFilterEnum.Ignore });
+            menu.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(thumbnail), Position = position + new Vector2(36, 6), MouseFilter = MouseFilterEnum.Ignore });
+        }
+
+        string line = data.Text.Replace("\n", " ").Replace("\u3000", " ").Trim();
+        // The text is clipped before the date, like the original.
+        var clip = new Control { Position = position + new Vector2(93, 7), Size = new Vector2(446, 34), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+        menu.AddChild(clip);
+        Label text = SlotText(clip, line, new Vector2(4, 2), 21, Colors.White, new Color(0.12f, 0.1f, 0.06f), new Vector2(900, 30), MessageFont);
+        text.ClipText = false;
+        Label date = SlotText(menu, data.Date, position + new Vector2(556, 11), 17,
+            new Color(1f, 0.9f, 0.25f), new Color(0.3f, 0.18f, 0f), new Vector2(175, 26), MessageFont);
+        date.HorizontalAlignment = HorizontalAlignment.Right;
+    }
+
+    private Label SlotText(Control parent, string text, Vector2 position, int size, Color color, Color outline, Vector2 box, Font? font = null)
+    {
+        Label label = UiLabel(parent, text, position, size, box);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        if (font != null)
+        {
+            label.AddThemeFontOverride("font", font);
+        }
+
+        label.AddThemeColorOverride("font_color", color);
+        label.AddThemeColorOverride("font_outline_color", outline);
+        label.AddThemeConstantOverride("outline_size", 4);
+        label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0));
+        return label;
     }
 
     private int _configTab;
+    private static readonly Vector2 AConfigTabs = new(2, 536);
     private float _configScroll;
 
     private static readonly (int First, int Last)[][] ConfigRows =
@@ -1920,7 +2005,9 @@ public partial class ScenePlayer
 
         Control menu = OpenMenu(onClosed);
         UiPicture(menu, 90, new Vector2(10, 5));
-        var tabs = new Control { Position = new Vector2(390, 5), MouseFilter = MouseFilterEnum.Ignore };
+        // In the A series the bar is at the bottom like the original: tabs on the left and
+        // RESTORE (row 68) on the right. At the top, at x=390, that button was off screen.
+        var tabs = new Control { Position = _a1Game ? AConfigTabs : new Vector2(390, 5), MouseFilter = MouseFilterEnum.Ignore };
         menu.AddChild(tabs);
         UiPicture(tabs, 52, Vector2.Zero);
         for (int i = 0; i < 4; i++)
@@ -1942,7 +2029,8 @@ public partial class ScenePlayer
             OpenConfig(onClosed);
         }));
 
-        var view = new Control { Position = new Vector2(15, 40), Size = new Vector2(770, 525), ClipContents = true, MouseFilter = MouseFilterEnum.Pass };
+        float viewHeight = _a1Game ? AConfigTabs.Y - 42 : 525;
+        var view = new Control { Position = new Vector2(15, 40), Size = new Vector2(770, viewHeight), ClipContents = true, MouseFilter = MouseFilterEnum.Pass };
         menu.AddChild(view);
         var page = new Control { MouseFilter = MouseFilterEnum.Ignore };
         view.AddChild(page);
@@ -1952,7 +2040,7 @@ public partial class ScenePlayer
             height = BuildConfigPage(page, onClosed);
         }
 
-        _configScroll = Mathf.Clamp(_configScroll, 0, Math.Max(0, height - 525));
+        _configScroll = Mathf.Clamp(_configScroll, 0, Math.Max(0, height - viewHeight));
         page.Position = new Vector2(0, -_configScroll);
         view.GuiInput += @event =>
         {
@@ -1961,7 +2049,7 @@ public partial class ScenePlayer
             {
                 view.AcceptEvent();
                 float step = wheel.ButtonIndex == MouseButton.WheelUp ? -60 : 60;
-                _configScroll = Mathf.Clamp(_configScroll + step, 0, Math.Max(0, height - 525));
+                _configScroll = Mathf.Clamp(_configScroll + step, 0, Math.Max(0, height - viewHeight));
                 page.Position = new Vector2(0, -_configScroll);
             }
         };
@@ -2269,7 +2357,10 @@ public partial class ScenePlayer
             menu.AddChild(new ColorRect { Size = Screen, Color = new Color(0.02f, 0.1f, 0.09f, 0.32f), MouseFilter = MouseFilterEnum.Ignore });
         }
         int title = mode switch { 1 => 91, 2 => 92, 4 => 93, _ => 94 };
-        UiPicture(menu, UiAnim(title), _originalGame ? Vector2.Zero : new Vector2(10, 5));
+        // A-series extra modes with the original layout (title at the top
+        // left, tabs at the top right, sound bar at the bottom and no EXIT).
+        bool aMusic = AExtras;
+        UiPicture(menu, UiAnim(title), _originalGame || aMusic ? Vector2.Zero : new Vector2(10, 5));
 
         if (TitleGallery && mode is 1 or 4)
         {
@@ -2291,7 +2382,7 @@ public partial class ScenePlayer
 
         var bar = new Control
         {
-            Position = _originalGame ? new Vector2(SystemInt(196, 448), 570) : new Vector2(150, 570),
+            Position = _originalGame ? new Vector2(SystemInt(196, 448), 570) : aMusic ? new Vector2(370, 2) : new Vector2(150, 570),
             MouseFilter = MouseFilterEnum.Ignore,
             Visible = !(_originalGame && mode == 2),
         };
@@ -2329,14 +2420,26 @@ public partial class ScenePlayer
         {
             AddOriginalSystemBar(menu, false);
         }
-        else
+        else if (!aMusic)
         {
             AddSystemBar(menu, allowTitle: false);
+        }
+        else if (mode is 1 or 4)
+        {
+            // CG and Replay also get the full sound bar, like the original.
+            AddASoundBar(menu);
         }
     }
 
     private void PageButtons(Control menu, int pages, Action<int> show)
     {
+        if (AExtras)
+        {
+            // A series: the right-hand column with arrows and bar, one page per step.
+            AddAScrollColumn(menu, _extraPage, Math.Max(0, pages - 1), 1, Math.Max(1, pages), show);
+            return;
+        }
+
         if (pages <= 1)
         {
             return;
@@ -2466,7 +2569,7 @@ public partial class ScenePlayer
                 count.HorizontalAlignment = HorizontalAlignment.Center;
                 count.AddThemeConstantOverride("outline_size", 4);
             }
-            else
+            else if (!AExtras)
             {
                 UiLabel(menu, $"{open.Count}/{variants.Count}", at + new Vector2(100, 110), 12);
             }
@@ -2536,9 +2639,15 @@ public partial class ScenePlayer
     {
         DatTable? order = _game?.MusicMode;
         int count = order?.Rows.Count ?? 0;
+        bool aList = AMusicMode && order != null;
+        if (aList)
+        {
+            BuildAMusicList(menu, order!, count);
+        }
+
         ExtraGrid grid = ListGrid(282);
-        int perPage = grid.PerPage;
-        int pages = (count + perPage - 1) / perPage;
+        int perPage = aList ? 0 : grid.PerPage;
+        int pages = (count + Math.Max(1, perPage) - 1) / Math.Max(1, perPage);
         for (int i = 0; i < perPage; i++)
         {
             int index = _extraPage * perPage + i;
@@ -2570,9 +2679,15 @@ public partial class ScenePlayer
             UiLabel(menu, $"{index + 1:00}  {title}", at + new Vector2(14, 7), 16, new Vector2(330, 22));
         }
 
+        if (aList)
+        {
+            AddASoundBar(menu);
+            return;
+        }
+
         var bar = new Control
         {
-            Position = _originalGame ? new Vector2(SystemInt(198, 480), 570) : new Vector2(460, 530),
+            Position = _originalGame ? new Vector2(SystemInt(198, 480), 570) : aList ? ASoundBarAt : new Vector2(460, 530),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         menu.AddChild(bar);
@@ -2580,9 +2695,16 @@ public partial class ScenePlayer
         RowButton(bar, UiRow(70), Vector2.Zero, () => StepMusic(-1));
         RowButton(bar, UiRow(71), Vector2.Zero, () => PlayMusicTrack(Math.Max(0, _musicTrack)));
         RowButton(bar, UiRow(72), Vector2.Zero, () => StepMusic(1));
-        RowButton(bar, UiRow(73), Vector2.Zero, () => _bgm.Stop());
+        RowButton(bar, UiRow(73), Vector2.Zero, () =>
+        {
+            _bgm.Stop();
+            RefreshAMusicNames();
+        });
         RowButton(bar, UiRow(74), Vector2.Zero, CloseMenu);
-        PageButtons(menu, pages, ReopenExtra);
+        if (!aList)
+        {
+            PageButtons(menu, pages, ReopenExtra);
+        }
     }
 
     private void PlayMusicTrack(int index)
@@ -2596,6 +2718,7 @@ public partial class ScenePlayer
         _musicTrack = index;
         int bgm = order.Rows[index][0] is int value ? value : index;
         PlayBgm(bgm);
+        RefreshAMusicNames();
     }
 
     private void StepMusic(int step)
@@ -2604,6 +2727,16 @@ public partial class ScenePlayer
         if (order == null)
         {
             return;
+        }
+
+        // With no track picked in music mode, start from the one that is playing.
+        if (_musicTrack < 0)
+        {
+            _musicTrack = MusicRowOf(_bgmNumber);
+            if (_musicTrack < 0)
+            {
+                _musicTrack = step > 0 ? -1 : 0;
+            }
         }
 
         for (int tries = 0; tries < order.Rows.Count; tries++)
@@ -2615,6 +2748,43 @@ public partial class ScenePlayer
                 PlayMusicTrack(_musicTrack);
                 return;
             }
+        }
+    }
+
+    private int MusicRowOf(int bgm)
+    {
+        DatTable? order = _game?.MusicMode;
+        for (int r = 0; order != null && bgm >= 0 && r < order.Rows.Count; r++)
+        {
+            if (order.Rows[r][0] is int value && value == bgm)
+            {
+                return r;
+            }
+        }
+
+        return -1;
+    }
+
+    // ▶: if nothing is playing, resume the last track (the picked one or the one that was playing, e.g. the title's).
+    private void ResumeMusic()
+    {
+        if (_bgm.Playing)
+        {
+            return;
+        }
+
+        if (_musicTrack >= 0)
+        {
+            PlayMusicTrack(_musicTrack);
+        }
+        else if (_bgmNumber >= 0)
+        {
+            PlayBgm(_bgmNumber);
+            RefreshAMusicNames();
+        }
+        else
+        {
+            StepMusic(1);
         }
     }
 
@@ -2676,6 +2846,12 @@ public partial class ScenePlayer
     {
         DatTable? events = _game?.Events;
         int count = events?.Rows.Count ?? 0;
+        if (AExtras && events != null)
+        {
+            BuildAEventList(menu, events, count);
+            return;
+        }
+
         ExtraGrid grid = ListGrid(294);
         int perPage = grid.PerPage;
         int pages = (count + perPage - 1) / perPage;
