@@ -1007,6 +1007,20 @@ public partial class ScenePlayer : Control, INexasHost
                     return BuiltinResult.Wait;
                 }
 
+                // JumpScriptB to a label of another script is a call: at the end of the route of Azumi (A-1)
+                // B1_190601_0 calls System.bin 40 (credits) and its ReturnLabel must go back to the epilogue; it used to
+                // have no pending call and the game hung (issue #4).
+                if (id == Builtins.JumpScriptB && label >= 0 && !_ogExiting)
+                {
+                    NexasVm.State back = vm.Capture();
+                    back.Ip += 1;
+                    _exitSkitReturn = back;
+                }
+                else if (id == Builtins.JumpScript && !_ogExiting)
+                {
+                    _exitSkitReturn = null;
+                }
+
                 if (!RedirectModeEnd(file))
                 {
                     var arguments = new List<ScriptValue>(a);
