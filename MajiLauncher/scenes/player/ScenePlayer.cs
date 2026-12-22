@@ -234,6 +234,7 @@ public partial class ScenePlayer : Control, INexasHost
         string? a4Directory = GameData.FindA4Directory();
         string? a5Directory = GameData.FindA5Directory();
         string? plusDirectory = GameData.FindPlusDirectory();
+        string? sparkDirectory = GameData.FindSparkDirectory();
         var games = new List<(string Name, string Directory)>();
         if (sDirectory != null)
         {
@@ -275,6 +276,11 @@ public partial class ScenePlayer : Control, INexasHost
             games.Add(("Majikoi! Plus", plusDirectory));
         }
 
+        if (sparkDirectory != null)
+        {
+            games.Add(("Majikoi! Spark", sparkDirectory));
+        }
+
         string? launch = LaunchDirectory;
         LaunchDirectory = null;
         string[] lastLines = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim().Split('\n') : System.Array.Empty<string>();
@@ -292,7 +298,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
         else
         {
-            BeginGame(sDirectory ?? originalDirectory ?? a1Directory ?? a2Directory ?? a3Directory ?? a4Directory ?? a5Directory ?? plusDirectory);
+            BeginGame(sDirectory ?? originalDirectory ?? a1Directory ?? a2Directory ?? a3Directory ?? a4Directory ?? a5Directory ?? plusDirectory ?? sparkDirectory);
         }
     }
 
@@ -344,7 +350,8 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         _plusGame = !_originalGame && directory != null && GameData.IsPlusGame(directory);
-        _a5Game = !_originalGame && directory != null && (GameData.IsA5Game(directory) || _plusGame);
+        _sparkGame = !_originalGame && GameData.IsSparkGame(directory);
+        _a5Game = !_originalGame && directory != null && (GameData.IsA5Game(directory) || _plusGame || _sparkGame);
         _seEngine = !_originalGame && GameData.SeGame > 0 && GameData.IsSpecialEdition(directory);
         _a4Game = !_originalGame && directory != null && (GameData.IsA4Game(directory) || _a5Game);
         _a3Game = !_originalGame && directory != null && (GameData.IsA3Game(directory) || _a4Game);
@@ -3504,6 +3511,7 @@ public partial class ScenePlayer : Control, INexasHost
         int dramaCd = GameData.DramaCdNumber(_gameDirectory);
         return _originalGame ? (dramaCd > 0 ? $"dramacd{dramaCd}" : "majikoi")
             : _plusGame ? "a-plus"
+            : _sparkGame ? "spark"
             : _seEngine ? $"se-a{GameData.SeGame}"
             : _a5Game ? "a5" : _a4Game ? "a4" : _a3Game ? "a3" : _a2Game ? "a2" : _a1Game ? "a1" : "s";
     }

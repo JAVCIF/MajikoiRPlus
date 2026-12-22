@@ -205,7 +205,7 @@ public partial class ScenePlayer
             }
         }
 
-        int wide = _system.Language == LanguagePacks.Spanish ? 1 : 0;
+        int wide = _sparkGame || _system.Language == LanguagePacks.Spanish ? 1 : 0;
         ClearText(wide == 1 ? 60 : 138, 304, 90, 350);
         ClearText(224, wide == 1 ? 760 : 595, 390, _a1Game ? 550 : 530);
         ClearText(wide == 1 ? 150 : 245, wide == 1 ? 318 : 305, 600, 640);

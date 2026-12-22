@@ -289,7 +289,7 @@ public partial class GameLauncher : Control
         Deep = Colors.Black, Light = Colors.White, Game = GameId.MajikoiR
     };
 
-    private IEnumerable<Entry> GameSources => _games.Concat(_cds).Append(_ps3);
+    private IEnumerable<Entry> GameSources => _games.Concat(_cds).Concat(_extras.Where(e => e.Game != GameId.Unknown)).Append(_ps3);
 
     private void AddExtraEntries()
     {
@@ -310,6 +310,14 @@ public partial class GameLauncher : Control
             Missing = "Requires Majikoi! R", MissingJa = "まじこい！Ｒが必要です",
             ArtArchive = "CardBattle", ArtFile = "S23_KOYU_0_00A_03_00_L.png", ArtRegion = new Rect2I(308, 0, 372, 560),
             Deep = new Color("#4a0d12"), Light = new Color("#d9652b"),
+        });
+        _extras.Add(new Entry
+        {
+            Title = "Majikoi! Spark", TitleJa = "まじこい！ＳＰＡＲＫ！", Subtitle = "真剣で私に恋しなさい！番外編 ―ＳＰＡＲＫ！―", Mark = "火",
+            Game = GameId.Spark, Find = GameData.FindSparkDirectory,
+            ArtArchive = "Stand", ArtFile = "s151_1aa1aa_000_z.png", FaceX = 220,
+            Deep = new Color("#3d2a05"), Light = new Color("#e0a020"),
+            Directory = Verified(GameId.Spark, GameData.FindSparkDirectory()),
         });
     }
 
@@ -1884,7 +1892,7 @@ public partial class GameLauncher : Control
             if (entry == _ps3)
             {
                 entry.Directory = directory;
-                foreach (var extra in _extras)
+                foreach (var extra in _extras.Where(e => e.Scene != null))
                 {
                     bool hasAudio = extra.Scene == MahjongGame.ScenePath ? MahjongPack.Exists : CardBattlePack.Exists;
                     extra.Directory = hasAudio ? directory : null;

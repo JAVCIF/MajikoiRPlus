@@ -74,10 +74,13 @@ public static class LanguagePacks
 
     private static readonly string[] A5EnglishArchives = { "Update", "Update5" };
 
+    private static readonly string[] SparkEnglishArchives = { "Update" };
+
     private static readonly string[] DramaCdEnglishArchives = { "Update" };
 
     public static string[] EnglishArchivesFor(string? gameDirectory) =>
         GameData.DramaCdNumber(gameDirectory) > 0 ? DramaCdEnglishArchives
+        : GameData.IsSparkGame(gameDirectory) ? SparkEnglishArchives
         : gameDirectory != null && GameData.IsPlusGame(gameDirectory) ? PlusEnglishArchives
         : gameDirectory != null && GameData.IsA5Game(gameDirectory) ? A5EnglishArchives
         : gameDirectory != null && GameData.IsA4Game(gameDirectory) ? A4EnglishArchives
@@ -90,6 +93,7 @@ public static class LanguagePacks
     public static string Folder(string? gameDirectory) =>
         gameDirectory == null ? "en"
         : GameData.DramaCdNumber(gameDirectory) is > 0 and var cd ? $"dramacd{cd}/en"
+        : GameData.IsSparkGame(gameDirectory) ? "spark/en"
         : GameData.IsPlusGame(gameDirectory) ? "plus/en"
         : GameData.IsA5Game(gameDirectory) ? "a5/en"
         : GameData.IsA4Game(gameDirectory) ? "a4/en"
@@ -113,7 +117,7 @@ public static class LanguagePacks
             return;
         }
 
-        if (GameData.IsA5Game(gameDirectory) || GameData.IsPlusGame(gameDirectory))
+        if (GameData.IsA5Game(gameDirectory) || GameData.IsPlusGame(gameDirectory) || GameData.IsSparkGame(gameDirectory))
         {
             return;
         }
@@ -280,6 +284,11 @@ public static class LanguagePacks
         if (language == Spanish && SpanishFor(gameDirectory))
         {
             return EnglishArchivesFor(gameDirectory);
+        }
+
+        if (GameData.IsSparkGame(gameDirectory))
+        {
+            return language == English ? SparkEnglishArchives : null;
         }
 
         if (GameData.IsPlusGame(gameDirectory))

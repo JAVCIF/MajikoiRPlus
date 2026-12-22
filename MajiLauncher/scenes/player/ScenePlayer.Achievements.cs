@@ -296,7 +296,7 @@ public partial class ScenePlayer
     private string _sLastVoice = "";
 
     private string? AchievementGame =>
-        _originalGame || AchievementService.Instance == null || GameData.DramaCdNumber(_gameDirectory) != 0 ? null :
+        _originalGame || _sparkGame || AchievementService.Instance == null || GameData.DramaCdNumber(_gameDirectory) != 0 ? null :
         _plusGame ? "aplus" : _a5Game ? "a5" : _a4Game ? "a4" : _a3Game ? "a3" : _a2Game ? "a2" : _a1Game ? "a1" : "s";
 
     private bool SGameActive => AchievementGame != null;

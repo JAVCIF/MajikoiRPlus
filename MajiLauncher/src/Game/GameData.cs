@@ -317,11 +317,43 @@ public sealed class GameData : IDisposable
         (Nexas.Pac.GamePath.Exists(directory, "まじこいＡ－Ｐ.exe") ||
          Nexas.Pac.GamePath.Exists(directory, "majikoiAplus.exe"));
 
+    public static bool IsSpark { get; private set; }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> SparkCache = new();
+
+    public static bool IsSparkGame(string? directory)
+    {
+        if (string.IsNullOrEmpty(directory))
+        {
+            return false;
+        }
+
+        string scripts = Nexas.Pac.GamePath.Resolve(directory, "Script.pac");
+        return System.IO.File.Exists(scripts) &&
+            SparkCache.GetOrAdd(scripts + "|" + new System.IO.FileInfo(scripts).Length, _ => HasSparkScripts(scripts));
+    }
+
+    private static bool HasSparkScripts(string path)
+    {
+        try
+        {
+            using Nexas.Pac.PacArchive archive = Nexas.Pac.PacArchive.Open(path);
+            return archive.TryGetEntry("a_0000_0.bin", out _) && archive.TryGetEntry("w_0000_0.bin", out _) &&
+                archive.TryGetEntry("y_0000_0.bin", out _);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    public static string? FindSparkDirectory() => GameIdentity.ChosenDirectory(GameId.Spark);
+
     public static string? FindPlusDirectory() => GameIdentity.ChosenDirectory(GameId.Plus);
 
     public static bool IsA1Family(string directory) =>
         IsA1Game(directory) || IsA2Game(directory) || IsA3Game(directory) || IsA4Game(directory) || IsA5Game(directory) ||
-        IsPlusGame(directory);
+        IsPlusGame(directory) || IsSparkGame(directory);
 
     public static string? FindA5Directory() => GameIdentity.ChosenDirectory(GameId.A5);
 
@@ -404,7 +436,7 @@ public sealed class GameData : IDisposable
         }
 
         string? directory = FindSDirectory() ?? FindOriginalDirectory() ?? FindA1Directory() ?? FindA2Directory()
-            ?? FindA3Directory() ?? FindA4Directory() ?? FindA5Directory();
+            ?? FindA3Directory() ?? FindA4Directory() ?? FindA5Directory() ?? FindSparkDirectory();
         if (string.IsNullOrEmpty(directory))
         {
             return null;
@@ -417,11 +449,12 @@ public sealed class GameData : IDisposable
     {
         IsOriginal = IsOriginalGame(directory);
         IsPlus = !IsOriginal && IsPlusGame(directory);
+        IsSpark = !IsOriginal && IsSparkGame(directory);
         IsA5 = !IsOriginal && IsA5Game(directory);
         IsA4 = !IsOriginal && IsA4Game(directory);
         IsA3 = !IsOriginal && IsA3Game(directory);
         IsA2 = !IsOriginal && IsA2Game(directory);
-        IsA1 = !IsOriginal && (IsA1Game(directory) || IsA2 || IsA3 || IsA4 || IsA5 || IsPlus);
+        IsA1 = !IsOriginal && (IsA1Game(directory) || IsA2 || IsA3 || IsA4 || IsA5 || IsPlus || IsSpark);
         if (IsOriginal && DramaCdNumber(directory) == 0)
         {
             language = language == LanguagePacks.Spanish ? language : null;
