@@ -729,6 +729,7 @@ public partial class ScenePlayer
 
     private void RestoreSave(SaveData data)
     {
+        _exitSkitReturn = null; // una llamada a otro script pendiente no sigue tras cargar
         if (data.OgFile.Length > 0)
         {
             RestoreOriginalSlot(data.OgFile);
