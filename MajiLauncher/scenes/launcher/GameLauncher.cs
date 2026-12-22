@@ -183,8 +183,11 @@ public partial class GameLauncher : Control
             _extras[i].Panel.Visible = false;
         }
 
-        string last = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim() : "";
-        int lastIndex = _entries.FindIndex(e => e.Directory != null && e.Directory == last);
+        string[] lastLines = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim().Split('\n') : new[] { "" };
+        string last = lastLines[0].Trim();
+        int lastSe = lastLines.Length > 1 && int.TryParse(lastLines[1].Trim(), out int se) ? se : 0;
+        int lastIndex = _entries.FindIndex(e => e.Directory != null && e.Directory == last &&
+            (lastSe == 0 || e.Game == GameId.A1 + lastSe - 1));
         int firstInstalled = _entries.FindIndex(e => e.Directory != null);
         _selected = lastIndex >= 0 ? lastIndex : Math.Max(0, firstInstalled);
         _entries[_selected].Open = 1;
@@ -407,7 +410,7 @@ public partial class GameLauncher : Control
             return null;
         }
 
-        GameIdentity.Result found = GameIdentity.Identify(directory);
+        GameIdentity.Result found = GameIdentity.Identify(directory, game);
         return found.Game == game && found.Problem == null ? found.Directory : null;
     }
 
@@ -972,7 +975,35 @@ public partial class GameLauncher : Control
         string path = System.IO.Path.Combine(directory, archiveName + ".pac");
         if (!System.IO.File.Exists(path))
         {
-            return null;
+            // The Special Edition has no System4.pac etc.; look through the folder's archives.
+            if (!GameData.IsSpecialEdition(directory))
+            {
+                return null;
+            }
+
+            string? found = null;
+            foreach (string candidate in System.IO.Directory.GetFiles(directory, "*.pac"))
+            {
+                try
+                {
+                    using PacArchive probe = PacArchive.Open(candidate);
+                    if (probe.TryGetEntry(file, out _))
+                    {
+                        found = candidate;
+                        break;
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            if (found == null)
+            {
+                return null;
+            }
+
+            path = found;
         }
 
         using PacArchive archive = PacArchive.Open(path);
@@ -1499,6 +1530,42 @@ public partial class GameLauncher : Control
         }
 
         column.AddChild(soundRow);
+        var traceRow = new HBoxContainer();
+        traceRow.AddThemeConstantOverride("separation", 20);
+        var trace = new CheckButton
+        {
+            Text = T("Save logs (trace)", "ログを保存（トレース）"),
+            ButtonPressed = GameIdentity.TraceLogs,
+            FocusMode = FocusModeEnum.None,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+            TooltipText = T("Each game writes its own trace_<game>.txt; attach it when reporting an issue. Applies the next time a game starts.",
+                "ゲームごとに trace_<ゲーム>.txt を書き出します。不具合の報告に添付してください。次にゲームを起動したときから有効です。"),
+        };
+        trace.AddThemeFontOverride("font", bold);
+        trace.AddThemeFontSizeOverride("font_size", 18);
+        trace.AddThemeColorOverride("font_color", Colors.White);
+        trace.AddThemeColorOverride("font_hover_color", Colors.White);
+        trace.AddThemeColorOverride("font_pressed_color", Colors.White);
+        trace.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
+        trace.Toggled += on =>
+        {
+            GameIdentity.TraceLogs = on;
+            PlaySound(_hoverSound);
+        };
+        traceRow.AddChild(trace);
+        if (!OS.HasFeature("mobile"))
+        {
+            Button openLogs = MakeButton(T("Open logs folder", "ログフォルダーを開く"), new Vector2(200, 36));
+            openLogs.Pressed += () =>
+            {
+                string folder = MajiRemake.Player.ScenePlayer.DebugFolder;
+                DirAccess.MakeDirRecursiveAbsolute(folder);
+                OS.ShellOpen(folder);
+            };
+            traceRow.AddChild(openLogs);
+        }
+
+        column.AddChild(traceRow);
         column.AddChild(new HSeparator());
 
         var heading = new Label { Text = T("Game folders", "ゲームフォルダー") };
@@ -1627,7 +1694,7 @@ public partial class GameLauncher : Control
                 status.Modulate = new Color(0.6f, 1f, 0.75f);
                 continue;
             }
-            GameIdentity.Result found = GameIdentity.Identify(entry.Directory);
+            GameIdentity.Result found = GameIdentity.Identify(entry.Directory, entry.Game);
             if (entry.Game == GameId.Original && GameData.DramaCdNumber(entry.Directory) == 0)
             {
                 OriginalEdition edition = OriginalScripts.Identify(entry.Directory);
@@ -1972,6 +2039,10 @@ public partial class GameLauncher : Control
             return;
         }
 
+        // In the Special Edition the folder is the same for A-1..A-5.
+        GameData.SeGame = entry.Game is >= GameId.A1 and <= GameId.A5 && GameData.IsSpecialEdition(entry.Directory)
+            ? entry.Game - GameId.A1 + 1
+            : 0;
         ScenePlayer.LaunchDirectory = entry.Directory;
         ScenePlayer.LaunchLanguage = GameIdentity.ChosenLanguage;
         if (OS.HasFeature("mobile"))

@@ -337,6 +337,7 @@ public partial class ScenePlayer
             if (IsButtonC(button))
             {
                 if (_lastVoice.Length > 0) PlayVoice(_lastVoice);
+                else NoVoiceNotice();
                 return;
             }
             if (_waitingClick && key == JoyButton.LeftShoulder)

@@ -75,6 +75,24 @@ public partial class ScenePlayer
         return true;
     }
 
+    // Help text from ButtonEx.dat for "Play end-game skits" (Yes / No).
+    private string ExitSkitTip(bool show)
+    {
+        if (_game?.ButtonsEx is DatTable table)
+        {
+            foreach (object[] row in table.Rows)
+            {
+                if (row.Length >= 12 && row[2] is int flag && flag == ExitBanterFlag && row[3] is int value &&
+                    (value != 0) == show && row[11] is string text && text.Length > 0)
+                {
+                    return text;
+                }
+            }
+        }
+
+        return L("Play a character skit when exiting the game.");
+    }
+
     private void AddExitSkitRows(Control page, int tab, Action reopen)
     {
         if (_originalGame || _game?.ButtonsEx is not DatTable table)

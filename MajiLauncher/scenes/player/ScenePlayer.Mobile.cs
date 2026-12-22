@@ -100,6 +100,10 @@ public partial class ScenePlayer
             {
                 PlayVoice(_lastVoice);
             }
+            else
+            {
+                NoVoiceNotice();
+            }
         });
         var hide = MobileButton(CommandIcon.Hide, MobileText("Hide", "消す"), () => SetMessageHidden(!_windowHidden), () => _windowHidden);
         _mobileBack = MobileButton(CommandIcon.Back, MobileText("Back", "戻る"), MobileBack);
@@ -489,25 +493,7 @@ public partial class ScenePlayer
             return;
         }
 
-        int slot = -1;
-        ulong oldest = ulong.MaxValue;
-        for (int s = 200; s < 240; s++)
-        {
-            string path = SlotPath(s, "json");
-            if (!FileAccess.FileExists(path))
-            {
-                slot = s;
-                break;
-            }
-
-            ulong modified = FileAccess.GetModifiedTime(path);
-            if (modified < oldest)
-            {
-                oldest = modified;
-                slot = s;
-            }
-        }
-
+        int slot = FirstFreeSlot();
         Image? thumbnail = TakeThumbnail();
         Confirm(18, () =>
         {
@@ -518,13 +504,27 @@ public partial class ScenePlayer
 
     private void MobileQuickLoad()
     {
-        int newest = NewestSlot(200, 240);
+        int newest = NewestSlot();
+        string? folder = OriginalSaveFolder();
+        for (int auto = QuickAutoFirst; auto < QuickAutoFirst + QuickAutoSlots; auto++)
+        {
+            if (SlotUsed(auto, folder) && (newest < 0 || AutoSlotTime(auto) > AutoSlotTime(newest)))
+            {
+                newest = auto;
+            }
+        }
+
         if (newest < 0 || ReadSlot(newest) is not SaveData data)
         {
             return;
         }
 
-        Confirm(19, () => RestoreSave(data), AskQuickLoad);
+        Confirm(19, () =>
+        {
+            AutosaveBeforeLoad();
+            RestoreSave(data);
+            LoadedNotice(newest);
+        }, AskQuickLoad);
     }
 
     public bool HandleCloseRequest()
@@ -541,7 +541,8 @@ public partial class ScenePlayer
         }
         else if (!ConfirmShowing())
         {
-            CloseAllMenus();
+            // The dialog goes over whatever is open (extra modes, save, config…) without closing it;
+            // closing the menus left the screen black and answering "no" did not bring it back.
             Confirm(27, QuitGame);
         }
 

@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using MajiRemake.Game;
 
 namespace MajiRemake.Player;
 
@@ -22,6 +23,39 @@ public partial class ScenePlayer
         }
 
         return (35, 29, 41, 42, 135, 10, 12);
+    }
+
+    private const float ABacklogListHeight = 570;
+
+    // Loops an Interface.spm animation (durations are in frames at 60 fps).
+    private void AnimateUi(TextureRect rect, int animation)
+    {
+        var frames = _game?.InterfaceAnimation(animation);
+        if (frames == null || frames.Count < 2)
+        {
+            return;
+        }
+
+        Vector2 basePosition = rect.Position - (UiTexture(animation)?.Origin ?? Vector2.Zero);
+        Tween tween = rect.CreateTween().SetLoops();
+        foreach (var frame in frames)
+        {
+            var pattern = _game!.InterfacePattern(frame.Pattern);
+            if (pattern == null)
+            {
+                continue;
+            }
+
+            Texture2D texture = Upscaler.Texture(pattern.Value.Image);
+            Vector2 origin = pattern.Value.Origin;
+            tween.TweenCallback(Callable.From(() =>
+            {
+                rect.Texture = texture;
+                rect.Position = basePosition + origin;
+                rect.Size = texture.GetSize();
+            }));
+            tween.TweenInterval(Math.Max(frame.Duration, 1) / 60.0);
+        }
     }
 
     private Control ABacklogPanel(int top, int width, int height, int x)
@@ -61,77 +95,128 @@ public partial class ScenePlayer
     {
         var layout = ABacklogLayout();
         Control menu = OpenMenu(null);
+        // The original does not show the track title in the backlog.
+        HideBgmTitle();
         float textWidth = UiTexture(layout.TextTop)?.Texture.GetWidth() ?? 635;
         float rowWidth = layout.X + textWidth;
         var scroll = new ScrollContainer
         {
             Position = Vector2.Zero,
-            Size = new Vector2(rowWidth, Screen.Y),
+            // Like the original, the list ends where the scrollbar ends (570) and the
+            // TITLE/EXIT/BACK buttons sit in their own block below, without covering the rows.
+            Size = new Vector2(rowWidth, ABacklogListHeight),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
             VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever,
         };
         menu.AddChild(scroll);
-        var list = new VBoxContainer { CustomMinimumSize = new Vector2(rowWidth, Screen.Y) };
+        var list = new VBoxContainer { CustomMinimumSize = new Vector2(rowWidth, ABacklogListHeight) };
         list.AddThemeConstantOverride("separation", 0);
         list.Alignment = BoxContainer.AlignmentMode.End;
         scroll.AddChild(list);
 
         foreach (LogEntry entry in _backlog)
         {
+            // Like the original: lines are not re-wrapped (the patch already breaks them),
+            // continuation lines are indented after 「 and a line that does not fit is condensed
+            // horizontally. The @s size of the message is kept (large free text, small notes).
+            float available = textWidth - layout.TextOffset * 2;
+            int fontSize = entry.TextSize > 0 ? entry.TextSize : (int)Math.Round(22 * TextScale);
+            int pitch = (int)Math.Round(fontSize * 30f / 22f);
+            string body = HangingIndentFull(entry.Text);
             var text = new Label
             {
-                Text = (entry.Name.Length > 0 ? $"【{entry.Name}】\n" : "") + entry.Text,
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                Text = (entry.Name.Length > 0 ? $"【{entry.Name}】\n" : "") + body,
+                AutowrapMode = TextServer.AutowrapMode.Off,
                 Position = new Vector2(layout.X + layout.TextOffset, layout.Padding),
-                Size = new Vector2(textWidth - layout.TextOffset * 2, 0),
                 MouseFilter = MouseFilterEnum.Ignore,
             };
             StyleText(text);
-            float textHeight = text.GetMinimumSize().Y;
-            if (textHeight <= 0)
+            Font logFont = text.GetThemeFont("font");
+            text.AddThemeFontSizeOverride("font_size", fontSize);
+            text.AddThemeConstantOverride("line_spacing", Math.Max(0, pitch - (int)logFont.GetHeight(fontSize)));
+            if (entry.Color is Color speakerColor)
             {
-                textHeight = 30;
+                text.AddThemeColorOverride("font_color", speakerColor);
             }
 
-            int height = (int)Math.Ceiling(textHeight) + layout.Padding * 2;
+            string[] lines = text.Text.Split('\n');
+            float longest = 0;
+            foreach (string line in lines)
+            {
+                longest = Math.Max(longest, logFont.GetStringSize(line, HorizontalAlignment.Left, -1, fontSize).X);
+            }
+
+            float condense = longest > available ? Math.Max(0.6f, available / longest) : 1f;
+            text.Scale = new Vector2(condense, 1f);
+            float textHeight = lines.Length * pitch;
+            text.Size = new Vector2(available / condense + 2, textHeight);
+
+            // Minimum height: the top and bottom pieces of the cell (otherwise they overlap and
+            // draw a stripe across one-line rows).
+            float panelMin = (UiTexture(layout.TextTop)?.Texture.GetHeight() ?? 0) + (UiTexture(layout.TextTop + 2)?.Texture.GetHeight() ?? 0);
+            int height = (int)Math.Ceiling(Math.Max(textHeight + layout.Padding * 2, panelMin));
             var row = new Control { CustomMinimumSize = new Vector2(rowWidth, height), MouseFilter = MouseFilterEnum.Pass };
             list.AddChild(row);
-            Control voiceNormal = ABacklogPanel(layout.VoiceTop, layout.X, height, 0);
-            Control voiceHover = ABacklogPanel(layout.VoiceTop + 3, layout.X, height, 0);
+            // No voice: the voice cell stays empty (the background shows), like the original.
+            Control voiceNormal = entry.Voice.Length > 0
+                ? ABacklogPanel(layout.VoiceTop, layout.X, height, 0)
+                : new Control { Size = new Vector2(layout.X, height), MouseFilter = MouseFilterEnum.Ignore };
             Control textNormal = ABacklogPanel(layout.TextTop, (int)textWidth, height, layout.X);
-            Control textHover = ABacklogPanel(layout.TextTop + 3, (int)textWidth, height, layout.X);
-            voiceHover.Visible = textHover.Visible = false;
             row.AddChild(voiceNormal);
-            row.AddChild(voiceHover);
             row.AddChild(textNormal);
-            row.AddChild(textHover);
             row.AddChild(text);
 
             if (entry.Voice.Length > 0 && UiTexture(layout.Icon) is { } icon)
             {
                 string voice = entry.Voice;
                 Vector2 size = icon.Texture.GetSize();
-                UiButton(row, layout.Icon, new Vector2((layout.X - size.X) / 2, (height - size.Y) / 2) - icon.Origin, () => PlayVoice(voice));
+                TextureRect iconRect = UiButton(row, layout.Icon, new Vector2((layout.X - size.X) / 2, (height - size.Y) / 2) - icon.Origin, () => PlayVoice(voice));
+                AnimateUi(iconRect, layout.Icon);
             }
 
-            row.MouseEntered += () =>
+            // Each cell (voice or text) is highlighted on its own in white, like the original, only
+            // while the mouse is over it.
+            int hoverColumn = layout.X;
+            Color lit = new(1.45f, 1.45f, 1.45f);
+            void MarkCells(bool voiceOn, bool textOn)
             {
-                voiceNormal.Visible = textNormal.Visible = false;
-                voiceHover.Visible = textHover.Visible = true;
-            };
-            row.MouseExited += () =>
-            {
-                voiceNormal.Visible = textNormal.Visible = true;
-                voiceHover.Visible = textHover.Visible = false;
-            };
+                voiceNormal.Modulate = voiceOn ? lit : Colors.White;
+                textNormal.Modulate = textOn ? lit : Colors.White;
+            }
 
+            row.GuiInput += @event =>
+            {
+                if (@event is InputEventMouseMotion motion)
+                {
+                    bool inVoice = motion.Position.X < hoverColumn;
+                    MarkCells(inVoice && entry.Voice.Length > 0, !inVoice);
+                }
+            };
+            row.MouseExited += () => MarkCells(false, false);
+
+            // The whole voice column plays the voice; the rest of the row jumps to the line.
+            LogEntry clicked = entry;
+            int voiceColumn = layout.X;
             if (entry.Point != null)
             {
-                LogEntry clicked = entry;
                 row.TooltipText = _system.Language == MajiRemake.Game.LanguagePacks.Japanese ? "この行に戻る" : "Go back to this line";
+            }
+
+            if (entry.Point != null || entry.Voice.Length > 0)
+            {
                 row.GuiInput += @event =>
                 {
-                    if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                    if (@event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
+                    {
+                        return;
+                    }
+
+                    if (click.Position.X < voiceColumn && clicked.Voice.Length > 0)
+                    {
+                        row.AcceptEvent();
+                        PlayVoice(clicked.Voice);
+                    }
+                    else if (clicked.Point != null)
                     {
                         row.AcceptEvent();
                         Callable.From(() => JumpToBacklogLine(clicked)).CallDeferred();
@@ -148,8 +233,22 @@ public partial class ScenePlayer
 
         float arrowHeight = UiTexture(128)?.Texture.GetHeight() ?? 35;
         float trackTop = arrowHeight;
-        float trackHeight = 570 - arrowHeight * 2;
+        float trackHeight = ABacklogListHeight - arrowHeight * 2;
         var thumb = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        // Centre of the rail: the thumb is centred on it.
+        float ThumbX()
+        {
+            var rail = UiTexture(layout.ScrollBase);
+            var piece = UiTexture(layout.ScrollBase + 1);
+            if (rail == null || piece == null)
+            {
+                return barX;
+            }
+
+            float centre = barX + rail.Value.Origin.X + rail.Value.Texture.GetWidth() / 2f;
+            return Mathf.Round(centre - piece.Value.Texture.GetWidth() / 2f);
+        }
+
         menu.AddChild(thumb);
         void UpdateThumb()
         {
@@ -163,7 +262,8 @@ public partial class ScenePlayer
             float height = (float)Math.Clamp(trackHeight * vbar.Page / total, 20, trackHeight);
             float top = trackTop + (float)((trackHeight - height) * (total - vbar.Page <= 0 ? 1 : vbar.Value / (total - vbar.Page)));
             Control piece = ABacklogPanel(layout.ScrollBase + 1, 30, (int)height, 0);
-            thumb.Position = new Vector2(barX, top);
+            // Align with the rail using the pieces' origin.
+            thumb.Position = new Vector2(ThumbX(), top);
             thumb.AddChild(piece);
         }
 
@@ -175,7 +275,7 @@ public partial class ScenePlayer
             UpdateThumb();
         }).CallDeferred();
         UiButton(menu, 128, new Vector2(barX, 0), () => scroll.ScrollVertical = Math.Max(0, scroll.ScrollVertical - 120));
-        UiButton(menu, 129, new Vector2(barX, 570 - arrowHeight), () => scroll.ScrollVertical += 120);
+        UiButton(menu, 129, new Vector2(barX, ABacklogListHeight - arrowHeight), () => scroll.ScrollVertical += 120);
         scroll.GuiInput += @event =>
         {
             if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown })

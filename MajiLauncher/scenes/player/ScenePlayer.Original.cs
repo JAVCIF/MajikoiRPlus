@@ -42,7 +42,7 @@ public partial class ScenePlayer
         >= 80 and <= 83 => s - 20,
         41 => 31, 42 => 32,
         44 => 34, 45 => 35,
-        >= 70 and <= 74 => s - 20,
+        >= 69 and <= 74 => s - 20,
         _ => s,
     };
 
@@ -272,6 +272,7 @@ public partial class ScenePlayer
         {
             case 345:
                 RememberOriginalLine(Int(a, 0), Int(a, 1), Str(a, 2), Str(a, 3));
+                _ogColorChar = Int(a, 0);
                 SetSpeakerName(Str(a, 2));
                 ShowOriginalFace(Int(a, 1));
                 return CallS(vm, Builtins.ShowMessage, new[] { a.Count > 0 ? a[0] : V(0), V(Int(a, 1) < 0 ? -1 : Int(a, 1)), V(""), V(Str(a, 3)) });
@@ -340,8 +341,24 @@ public partial class ScenePlayer
             case 247:
                 return OriginalWave(false, Int(a, 0), Int(a, 1), Int(a, 2), Int(a, 3), Int(a, 4) != 0);
             case 346:
-                RememberOriginalLine(-1, -1, "", Str(a, 0));
-                return CallS(vm, Builtins.ShowMessage, new[] { V(0), V(-1), V(""), V(Str(a, 0)) });
+            {
+                // og_346 appends text to the open message (after an @k), with no name and the face from @hNAME,
+                // like on Steam ("Stand tall and fight fair!" then BEGIN!!! with Tesshin's face).
+                int face = FaceFromHTag(Str(a, 0));
+                RememberOriginalLine(-1, face, "", Str(a, 0));
+                if (OgClassic)
+                {
+                    SetSpeakerName("");
+                    _ogAppendNoName = true;
+                }
+
+                if (face >= 0)
+                {
+                    ShowOriginalFace(face);
+                }
+
+                return CallS(vm, Builtins.ShowMessage, new[] { V(0), V(face), V(""), V(Str(a, 0)) });
+            }
             case 398:
                 _ogBgmRow = -1;
                 FadeOut(_bgm, 0);
@@ -433,7 +450,10 @@ public partial class ScenePlayer
                 AddChoice(Int(a, 0), Str(a, 1));
                 return BuiltinResult.Continue;
             case 169:
-                return ShowChoices();
+                // Normal ones are og_169(0, 0, 0, 1): the 1 matches that of normal S/A choices, one place earlier.
+                // With a time limit the time is expected one place later (0 there and the time fifth);
+                // without an original script using it this is inferred from S, hence only when the fifth is > 1.
+                return ShowChoices(a.Count > 4 && Int(a, 3) == 0 && Int(a, 4) > 1 ? Int(a, 4) : 0);
 
             case 362:
                 return CallS(vm, Builtins.JumpScript, a);

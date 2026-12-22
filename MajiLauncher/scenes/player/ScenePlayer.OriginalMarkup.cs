@@ -43,6 +43,73 @@ public partial class ScenePlayer
         return i > start ? value : -1;
     }
 
+    // The original engine lays lines on a fixed grid and large text grows upwards; Godot's label makes the
+    // line taller instead and pushes the text down (BEGIN!!! fell out of the box). If an empty line comes
+    // right before (@n@n), it is shrunk by what the large line grows.
+    private void ShrinkLineBeforeLarge(StringBuilder code, int size, int baseSize)
+    {
+        // Skip tags too (the [font_size=22] of an @s2222 on the blank line).
+        int SkipBack(int at)
+        {
+            while (at >= 0)
+            {
+                if (code[at] == ' ')
+                {
+                    at--;
+                    continue;
+                }
+
+                if (code[at] == ']')
+                {
+                    int open = at;
+                    while (open >= 0 && code[open] != '[')
+                    {
+                        open--;
+                    }
+
+                    if (open >= 0 && code.ToString(open, at - open + 1) != "[lb]")
+                    {
+                        at = open - 1;
+                        continue;
+                    }
+                }
+
+                break;
+            }
+
+            return at;
+        }
+
+        int end = SkipBack(code.Length - 1);
+        if (end < 1 || code[end] != '\n')
+        {
+            return;
+        }
+
+        int previous = SkipBack(end - 1);
+
+        if (previous >= 0 && code[previous] != '\n')
+        {
+            return;
+        }
+
+        Font font = _messageText.GetThemeFont("font");
+        int normal = _messageText.GetThemeFontSize("font_size");
+        int large = Math.Max(6, (int)Math.Round(size * normal / (float)baseSize));
+        float lineHeight = font.GetHeight(normal) + _messageText.GetThemeConstant("line_spacing");
+        float wanted = lineHeight - (font.GetHeight(large) - font.GetHeight(normal));
+        int small = 1;
+        while (small < normal && font.GetHeight(small + 1) + _messageText.GetThemeConstant("line_spacing") <= wanted)
+        {
+            small++;
+        }
+
+        int start = previous + 1;
+        string blank = code.ToString(start, end - start + 1);
+        string cleared = System.Text.RegularExpressions.Regex.Replace(blank, @"\[font_size=\d+\]", "");
+        code.Remove(start, blank.Length).Insert(start, $"[font_size={small}]{cleared}[/font_size]");
+    }
+
     private OriginalMarkup ParseOriginalMarkup(string raw)
     {
         var markup = new OriginalMarkup();
@@ -106,7 +173,8 @@ public partial class ScenePlayer
                         }
 
                         i = at;
-                        int size = value >= 100 ? value / 100 : value;
+                        // @sWWHH is width and height; the font size is the height (BEGIN!!! with @s4455 is 55).
+                        int size = value >= 100 ? (value % 100 > 0 ? value % 100 : value / 100) : value;
                         if (sized)
                         {
                             code.Append("[/font_size]");
@@ -116,6 +184,11 @@ public partial class ScenePlayer
                         int baseSize = _originalGame ? 22 : 24;
                         if (size != baseSize && size > 0)
                         {
+                            if (_originalGame && size > baseSize)
+                            {
+                                ShrinkLineBeforeLarge(code, size, baseSize);
+                            }
+
                             code.Append($"[font_size={Math.Max(6, (int)Math.Round(size * _messageText.GetThemeFontSize("font_size") / (float)baseSize))}]");
                             sized = true;
                             markup.Styled = true;
@@ -210,6 +283,13 @@ public partial class ScenePlayer
         _autoContinue = markup.Auto;
         _continueLine = markup.Continue;
         _continueWait = markup.ContinueWait;
+        // The A-series style (A-4/A-5 with GrisaiaCustom) already handles @s, free text and condensing;
+        // the rich label would cover it without centring or position (e.g. the letter in A-4).
+        if (AStyleText)
+        {
+            return;
+        }
+
         if (!markup.Styled && markup.Stops.Count == 0)
         {
             return;
@@ -260,11 +340,28 @@ public partial class ScenePlayer
         return _ogRich;
     }
 
+    private ulong _messageStartMs;
+
+    // In the A series, @tNNNN@k is a point in the voice in hundredths of a second (@t0500 = 5.00 s): the
+    // following text appears when the voice gets there (Benkei: "...perfectly." and at 5 s "Hm...?").
+    // Without a voice it counts from when the message appeared.
     private bool UpdateContinueLine(double delta)
     {
         if (!_continueLine || _typing || _skipMode || _skipToChoice)
         {
             return false;
+        }
+
+        if (AStyleText)
+        {
+            double at = _voice.Playing ? _voice.GetPlaybackPosition() : (Time.GetTicksMsec() - _messageStartMs) / 1000.0;
+            if (at * 100 >= _continueWait)
+            {
+                _messageContinues = true;
+                Advance();
+            }
+
+            return true;
         }
 
         _autoWait += delta;

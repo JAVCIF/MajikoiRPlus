@@ -44,6 +44,19 @@ public partial class ScenePlayer
         return new Color(Part(0), Part(1), Part(2));
     }
 
+    private int _ogColorChar = -1;
+
+    // In Classic the colour comes from who speaks (og_345 arg 0, Char.dat row), like on Steam: Miyako is
+    // purple even while her name is still "Attacker". In Modern, from the name shown.
+    private Color? OriginalMessageColor(string name) =>
+        OgClassic && OriginalCharColor(_ogColorChar) is Color colour ? colour : OriginalSpeakerColor(name);
+
+    private Color? OriginalCharColor(int speaker) =>
+        speaker >= 0 && speaker != SystemInt(497, 476) && _game?.Characters is { } chars && speaker < chars.Rows.Count &&
+        chars.Rows[speaker].Length > 1 && chars.Rows[speaker][1] is int index && index >= 0
+            ? OriginalFontColor(index)
+            : null;
+
     private Color? OriginalSpeakerColor(string name)
     {
         if (name.Length == 0)
@@ -118,6 +131,12 @@ public partial class ScenePlayer
             140 => (0.35f, 0f),
             _ => (0.2f, 0.15f),
         };
+        return GradationMaterial(lineHeight, top, bottom);
+    }
+
+    // Reusable gradient material (also used by the A-series text).
+    private static ShaderMaterial? GradationMaterial(int lineHeight, float top, float bottom)
+    {
         if (top == 0 && bottom == 0)
         {
             return null;

@@ -270,8 +270,16 @@ public sealed class PacFileSystem : IDisposable
             return index * 10 + 9;
         }
 
+        // Special Edition per-game archive (まじこいＡ－Ｎ): right after the Update archives, ahead of
+        // the shared System/Script.
+        if (SpecialEditionGamePac(archiveName))
+        {
+            return Array.IndexOf(SearchOrder, "Config") * 10 + 8;
+        }
+
         char last = archiveName.Length > 1 ? archiveName[^1] : ' ';
-        if (last >= '2' && last <= '9')
+        // Also Script1/Voice1 of the Special Edition (1 ranks after 2..9).
+        if (last >= '1' && last <= '9')
         {
             string baseName = archiveName[..^1];
             index = Array.FindIndex(SearchOrder,
@@ -283,6 +291,22 @@ public sealed class PacFileSystem : IDisposable
         }
 
         return SearchOrder.Length * 10 + 9;
+    }
+
+    private static bool SpecialEditionGamePac(string archiveName)
+    {
+        string flat = archiveName.Normalize(System.Text.NormalizationForm.FormKC);
+        var kept = new System.Text.StringBuilder();
+        foreach (char c in flat)
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                kept.Append(c);
+            }
+        }
+
+        string name = kept.ToString();
+        return name.Length == 6 && name.StartsWith("まじこいA", StringComparison.OrdinalIgnoreCase) && name[5] is >= '1' and <= '5';
     }
 
     private static IEnumerable<string> FindPacFiles(string directory, List<string>? warnings)

@@ -21,9 +21,13 @@ public partial class ScenePlayer
 
     private readonly HashSet<int> _a1Unknown = new();
 
+    // The Special Edition exe uses A-5's builtin numbering for all five games (e.g. SetSpeaker
+    // arrives as 427 instead of 425 in A-4), so ids go down the whole A-5 -> A-1 chain.
+    private static bool _seEngine;
+
     private BuiltinResult CallA1(NexasVm vm, int id, IReadOnlyList<ScriptValue> a)
     {
-        if (_a5Game)
+        if (_a5Game || _seEngine)
         {
             if (id >= 11 && id <= 14)
             {
@@ -37,9 +41,9 @@ public partial class ScenePlayer
             }
         }
 
-        if (_a4Game)
+        if (_a4Game || _seEngine)
         {
-            if (!_a5Game && id >= 11 && id <= 14)
+            if (!_a5Game && !_seEngine && id >= 11 && id <= 14)
             {
                 return CallA4CodeCheck(vm, id, a);
             }
@@ -51,7 +55,7 @@ public partial class ScenePlayer
             }
         }
 
-        if (_a3Game)
+        if (_a3Game || _seEngine)
         {
             if (id == 76 || id == 77)
             {
@@ -66,7 +70,7 @@ public partial class ScenePlayer
             }
         }
 
-        if (_a2Game || _a3Game)
+        if (_a2Game || _a3Game || _seEngine)
         {
             if (id == 38)
             {
@@ -118,6 +122,7 @@ public partial class ScenePlayer
         if (s == 285)
         {
             Trace($"{vm.ScriptName}:{vm.InstructionPointer} LayerLoadSpm({string.Join(", ", a)})");
+            StopSkipBeforeTimedChoice(Str(a, 1));
             ShowSpmLayer(Int(a, 0), Str(a, 1), Int(a, 2), Int(a, 3), Int(a, 4), Int(a, 5));
             return BuiltinResult.Continue;
         }
@@ -193,18 +198,28 @@ public partial class ScenePlayer
 
     private void ApplyA1Layout()
     {
-        int d = _a3Game ? -46 : _a2Game ? -59 : 0;
+        // The Special Edition's system.dat has the A-3/A-4 layout in all five games
+        // (with the A-1 offset the A-1 box ended up at the top, y=19, and the name off screen).
+        int d = !_a1Game ? -12 : _seEngine || _a3Game ? -46 : _a2Game ? -59 : 0;
         var window = new Vector2(0, SystemInt(299 + d, 436));
         _window.Position = window;
         _messageText.Position = window + new Vector2(SystemInt(300 + d, 170), SystemInt(301 + d, 34));
         _nameText.Position = window + new Vector2(SystemInt(332 + d, 108) - 150, SystemInt(333 + d, 24) - 15);
         _clickIcon.Position = window + new Vector2(SystemInt(307 + d, 760), SystemInt(308 + d, 130));
+        // A series: the face x is the third field of the group (-10, -1, 0, -35 -> x 0); the original draws the
+        // face flush with the left edge (Zhui-Zhui's dashboard in A-2 only lines up with its lights that way).
+        var face = new Vector2(_a1Game ? SystemInt(313 + d, 0) : SystemInt(311 + d, -10), SystemInt(314 + d, -35));
+        if (face != AFaceOffset)
+        {
+            AFaceOffset = face;
+            Trace($"## A-series box: window {window}, face {face}");
+        }
     }
 
     private static int A1Field(int s) => s switch
     {
-        342 => _a3Game ? 308 : _a2Game ? 295 : 354,
-        343 => _a3Game ? 309 : _a2Game ? 296 : 355,
+        342 => _seEngine || _a3Game ? 308 : _a2Game ? 295 : 354,
+        343 => _seEngine || _a3Game ? 309 : _a2Game ? 296 : 355,
         _ => s,
     };
 

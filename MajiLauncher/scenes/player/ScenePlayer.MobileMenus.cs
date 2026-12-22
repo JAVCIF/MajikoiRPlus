@@ -11,6 +11,7 @@ public partial class ScenePlayer
 {
     private Control? _phoneMenu;
     private int _phoneSaveTab;
+    private bool _phoneAutoTab;
     private bool _phoneDeleteMode;
 
     private float PhoneUnit
@@ -383,21 +384,43 @@ public partial class ScenePlayer
         void Reopen() => OpenSaveLoad(save, onClosed);
 
         int autoFirst = _originalGame ? OgAutosaveFirst : 100;
-        int autoCount = _originalGame ? OgAutosaveCount : 10;
-        string[] tabNames = { "1–25", "26–50", "51–75", _originalGame ? $"76–{OgAutosaveFirst}" : "76–100", MobileText("Auto", "オート") };
-        for (int i = 0; i < tabNames.Length; i++)
+        int autoCount = _originalGame ? OgAutosaveCount : AAutoSlots;
+        int manual = ManualSlotCount();
+        int tabs = (manual + SlotGroup - 1) / SlotGroup;
+        _phoneSaveTab = Math.Clamp(_phoneSaveTab, 0, tabs - 1);
+        int firstTab = Math.Clamp(_phoneSaveTab - 1, 0, tabs - 4);
+
+        void AddTab(Texture2D? art, string text, bool lit, int tab, bool auto)
         {
-            int tab = i;
-            Button button = PhoneArtButton(PhoneRowArt(56 + i, sOnly: true), tabNames[i], u, _phoneSaveTab == i);
+            Button button = PhoneArtButton(art, text, u, lit);
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             button.CustomMinimumSize = new Vector2(0, 40 * u);
             button.Pressed += () =>
             {
                 _phoneSaveTab = tab;
+                _phoneAutoTab = auto;
                 Reopen();
             };
             tools.AddChild(button);
         }
+
+        if (firstTab > 0)
+        {
+            AddTab(null, "«", false, Math.Max(0, _phoneSaveTab - 4), false);
+        }
+
+        for (int tab = firstTab; tab < firstTab + 4; tab++)
+        {
+            AddTab(tab < 4 ? PhoneRowArt(56 + tab, sOnly: true) : null, $"{tab * SlotGroup + 1}–{Math.Min(manual, (tab + 1) * SlotGroup)}",
+                !_phoneAutoTab && _phoneSaveTab == tab, tab, false);
+        }
+
+        if (firstTab + 4 < tabs)
+        {
+            AddTab(null, "»", false, Math.Min(tabs - 1, _phoneSaveTab + 4), false);
+        }
+
+        AddTab(PhoneRowArt(60, sOnly: true), MobileText("Auto", "オート"), _phoneAutoTab, _phoneSaveTab, true);
 
         if (!save)
         {
@@ -410,15 +433,15 @@ public partial class ScenePlayer
             tools.AddChild(delete);
         }
 
-        int first = _phoneSaveTab < 4 ? _phoneSaveTab * 25 : autoFirst;
-        int count = _phoneSaveTab < 4 ? Math.Min(25, autoFirst - first) : autoCount;
+        int first = _phoneAutoTab ? autoFirst : _phoneSaveTab * SlotGroup;
+        int count = _phoneAutoTab ? autoCount : Math.Min(SlotGroup, manual - first);
         Vector2 thumbSize = new Vector2(144, 108) * (u * 0.75f);
         for (int index = 0; index < count; index++)
         {
-            int slot = first + index;
+            int slot = _phoneAutoTab ? first + index : ManualSlot(first + index);
             SaveData? data = ReadSlot(slot);
             PanelContainer card = PhoneCard(u);
-            if (_phoneDeleteMode && !save)
+            if (_phoneDeleteMode && !save || save && IsAutoSlot(slot))
             {
                 card.SelfModulate = new Color(1.2f, 0.75f, 0.75f);
             }
@@ -447,7 +470,7 @@ public partial class ScenePlayer
 
             var lines = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             row.AddChild(lines);
-            string number = slot >= autoFirst ? $"AUTO {slot - autoFirst + 1:00}" : $"No.{slot + 1:000}";
+            string number = IsAutoSlot(slot) ? $"AUTO {SlotNumber(slot):00}" : $"No.{SlotNumber(slot):000}";
             lines.AddChild(PhoneLabel(data != null ? $"{number}   {data.Date}" : number, 17 * u, new Color(1f, 0.9f, 0.7f)));
             Label preview = PhoneLabel(data == null ? MobileText("NO DATA", "データなし")
                 : (data.Name.Length > 0 ? $"【{data.Name}】" : "") + data.Text.Replace("\n", " "), 17 * u, story: data != null);
@@ -459,7 +482,11 @@ public partial class ScenePlayer
 
             OnTap(card, () =>
             {
-                if (_phoneDeleteMode && !save)
+                if (IsAutoSlot(slot) && (save || _phoneDeleteMode && data != null))
+                {
+                    Notice("このデータは保護されています", NoticeKind.Error);
+                }
+                else if (_phoneDeleteMode && !save)
                 {
                     if (data != null)
                     {
@@ -495,7 +522,9 @@ public partial class ScenePlayer
                     Confirm(19, () =>
                     {
                         _menuClosed = null;
+                        AutosaveBeforeLoad();
                         RestoreSave(data);
+                        LoadedNotice(slot);
                     });
                 }
             });
@@ -852,7 +881,9 @@ public partial class ScenePlayer
     {
         foreach (Node child in _ui.GetChildren())
         {
-            if (child is Control { ZIndex: 900 } box && !box.IsQueuedForDeletion())
+            // The engine notice panel also uses ZIndex 900 and stays hidden in _ui; it counted
+            // as an open dialog and after the first notice the game could not be closed.
+            if (child is Control { ZIndex: 900 } box && !box.IsQueuedForDeletion() && box.Visible && box != _notice)
             {
                 return true;
             }

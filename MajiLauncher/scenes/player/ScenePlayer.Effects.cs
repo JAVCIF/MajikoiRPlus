@@ -35,7 +35,12 @@ public partial class ScenePlayer
         _spin.AddChild(unspin);
         _layers.Reparent(unspin, false);
 
-        _flash = new ColorRect { Size = Screen, ZIndex = 450, MouseFilter = MouseFilterEnum.Ignore, Color = new Color(1, 1, 1, 0) };
+        // ScreenTintB adds a colour to the screen (255,255,255 = white flash; 0,0,0 = nothing).
+        _flash = new ColorRect
+        {
+            Size = Screen, ZIndex = 450, MouseFilter = MouseFilterEnum.Ignore, Color = new Color(0, 0, 0, 1),
+            Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add },
+        };
         _stage.AddChild(_flash);
     }
 
@@ -54,14 +59,12 @@ public partial class ScenePlayer
         _layers.Modulate = new Color(r / 255f, g / 255f, b / 255f);
     }
 
-    private BuiltinResult Flash(int time, int r, int g, int b, bool on)
+    // The last argument means "wait", not "on": ScreenTintB(10, 255,255,255, 1) fades to white and
+    // waits; ScreenTintB(10, 0,0,0, 0) fades back. Before, the second call cut the first one off
+    // instantly.
+    private BuiltinResult Flash(int time, int r, int g, int b, bool wait)
     {
-        var target = new Color(r / 255f, g / 255f, b / 255f, on ? 1 : 0);
-        if (!on)
-        {
-            target = _flash.Color with { A = 0 };
-        }
-
+        var target = new Color(r / 255f, g / 255f, b / 255f, 1);
         Tween? tween = EffectTween(_flash, "color", time);
         if (tween == null)
         {
@@ -69,12 +72,14 @@ public partial class ScenePlayer
             return BuiltinResult.Continue;
         }
 
-        if (on && _flash.Color.A <= 0.001f)
+        tween.TweenProperty(_flash, "color", target, time / 100.0);
+        if (wait)
         {
-            _flash.Color = target with { A = 0 };
+            _waitTweens.Add(tween);
+            _waitingEffects = true;
+            return BuiltinResult.Wait;
         }
 
-        tween.TweenProperty(_flash, "color", target, time / 100.0);
         return BuiltinResult.Continue;
     }
 
