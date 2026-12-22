@@ -27,6 +27,7 @@ public enum GameId
     MajikoiR,
     Ryouken,
     Spark,
+    Shakadou,
 }
 
 public static class GameIdentity
@@ -77,6 +78,7 @@ public static class GameIdentity
         GameId.Plus => "Majikoi! Plus",
         GameId.Ryouken => "Ryouken Route After",
         GameId.Spark => "Majikoi! Spark",
+        GameId.Shakadou => "Shakadou-san no Jun'ai Road",
         GameId.MajikoiR => "Majikoi! R",
         >= GameId.DramaCd1 and <= GameId.DramaCd5 => $"Majikoi! Drama CD Vol.{game - GameId.DramaCd1 + 1}",
         _ => "an unknown game",
@@ -199,6 +201,9 @@ public static class GameIdentity
             }
             return new Result(GameId.Ryouken, directory, true);
         }
+
+        if (File.Exists(script) && File.Exists(Path.Combine(directory, "arc0.dat")) && Ryouken.RyoukenData.IsShakadou(directory))
+            return new Result(GameId.Shakadou, directory, true);
 
         foreach (var known in Known)
         {

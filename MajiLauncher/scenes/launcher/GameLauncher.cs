@@ -319,6 +319,14 @@ public partial class GameLauncher : Control
             Deep = new Color("#3d2a05"), Light = new Color("#e0a020"),
             Directory = Verified(GameId.Spark, GameData.FindSparkDirectory()),
         });
+        _extras.Add(new Entry
+        {
+            Title = GameIdentity.Name(GameId.Shakadou), TitleJa = "釈迦堂さんの純愛ロード", Subtitle = RyoukenData.ShakadouTitle, Mark = "釈",
+            Game = GameId.Shakadou, Find = GameData.FindShakadouDirectory, Scene = RyoukenPlayer.ScenePath,
+            ArtArchive = "arc0", ArtFile = RyoukenPlayer.ShakadouPortrait, FaceX = 211,
+            Deep = new Color("#2b2f33"), Light = new Color("#d95fa0"),
+            Directory = Verified(GameId.Shakadou, GameData.FindShakadouDirectory()),
+        });
     }
 
     private void AddTabs()
@@ -819,12 +827,12 @@ public partial class GameLauncher : Control
             float alpha = Mathf.Clamp((open - 0.35f) / 0.65f, 0, 1);
             var white = new Color(1, 1, 1, alpha);
             float left = 28;
-            float width = (_portrait ? size.X : OpenWidth) - 56;
+            float width = (_portrait || _entries == _extras ? size.X : OpenWidth) - 56;
             if (_jp)
             {
                 string main = entry.Subtitle.Length > 0 ? entry.Subtitle : entry.TitleJa;
                 Shadowed(panel, _japaneseFont, new Vector2(left, 72), main, HorizontalAlignment.Left, width, FitSize(_japaneseFont, main, width, entry.Subtitle.Length > 0 ? 23 : 34), white);
-                Shadowed(panel, _latin, new Vector2(left, 104), entry.Title, HorizontalAlignment.Left, width, 18, new Color(1, 1, 1, 0.85f * alpha));
+                Shadowed(panel, _latin, new Vector2(left, 104), entry.Title, HorizontalAlignment.Left, width, FitSize(_latin, entry.Title, width, 18), new Color(1, 1, 1, 0.85f * alpha));
             }
             else
             {
@@ -882,7 +890,7 @@ public partial class GameLauncher : Control
         return size;
     }
 
-    private Rect2 PlayRect(Vector2 panelSize) => new(28, panelSize.Y - 100, (_portrait ? panelSize.X : OpenWidth) - 56, 64);
+    private Rect2 PlayRect(Vector2 panelSize) => new(28, panelSize.Y - 100, (_portrait || _entries == _extras ? panelSize.X : OpenWidth) - 56, 64);
 
     private static void Shadowed(CanvasItem canvas, Font font, Vector2 position, string text, HorizontalAlignment alignment, float width, int fontSize, Color color)
     {
@@ -1784,12 +1792,12 @@ public partial class GameLauncher : Control
 
     private void OpenSaveFolder(Entry entry)
     {
-        string folder = entry.Game == GameId.Ryouken ? ProjectSettings.GlobalizePath(RyoukenPlayer.SaveDirectory)
+        string folder = entry.Game is GameId.Ryouken or GameId.Shakadou ? ProjectSettings.GlobalizePath(RyoukenPlayer.SaveFolder(entry.Game))
             : ScenePlayer.SaveFolderFor(entry.Game, entry.Directory);
         DirAccess.MakeDirRecursiveAbsolute(folder);
         if (OS.HasFeature("mobile"))
         {
-            if (entry.Game == GameId.Ryouken) SettingsMessage(folder);
+            if (entry.Game is GameId.Ryouken or GameId.Shakadou) SettingsMessage(folder);
             else ChooseSaveFolder(entry, folder);
             return;
         }
@@ -1892,7 +1900,7 @@ public partial class GameLauncher : Control
             if (entry == _ps3)
             {
                 entry.Directory = directory;
-                foreach (var extra in _extras.Where(e => e.Scene != null))
+                foreach (var extra in _extras.Where(e => e.Scene != null && e.Game == GameId.Unknown))
                 {
                     bool hasAudio = extra.Scene == MahjongGame.ScenePath ? MahjongPack.Exists : CardBattlePack.Exists;
                     extra.Directory = hasAudio ? directory : null;
@@ -2042,7 +2050,7 @@ public partial class GameLauncher : Control
 
         if (entry.Scene != null)
         {
-            if (entry.Game == GameId.Ryouken) RyoukenPlayer.Directory = entry.Directory;
+            if (entry.Game is GameId.Ryouken or GameId.Shakadou) (RyoukenPlayer.Game, RyoukenPlayer.Directory) = (entry.Game, entry.Directory);
             StartExtra(entry, entry.Scene);
             return;
         }

@@ -17,8 +17,8 @@ public partial class RyoukenPlayer
 
     private void ApplyMargin()
     {
-        _marginArt.Texture = _sys.Wall == 0 ? Tex("sys/config/base") : null;
-        _margin.Color = _sys.Wall == 1 ? new Color("0a51ce") : Colors.Black;
+        _marginArt.Texture = _shakadou ? _sys.Wall < 2 ? Tex($"sys/wall{_sys.Wall}") : null : _sys.Wall == 0 ? Tex("sys/config/base") : null;
+        _margin.Color = _sys.Wall == 1 && !_shakadou ? new Color("0a51ce") : Colors.Black;
     }
 
     private Action? _refreshDisplay;
@@ -227,9 +227,10 @@ public partial class RyoukenPlayer
         };
         parent.AddChild(button);
         var atlas = Tex("sys/config/onoff0");
+        float high = _shakadou ? 28 : 22;
         AtlasTexture Part(int left, int length, int start, int span)
         {
-            var slice = new AtlasTexture { Atlas = atlas, Region = new Rect2(left, 0, length, 22), FilterClip = true };
+            var slice = new AtlasTexture { Atlas = atlas, Region = new Rect2(left, 0, length, high), FilterClip = true };
             button.AddChild(new TextureRect
             {
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore,
@@ -237,7 +238,7 @@ public partial class RyoukenPlayer
             });
             return slice;
         }
-        var parts = new[] { Part(0, 14, 0, 14), Part(14, 4, 14, width - 28), Part(93, 14, width - 14, 14) };
+        var parts = new[] { Part(0, 14, 0, 14), Part(14, 4, 14, width - 28), Part(_shakadou ? 96 : 93, 14, width - 14, 14) };
         var label = Text(button, caption, 0, 0, 32, Colors.White, align: HorizontalAlignment.Center, font: _configFont);
         label.VerticalAlignment = VerticalAlignment.Center;
         label.Size = button.Size * 2;
@@ -248,11 +249,11 @@ public partial class RyoukenPlayer
             foreach (var part in parts)
             {
                 Rect2 r = part.Region;
-                part.Region = new Rect2(r.Position.X, cell * 22, r.Size.X, 22);
+                part.Region = new Rect2(r.Position.X, cell * high, r.Size.X, high);
             }
             label.AddThemeColorOverride("font_color", cell switch
             {
-                3 => Colors.White, 2 => new Color("f00078"), 1 => new Color("ed007a"), _ => new Color("009ee6"),
+                _ when _shakadou => MenuInk, 3 => Colors.White, 2 => new Color("f00078"), 1 => new Color("ed007a"), _ => new Color("009ee6"),
             });
         }
         button.MouseEntered += Paint;

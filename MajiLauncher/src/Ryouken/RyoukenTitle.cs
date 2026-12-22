@@ -16,8 +16,12 @@ public partial class RyoukenPlayer
         root.AddChild(new ColorRect { Size = _stage.Size, Color = Colors.White, MouseFilter = MouseFilterEnum.Ignore });
         var logo = Sprite(root, "sys/title/logo", 0, 0);
         logo.Modulate = new Color(1, 1, 1, 0);
-        _titleCaller = $"{Random.Shared.Next(1, 7):000}";
-        SystemVoice(1, _titleCaller);
+        if (_shakadou) ShakadouLogoVoice();
+        else
+        {
+            _titleCaller = $"{Random.Shared.Next(1, 7):000}";
+            SystemVoice(1, _titleCaller);
+        }
         var tween = root.CreateTween();
         tween.TweenProperty(logo, "modulate:a", 1f, 1.0);
         tween.TweenInterval(2.1);
@@ -70,6 +74,12 @@ public partial class RyoukenPlayer
         Clear(_top);
         StopScene();
         ClosePlayer();
+        if (_shakadou)
+        {
+            RestoreScene(null);
+            ShowShakadouTitle(voice);
+            return;
+        }
         var root = Screen(_screen);
         Sprite(root, "sys/title/base", 0, 0);
         var chara = Sprite(root, "sys/title/chara", -50, 0);
@@ -136,7 +146,7 @@ public partial class RyoukenPlayer
     {
         _replay = null;
         _route.Replay = null;
-        _route.Start("*A1_0000_0");
+        _route.Start(_shakadou ? "*W1_0000_0" : "*A1_0000_0");
         _history.Clear();
         EnterGame(true);
     }
@@ -162,8 +172,9 @@ public partial class RyoukenPlayer
         {
             var unseen = Enumerable.Range(0, 6).Where(i => !_sys.Seen.Contains($"ez:{i}")).ToList();
             int pick = unseen.Count > 0 ? unseen[Random.Shared.Next(unseen.Count)] : Random.Shared.Next(6);
-            string label = $"*Y1_0000_{pick}";
-            if (!_route.HasLabel(label)) { Exit(); return; }
+            string label = _shakadou ? $"*W2_0000_{pick}" : $"*Y1_0000_{pick}";
+            if (_shakadou && _sys.ExitSkits) _sys.Seen.Add($"ez:{pick}");
+            if (!_route.HasLabel(label) || _shakadou && !_sys.ExitSkits) { Exit(); return; }
             _route.Replay = null;
             _route.Start(label);
             _history.Clear();
@@ -195,14 +206,15 @@ public partial class RyoukenPlayer
             Clear(_top);
             then?.Invoke();
         }
-        var yesButton = Button(panel, "sys/dialog/yes", 323, 326, () => Close(yes));
-        Button(panel, "sys/dialog/no", 499, 326, () => Close(no), 3, "3");
+        var yesButton = Button(panel, "sys/dialog/yes", _shakadou ? 387 : 323, _shakadou ? 259 : 326, () => Close(yes));
+        var noButton = Button(panel, "sys/dialog/no", _shakadou ? 488 : 499, _shakadou ? 259 : 326, () => Close(no), 3, "3");
         TextureButton check = null!;
-        check = Button(panel, "sys/dialog/check0", 498, 384, () =>
+        check = Button(panel, _shakadou ? "sys/dialog/check1" : "sys/dialog/check0", _shakadou ? 400 : 498, _shakadou ? 312 : 384, () =>
         {
             _sys.Confirm[index] = !_sys.Confirm[index];
-            SetButtonArt(check, "sys/dialog/check" + (_sys.Confirm[index] ? 0 : 1));
+            SetButtonArt(check, "sys/dialog/check" + (_sys.Confirm[index] != _shakadou ? 0 : 1));
         });
+        ConfirmLabels(panel, image, yesButton, noButton);
         if (_sys.Effects[1])
         {
             panel.Position = new Vector2(0, -340);

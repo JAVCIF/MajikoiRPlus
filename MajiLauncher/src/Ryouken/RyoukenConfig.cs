@@ -43,20 +43,22 @@ public partial class RyoukenPlayer
         for (int i = 0; i < 4; i++)
         {
             int index = i;
-            tabs[i] = Button(root, $"sys/config/page{i}", 320 + 155 * i, 16, () => { _sys.ConfigPage = index; fill(); }, 4);
+            tabs[i] = Button(root, $"sys/config/page{i}", _shakadou ? 410 + 130 * i : 320 + 155 * i, _shakadou ? 30 : 16, () => { _sys.ConfigPage = index; fill(); }, 4);
         }
-        var reset = Button(root, "sys/config/format", 28, 510, () => Confirm(9, 9, () =>
+        TabLabels(tabs);
+        int foot = _shakadou ? 480 : 510;
+        var reset = Button(root, "sys/config/format", _shakadou ? 64 : 28, foot, () => Confirm(9, 9, () =>
         {
             _sys.ResetConfig();
             ApplyDisplay(true);
             ApplyConfig();
             fill();
         }));
-        var save = Button(root, "sys/config/save", 220, 510, () => { PopCancel(); ShowSaves(true, back); });
-        var load = Button(root, "sys/config/load", 360, 510, () => { PopCancel(); ShowSaves(false, back); });
-        var toTitle = Button(root, _replay != null ? "sys/config/return" : "sys/config/title", 500, 510, ReturnToTitle);
-        var exit = Button(root, "sys/config/exit", 640, 510, title ? ExitFromTitle : ExitGame);
-        var close = Button(root, "sys/config/back", 780, 510, Close, 3, "3");
+        var save = Button(root, "sys/config/save", _shakadou ? 206 : 220, foot, () => { PopCancel(); ShowSaves(true, back); });
+        var load = Button(root, "sys/config/load", _shakadou ? 348 : 360, foot, () => { PopCancel(); ShowSaves(false, back); });
+        var toTitle = Button(root, _replay != null ? "sys/config/return" : "sys/config/title", _shakadou ? 490 : 500, foot, ReturnToTitle);
+        var exit = Button(root, "sys/config/exit", _shakadou ? 632 : 640, foot, title ? ExitFromTitle : ExitGame);
+        var close = Button(root, "sys/config/back", _shakadou ? 774 : 780, foot, Close, 3, "3");
         if (title || _replay != null) Dim(save);
         if (_replay != null) Dim(load);
         if (title) Dim(toTitle);
@@ -66,6 +68,11 @@ public partial class RyoukenPlayer
 
     private void FillConfigPage(Control page, int p, Action back)
     {
+        if (_shakadou)
+        {
+            ShakadouConfig(page, p);
+            return;
+        }
         DrawConfigAtlas(page, p);
         switch (p)
         {

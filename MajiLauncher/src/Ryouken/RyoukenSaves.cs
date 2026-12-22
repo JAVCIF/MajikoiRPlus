@@ -10,8 +10,8 @@ public partial class RyoukenPlayer
     private const int ContinueSlot = 999;
     private static readonly Color SaveInk = new("#1058fb");
 
-    private static string SlotPath(int n) => $"{SaveDirectory}/save/{n:000}.json";
-    private static string ShotPath(int n) => $"{SaveDirectory}/save/{n:000}.png";
+    private string SlotPath(int n) => $"{SaveDirectory}/save/{n:000}.json";
+    private string ShotPath(int n) => $"{SaveDirectory}/save/{n:000}.png";
 
     private SaveSlot? ReadSlot(int n)
     {
@@ -25,10 +25,11 @@ public partial class RyoukenPlayer
     {
         var state = _route.State;
         state.Key = _route.Key(state.Position);
+        if (_shakadou && n == ContinueSlot && _mode == Mode.Game) state.Scene = CaptureScene();
         var slot = new SaveSlot
         {
             State = state, Date = DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss"),
-            Text = (state.Chapter.Length > 0 ? state.Chapter + "  " : "") + (state.History.LastOrDefault()?.Text.Replace("\n", "") ?? ""),
+            Text = (state.Chapter.Length > 0 && !(_shakadou && _english) ? state.Chapter + "  " : "") + (state.History.LastOrDefault()?.Text.Replace("\n", "") ?? ""),
         };
         bool ok = WriteText(SlotPath(n), JsonSerializer.Serialize(slot, RouteJson.Default.SaveSlot));
         if (ok && shot != null) shot.SavePng(UserPath(ShotPath(n)));
@@ -92,7 +93,9 @@ public partial class RyoukenPlayer
             for (int i = 0; i < 10; i++)
             {
                 int n = basis + i;
-                float x = 35 + 448 * (i / 5), y = 77 + 80 * (i % 5);
+                float x = _shakadou ? 32 + 453 * (i / 5) : 35 + 448 * (i / 5), y = _shakadou ? 82 + 78 * (i % 5) : 77 + 80 * (i % 5);
+                float textX = _shakadou ? 125 : 118;
+                var ink = _shakadou ? new Color("091a78") : SaveInk;
                 var slot = ReadSlot(n);
                 bool locked = _sys.Protected.Contains(n);
                 bool usable = save ? p < 10 && !locked : slot != null;
@@ -115,32 +118,32 @@ public partial class RyoukenPlayer
                 if (!usable) Dim(data, true);
                 data.SelfModulate = Colors.White;
                 if (slot != null && Thumb(n) is { } thumb)
-                    page.AddChild(new TextureRect { Texture = thumb, Position = new Vector2(x + 15, y + 10), Size = new Vector2(96, 54), MouseFilter = MouseFilterEnum.Ignore });
+                    page.AddChild(new TextureRect { Texture = thumb, Position = new Vector2(x + (_shakadou ? 16 : 15), y + (_shakadou ? 12 : 10)), Size = new Vector2(96, 54), MouseFilter = MouseFilterEnum.Ignore });
                 string number = $"No.{(p < 10 ? n : n % 10):00}";
-                Text(page, number + " " + (slot?.Date ?? "----/--/-- --:--:--"), x + 118, y + 3, 16, SaveInk, Colors.White, outlineSize: 4);
+                Text(page, number + " " + (slot?.Date ?? "----/--/-- --:--:--"), x + textX, y + 3, 16, ink, Colors.White, outlineSize: 4);
                 if (slot != null)
                 {
-                    var comment = Text(page, slot.Text, x + 118, y + 25, Px(16, 12), SaveInk, Colors.White, outlineSize: 4);
-                    comment.Size = new Vector2(300, 46);
+                    var comment = Text(page, slot.Text, x + textX, y + 25, Px(16, 12), ink, Colors.White, outlineSize: 4);
                     comment.AutowrapMode = _english ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Arbitrary;
                     comment.ClipText = true;
+                    comment.Size = new Vector2(300, 46);
                 }
-                if (n == newest) Sprite(page, "sys/save/new", x + 5, y + 4);
+                if (n == newest) Sprite(page, "sys/save/new", x + (_shakadou ? 8 : 5), y + (_shakadou ? 8 : 4));
                 if (p >= 10) continue;
-                var protect = Button(page, $"sys/save/protect{(locked ? 1 : 0)}", x + 390, y + 4, () =>
+                var protect = Button(page, $"sys/save/protect{(locked ? 1 : 0)}", x + (_shakadou ? 403 : 390), y + (_shakadou ? 6 : 4), () =>
                 {
                     if (!_sys.Protected.Remove(n)) _sys.Protected.Add(n);
                     Fill();
                 });
-                protect.TooltipText = locked ? "保護解除" : "保護";
-                var delete = Button(page, "sys/save/delete", x + 414, y + 4, () => Confirm(5, 5, () =>
+                protect.TooltipText = _shakadou && _english ? locked ? "Unprotect" : "Protect" : locked ? "保護解除" : "保護";
+                var delete = Button(page, "sys/save/delete", x + (_shakadou ? 421 : 414), y + (_shakadou ? 6 : 4), () => Confirm(5, 5, () =>
                 {
                     DirAccess.RemoveAbsolute(UserPath(SlotPath(n)));
                     if (FileAccess.FileExists(ShotPath(n))) DirAccess.RemoveAbsolute(UserPath(ShotPath(n)));
                     _thumbs.Remove(n);
                     Fill();
                 }));
-                delete.TooltipText = "削除";
+                delete.TooltipText = _shakadou && _english ? "Delete" : "削除";
                 if (slot == null || locked) Dim(delete);
             }
             FocusFirst(page);
@@ -148,18 +151,19 @@ public partial class RyoukenPlayer
         for (int i = 0; i < 12; i++)
         {
             int index = i;
-            tabs[i] = Button(root, $"sys/save/page{i}", 420 + 40 * i, 14, () => { _sys.SavePage = index; Fill(); }, 4);
+            tabs[i] = Button(root, $"sys/save/page{i}", _shakadou ? 455 + 36 * i : 420 + 40 * i, _shakadou ? 36 : 14, () => { _sys.SavePage = index; Fill(); }, 4);
         }
-        Button(root, "sys/save/prev", 380, 16, () => { _sys.SavePage = (_sys.SavePage + 11) % 12; Fill(); });
-        Button(root, "sys/save/next", 900, 16, () => { _sys.SavePage = (_sys.SavePage + 1) % 12; Fill(); });
-        var swap = Button(root, $"sys/save/swap{(save ? 1 : 0)}", 220, 510, () => { PopCancel(); ShowSaves(!save, back); });
+        Button(root, "sys/save/prev", _shakadou ? 419 : 380, _shakadou ? 36 : 16, () => { _sys.SavePage = (_sys.SavePage + 11) % 12; Fill(); });
+        Button(root, "sys/save/next", _shakadou ? 887 : 900, _shakadou ? 36 : 16, () => { _sys.SavePage = (_sys.SavePage + 1) % 12; Fill(); });
+        int foot = _shakadou ? 480 : 510;
+        var swap = Button(root, $"sys/save/swap{(save ? 1 : 0)}", _shakadou ? 206 : 220, foot, () => { PopCancel(); ShowSaves(!save, back); });
         if (title || _replay != null) Dim(swap);
-        Button(root, "sys/save/config", 360, 510, () => { PopCancel(); ShowConfig(back); });
-        var toTitle = Button(root, "sys/save/title", 500, 510, ReturnToTitle);
+        Button(root, "sys/save/config", _shakadou ? 348 : 360, foot, () => { PopCancel(); ShowConfig(back); });
+        var toTitle = Button(root, "sys/save/title", _shakadou ? 490 : 500, foot, ReturnToTitle);
         if (title) Dim(toTitle);
-        Button(root, "sys/save/exit", 640, 510, title ? ExitFromTitle : ExitGame);
-        Button(root, "sys/save/back", 780, 510, Close, 3, "3");
-        PlayTime(root, 62, 510);
+        Button(root, "sys/save/exit", _shakadou ? 632 : 640, foot, title ? ExitFromTitle : ExitGame);
+        Button(root, "sys/save/back", _shakadou ? 774 : 780, foot, Close, 3, "3");
+        PlayTime(root, 62, _shakadou ? 500 : 510);
         PushCancel(Close);
         _scroll = step => { _sys.SavePage = (_sys.SavePage + step + 12) % 12; Fill(); };
         Fill();

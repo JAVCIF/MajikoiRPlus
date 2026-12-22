@@ -24,7 +24,7 @@ public partial class RyoukenPlayer
 
     private void Achieve(string id)
     {
-        if (AchievementService.Instance is { } service && !service.IsUnlocked(id)) service.Unlock(id, true, this);
+        if (!_shakadou && AchievementService.Instance is { } service && !service.IsUnlocked(id)) service.Unlock(id, true, this);
     }
 
     private void AchievementLine(Line? line)
@@ -36,6 +36,7 @@ public partial class RyoukenPlayer
 
     private void AchievementKey(string key)
     {
+        if (_shakadou) return;
         if (key == "choice:*Y1_0000_1_3") Achieve("mjrr_010");
         if (key is GlassesOn or GlassesOff && _sys.Seen.Contains(GlassesOn) && _sys.Seen.Contains(GlassesOff)) Achieve("mjrr_008");
         if (key.StartsWith("ez:") && Enumerable.Range(0, 6).All(i => _sys.Seen.Contains($"ez:{i}"))) Achieve("mjrr_011");

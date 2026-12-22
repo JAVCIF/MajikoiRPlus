@@ -349,6 +349,8 @@ public sealed class GameData : IDisposable
 
     public static string? FindSparkDirectory() => GameIdentity.ChosenDirectory(GameId.Spark);
 
+    public static string? FindShakadouDirectory() => GameIdentity.ChosenDirectory(GameId.Shakadou);
+
     public static string? FindPlusDirectory() => GameIdentity.ChosenDirectory(GameId.Plus);
 
     public static bool IsA1Family(string directory) =>

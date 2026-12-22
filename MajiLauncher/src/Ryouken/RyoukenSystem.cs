@@ -44,6 +44,7 @@ internal sealed class RyoukenSystem
     public bool MenuLocked { get; set; } = true;
     public int AutoSave { get; set; }
     public int QuickSave { get; set; } = -1;
+    public bool ExitSkits { get; set; } = true;
 
     public HashSet<string> Seen { get; set; } = new();
     public HashSet<int> Read { get; set; } = new();
@@ -65,7 +66,7 @@ internal sealed class RyoukenSystem
         CharaVolume.Clear(); CharaMute.Clear();
         WindowWidth = WindowHeight = 0;
         Fullscreen = fresh.Fullscreen; Aspect = fresh.Aspect; Wall = fresh.Wall; Cursor = fresh.Cursor;
-        Effects = fresh.Effects; Confirm = fresh.Confirm;
+        Effects = fresh.Effects; Confirm = fresh.Confirm; ExitSkits = fresh.ExitSkits;
     }
 
     public static string VoiceGroup(string path)
