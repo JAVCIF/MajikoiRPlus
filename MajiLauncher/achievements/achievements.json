@@ -5880,6 +5880,316 @@
           }
         }
       ]
+    },
+    {
+      "id": "majikoi-spark",
+      "category": "extras",
+      "title": {
+        "en": "Majikoi! Spark",
+        "ja": "まじこい！ＳＰＡＲＫ！"
+      },
+      "subtitle": "真剣で私に恋しなさい！番外編 ―ＳＰＡＲＫ！―",
+      "colors": [
+        "#3d2a05",
+        "#e0a020"
+      ],
+      "cover": null,
+      "achievements": [
+        {
+          "id": "mjsp_000",
+          "icon": [
+            {
+              "source": "Spark/Visual.pac/ev_151_00_13.png",
+              "crop": [
+                230,
+                90,
+                330,
+                330
+              ],
+              "dest": [
+                10,
+                10,
+                109,
+                109
+              ]
+            },
+            {
+              "source": "Spark/Visual.pac/ウルラ初登場効果演出.png",
+              "crop": [
+                125,
+                185,
+                250,
+                250
+              ],
+              "dest": [
+                121,
+                10,
+                109,
+                109
+              ]
+            },
+            {
+              "source": "Spark/Face.pac/f_s021_1ba1aa_070_n.png",
+              "crop": [
+                8,
+                20,
+                150,
+                150
+              ],
+              "dest": [
+                10,
+                121,
+                109,
+                109
+              ]
+            },
+            {
+              "source": "Spark/Face.pac/f_s023_1ba2aa_020_n.png",
+              "crop": [
+                0,
+                18,
+                150,
+                150
+              ],
+              "dest": [
+                121,
+                121,
+                109,
+                109
+              ]
+            }
+          ],
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Majikoi! Spark achievement.",
+            "ja": "まじこい！ＳＰＡＲＫ！の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "mjsp_001",
+          "icon": [
+            {
+              "source": "Spark/Visual.pac/ev_151_00_13.png",
+              "crop": [
+                230,
+                90,
+                330,
+                330
+              ]
+            }
+          ],
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Majikoi! Spark END",
+            "ja": "本編 END"
+          },
+          "description": {
+            "en": "Finish the story.",
+            "ja": "本編を最後まで見た"
+          }
+        },
+        {
+          "id": "mjsp_002",
+          "icon": [
+            {
+              "source": "Spark/Visual.pac/ウルラ初登場効果演出.png",
+              "crop": [
+                125,
+                185,
+                250,
+                250
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "A Name Like a Bird",
+            "ja": "鳥みたいな名前"
+          },
+          "description": {
+            "en": "Meet Urura on the bridge.",
+            "ja": "橋でウルラと出会った"
+          }
+        },
+        {
+          "id": "mjsp_003",
+          "icon": [
+            {
+              "source": "Spark/Visual.pac/久喜餅.png",
+              "crop": [
+                25,
+                0,
+                250,
+                250
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Pretty... Good",
+            "ja": "なかなか…いい"
+          },
+          "description": {
+            "en": "Treat Urura to some Kuki mochi.",
+            "ja": "ウルラに久喜餅をごちそうした"
+          }
+        },
+        {
+          "id": "mjsp_004",
+          "icon": [
+            {
+              "source": "Spark/Face.pac/f_s021_1ba1aa_010_n.png",
+              "crop": [
+                8,
+                20,
+                150,
+                150
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Homemade Lunch",
+            "ja": "手作り弁当"
+          },
+          "description": {
+            "en": "Share a homemade lunch with Urura by the river.",
+            "ja": "河原でウルラと手作り弁当を食べた"
+          }
+        },
+        {
+          "id": "mjsp_005",
+          "icon": [
+            {
+              "source": "Spark/Visual.pac/戦闘装甲顔.png",
+              "crop": [
+                330,
+                40,
+                400,
+                400
+              ]
+            }
+          ],
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "One Second Is Enough",
+            "ja": "一秒で充分"
+          },
+          "description": {
+            "en": "See Yukie break through the combat armor.",
+            "ja": "由紀江が戦闘装甲を打ち破った"
+          }
+        },
+        {
+          "id": "mjsp_006",
+          "icon": [
+            {
+              "source": "Spark/Face.pac/f_s021_1ba1aa_070_n.png",
+              "crop": [
+                8,
+                20,
+                150,
+                150
+              ]
+            }
+          ],
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "This One's for Urura",
+            "ja": "ウルラちゃんの分"
+          },
+          "description": {
+            "en": "Settle things with Daemon.",
+            "ja": "ダエモンと決着をつけた"
+          }
+        },
+        {
+          "id": "mjsp_007",
+          "icon": [
+            {
+              "source": "Spark/Face.pac/f_s023_1ba2aa_020_n.png",
+              "crop": [
+                0,
+                18,
+                150,
+                150
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Tenth Dan in Junology",
+            "ja": "準検定１０段"
+          },
+          "description": {
+            "en": "Hear what Koyuki really thinks of Jun's brave face.",
+            "ja": "小雪が準の強がりを見抜いた"
+          }
+        },
+        {
+          "id": "mjsp_008",
+          "icon": [
+            {
+              "source": "Spark/Visual.pac/記念イラスト.png",
+              "crop": [
+                588,
+                8,
+                185,
+                185
+              ]
+            }
+          ],
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "10th Anniversary",
+            "ja": "１０周年"
+          },
+          "description": {
+            "en": "Watch the announcements from start to finish.",
+            "ja": "お知らせを最後まで見た"
+          }
+        },
+        {
+          "id": "mjsp_009",
+          "icon": [
+            {
+              "source": "Spark/Face.pac/f_s005_1ba1aa_030_n.png",
+              "crop": [
+                2,
+                18,
+                150,
+                150
+              ]
+            }
+          ],
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Good Work Today",
+            "ja": "お疲れ様"
+          },
+          "description": {
+            "en": "See all seven exit skits.",
+            "ja": "終了時の掛け合いを全て見た"
+          }
+        }
+      ]
     }
   ]
 }
