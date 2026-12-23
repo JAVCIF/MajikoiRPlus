@@ -194,7 +194,7 @@ public partial class RyoukenPlayer
                 Render(false);
                 break;
             case Stop.Credits:
-                Achieve("mjrr_001");
+                Achieve(_shakadou ? "mjsk_001" : "mjrr_001");
                 ShowCredits();
                 break;
             default:
@@ -320,7 +320,7 @@ public partial class RyoukenPlayer
     {
         Clear(_choiceLayer);
         var choices = _route.State.Choices;
-        if (choices.Count == 0) return;
+        if (UprightChoices() || choices.Count == 0) return;
         _clickIcon.Visible = false;
         bool images = choices.Any(c => c.Image.Length > 0);
         if (!images) Sprite(_choiceLayer, "sys/window/select", 480, 270, true);

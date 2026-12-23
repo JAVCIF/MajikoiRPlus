@@ -218,11 +218,11 @@ public partial class RyoukenPlayer
         ShowConfig(back);
     }
 
-    private TextureButton ConfigButton(Control parent, string caption, int x, int y, int width, bool selected, Action click)
+    private TextureButton ConfigButton(Control parent, string caption, int x, int y, int width, bool selected, Action click, int height = 22)
     {
         var button = new TextureButton
         {
-            Position = new Vector2(x, y), Size = new Vector2(width, 22),
+            Position = new Vector2(x, y), Size = new Vector2(width, height),
             Disabled = selected, FocusMode = selected ? FocusModeEnum.None : FocusModeEnum.All,
         };
         parent.AddChild(button);
@@ -234,7 +234,7 @@ public partial class RyoukenPlayer
             button.AddChild(new TextureRect
             {
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore,
-                Texture = slice, Position = new Vector2(start, 0), Size = new Vector2(span, 22),
+                Texture = slice, Position = new Vector2(start, 0), Size = new Vector2(span, height),
             });
             return slice;
         }
@@ -293,12 +293,13 @@ public partial class RyoukenPlayer
     private void ShowSizes(TextureButton picker, Vector2I current)
     {
         var sizes = ScenePlayer.WindowSizeChoices(GetWindow(), true);
-        var shade = new ColorRect { Color = new Color("001c3544"), Size = _stage.Size };
+        var shade = new ColorRect { Color = new Color(_shakadou ? "2d0a2644" : "001c3544"), Size = _stage.Size };
         _top.AddChild(shade);
+        Vector2 at = _shakadou ? (_stage.GetGlobalTransform().AffineInverse() * picker.GetGlobalTransform()).Origin + new Vector2(-3, 30) : new Vector2(224, 176);
         var panel = new ColorRect
         {
-            Position = new Vector2(224, 176), Size = new Vector2(231, Math.Min(12, sizes.Length) * 25 + 8),
-            Color = new Color("1386a0"),
+            Position = at, Size = new Vector2(231, Math.Min(12, sizes.Length) * 25 + 8),
+            Color = new Color(_shakadou ? "b83c8c" : "1386a0"),
         };
         shade.AddChild(panel);
         var scroll = new ScrollContainer

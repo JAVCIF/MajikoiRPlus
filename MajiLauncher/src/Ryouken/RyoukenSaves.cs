@@ -83,69 +83,19 @@ public partial class RyoukenPlayer
             PopCancel();
             back();
         }
-        void Fill()
+        Action<Control, int, float, float> card = null!;
+        Action<bool>? upright = null;
+        void Fill(bool changed = true)
         {
             Clear(page);
             int p = _sys.SavePage;
             for (int i = 0; i < tabs.Length; i++) Select(tabs[i], i == p);
             int basis = p < 10 ? p * 10 : p * 10;
             int newest = NewestSlot(p < 10 ? 0 : basis, p < 10 ? 99 : basis + 9);
+            card = (parent, i, x, y) => SaveCard(parent, basis + i, x, y, save, newest, () => Fill(false));
             for (int i = 0; i < 10; i++)
-            {
-                int n = basis + i;
-                float x = _shakadou ? 32 + 453 * (i / 5) : 35 + 448 * (i / 5), y = _shakadou ? 82 + 78 * (i % 5) : 77 + 80 * (i % 5);
-                float textX = _shakadou ? 125 : 118;
-                var ink = _shakadou ? new Color("091a78") : SaveInk;
-                var slot = ReadSlot(n);
-                bool locked = _sys.Protected.Contains(n);
-                bool usable = save ? p < 10 && !locked : slot != null;
-                var data = Button(page, "sys/save/data", x, y, () =>
-                {
-                    if (save)
-                        Confirm(0, 0, () =>
-                        {
-                            WriteSlot(n, _shot);
-                            SaveSystem();
-                            Fill();
-                        });
-                    else if (slot != null)
-                        Confirm(1, 1, () =>
-                        {
-                            PopCancel();
-                            LoadState(slot.State);
-                        });
-                });
-                if (!usable) Dim(data, true);
-                data.SelfModulate = Colors.White;
-                if (slot != null && Thumb(n) is { } thumb)
-                    page.AddChild(new TextureRect { Texture = thumb, Position = new Vector2(x + (_shakadou ? 16 : 15), y + (_shakadou ? 12 : 10)), Size = new Vector2(96, 54), MouseFilter = MouseFilterEnum.Ignore });
-                string number = $"No.{(p < 10 ? n : n % 10):00}";
-                Text(page, number + " " + (slot?.Date ?? "----/--/-- --:--:--"), x + textX, y + 3, 16, ink, Colors.White, outlineSize: 4);
-                if (slot != null)
-                {
-                    var comment = Text(page, slot.Text, x + textX, y + 25, Px(16, 12), ink, Colors.White, outlineSize: 4);
-                    comment.AutowrapMode = _english ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Arbitrary;
-                    comment.ClipText = true;
-                    comment.Size = new Vector2(300, 46);
-                }
-                if (n == newest) Sprite(page, "sys/save/new", x + (_shakadou ? 8 : 5), y + (_shakadou ? 8 : 4));
-                if (p >= 10) continue;
-                var protect = Button(page, $"sys/save/protect{(locked ? 1 : 0)}", x + (_shakadou ? 403 : 390), y + (_shakadou ? 6 : 4), () =>
-                {
-                    if (!_sys.Protected.Remove(n)) _sys.Protected.Add(n);
-                    Fill();
-                });
-                protect.TooltipText = _shakadou && _english ? locked ? "Unprotect" : "Protect" : locked ? "保護解除" : "保護";
-                var delete = Button(page, "sys/save/delete", x + (_shakadou ? 421 : 414), y + (_shakadou ? 6 : 4), () => Confirm(5, 5, () =>
-                {
-                    DirAccess.RemoveAbsolute(UserPath(SlotPath(n)));
-                    if (FileAccess.FileExists(ShotPath(n))) DirAccess.RemoveAbsolute(UserPath(ShotPath(n)));
-                    _thumbs.Remove(n);
-                    Fill();
-                }));
-                delete.TooltipText = _shakadou && _english ? "Delete" : "削除";
-                if (slot == null || locked) Dim(delete);
-            }
+                card(page, i, _shakadou ? 32 + 453 * (i / 5) : 35 + 448 * (i / 5), _shakadou ? 82 + 78 * (i % 5) : 77 + 80 * (i % 5));
+            upright?.Invoke(changed);
             FocusFirst(page);
         }
         for (int i = 0; i < 12; i++)
@@ -156,17 +106,84 @@ public partial class RyoukenPlayer
         Button(root, "sys/save/prev", _shakadou ? 419 : 380, _shakadou ? 36 : 16, () => { _sys.SavePage = (_sys.SavePage + 11) % 12; Fill(); });
         Button(root, "sys/save/next", _shakadou ? 887 : 900, _shakadou ? 36 : 16, () => { _sys.SavePage = (_sys.SavePage + 1) % 12; Fill(); });
         int foot = _shakadou ? 480 : 510;
-        var swap = Button(root, $"sys/save/swap{(save ? 1 : 0)}", _shakadou ? 206 : 220, foot, () => { PopCancel(); ShowSaves(!save, back); });
+        Action[] footer =
+        {
+            () => { PopCancel(); ShowSaves(!save, back); }, () => { PopCancel(); ShowConfig(back); }, ReturnToTitle, title ? ExitFromTitle : ExitGame, Close,
+        };
+        var swap = Button(root, $"sys/save/swap{(save ? 1 : 0)}", _shakadou ? 206 : 220, foot, footer[0]);
         if (title || _replay != null) Dim(swap);
-        Button(root, "sys/save/config", _shakadou ? 348 : 360, foot, () => { PopCancel(); ShowConfig(back); });
-        var toTitle = Button(root, "sys/save/title", _shakadou ? 490 : 500, foot, ReturnToTitle);
+        Button(root, "sys/save/config", _shakadou ? 348 : 360, foot, footer[1]);
+        var toTitle = Button(root, "sys/save/title", _shakadou ? 490 : 500, foot, footer[2]);
         if (title) Dim(toTitle);
-        Button(root, "sys/save/exit", _shakadou ? 632 : 640, foot, title ? ExitFromTitle : ExitGame);
-        Button(root, "sys/save/back", _shakadou ? 774 : 780, foot, Close, 3, "3");
+        Button(root, "sys/save/exit", _shakadou ? 632 : 640, foot, footer[3]);
+        Button(root, "sys/save/back", _shakadou ? 774 : 780, foot, footer[4], 3, "3");
         PlayTime(root, 62, _shakadou ? 500 : 510);
         PushCancel(Close);
-        _scroll = step => { _sys.SavePage = (_sys.SavePage + step + 12) % 12; Fill(); };
+        void Turn(int step)
+        {
+            _sys.SavePage = (_sys.SavePage + step + 12) % 12;
+            Fill();
+        }
+        _scroll = Turn;
+        if (_shakadou && _touch != null)
+            upright = UprightSaves(root, save, Turn, i => { _sys.SavePage = i; Fill(); }, (parent, i, x, y) => card(parent, i, x, y), footer,
+                new[] { title || _replay != null, false, title, false, false });
         Fill();
+    }
+
+    private void SaveCard(Control parent, int n, float x, float y, bool save, int newest, Action refill)
+    {
+        float textX = _shakadou ? 125 : 118;
+        var ink = _shakadou ? new Color("091a78") : SaveInk;
+        var slot = ReadSlot(n);
+        bool locked = _sys.Protected.Contains(n);
+        bool usable = save ? n < 100 && !locked : slot != null;
+        var data = Button(parent, "sys/save/data", x, y, () =>
+        {
+            if (save)
+                Confirm(0, 0, () =>
+                {
+                    WriteSlot(n, _shot);
+                    SaveSystem();
+                    refill();
+                });
+            else if (slot != null)
+                Confirm(1, 1, () =>
+                {
+                    PopCancel();
+                    LoadState(slot.State);
+                });
+        });
+        if (!usable) Dim(data, true);
+        data.SelfModulate = Colors.White;
+        if (slot != null && Thumb(n) is { } thumb)
+            parent.AddChild(new TextureRect { Texture = thumb, Position = new Vector2(x + (_shakadou ? 16 : 15), y + (_shakadou ? 12 : 10)), Size = new Vector2(96, 54), MouseFilter = MouseFilterEnum.Ignore });
+        string number = $"No.{(n < 100 ? n : n % 10):00}";
+        Text(parent, number + " " + (slot?.Date ?? "----/--/-- --:--:--"), x + textX, y + 3, 16, ink, Colors.White, outlineSize: 4);
+        if (slot != null)
+        {
+            var comment = Text(parent, slot.Text, x + textX, y + 25, Px(16, 12), ink, Colors.White, outlineSize: 4);
+            comment.AutowrapMode = _english ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Arbitrary;
+            comment.ClipText = true;
+            comment.Size = new Vector2(300, 46);
+        }
+        if (n == newest) Sprite(parent, "sys/save/new", x + (_shakadou ? 8 : 5), y + (_shakadou ? 8 : 4));
+        if (n >= 100) return;
+        var protect = Button(parent, $"sys/save/protect{(locked ? 1 : 0)}", x + (_shakadou ? 403 : 390), y + (_shakadou ? 6 : 4), () =>
+        {
+            if (!_sys.Protected.Remove(n)) _sys.Protected.Add(n);
+            refill();
+        });
+        protect.TooltipText = _shakadou && _english ? locked ? "Unprotect" : "Protect" : locked ? "保護解除" : "保護";
+        var delete = Button(parent, "sys/save/delete", x + (_shakadou ? 421 : 414), y + (_shakadou ? 6 : 4), () => Confirm(5, 5, () =>
+        {
+            DirAccess.RemoveAbsolute(UserPath(SlotPath(n)));
+            if (FileAccess.FileExists(ShotPath(n))) DirAccess.RemoveAbsolute(UserPath(ShotPath(n)));
+            _thumbs.Remove(n);
+            refill();
+        }));
+        delete.TooltipText = _shakadou && _english ? "Delete" : "削除";
+        if (slot == null || locked) Dim(delete);
     }
 
     private void PlayTime(Control root, float x, float y)

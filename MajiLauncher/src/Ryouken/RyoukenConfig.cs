@@ -70,7 +70,7 @@ public partial class RyoukenPlayer
     {
         if (_shakadou)
         {
-            ShakadouConfig(page, p);
+            ShakadouConfig(page, p, back);
             return;
         }
         DrawConfigAtlas(page, p);

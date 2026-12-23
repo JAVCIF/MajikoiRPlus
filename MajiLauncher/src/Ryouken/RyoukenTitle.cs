@@ -180,6 +180,7 @@ public partial class RyoukenPlayer
             _history.Clear();
             _replay = new ReplayInfo('E', pick, Exit);
             EnterGame(true);
+            if (_shakadou) AchievementKey($"ez:{pick}");
         });
     }
 
@@ -215,6 +216,11 @@ public partial class RyoukenPlayer
             SetButtonArt(check, "sys/dialog/check" + (_sys.Confirm[index] != _shakadou ? 0 : 1));
         });
         ConfirmLabels(panel, image, yesButton, noButton);
+        if (_shakadou && Upright)
+        {
+            root.PivotOffset = root.Size / 2;
+            root.Scale = Vector2.One * 2.35f;
+        }
         if (_sys.Effects[1])
         {
             panel.Position = new Vector2(0, -340);

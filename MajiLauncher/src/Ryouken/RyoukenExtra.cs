@@ -83,6 +83,7 @@ public partial class RyoukenPlayer
         PushCancel(Close);
         _scroll = Move;
         Fill();
+        if (_shakadou && _touch != null) UprightBacklog(root, Close);
     }
 
     private sealed record Track(string Name, string Title);

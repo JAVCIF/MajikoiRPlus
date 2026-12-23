@@ -23,6 +23,7 @@ public partial class GameLauncher
         GameId.Plus => "majikoi-a-plus",
         GameId.Ryouken => "ryouken-route-after",
         GameId.Spark => "majikoi-spark",
+        GameId.Shakadou => "shakadou",
         >= GameId.DramaCd1 and <= GameId.DramaCd5 => $"drama-cd-{entry.Game - GameId.DramaCd1 + 1}",
         _ when entry.Scene == MahjongGame.ScenePath => "mahjong",
         _ when entry.Scene == CardBattleGame.ScenePath => "kawakami-taisen",

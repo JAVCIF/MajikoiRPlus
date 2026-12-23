@@ -146,6 +146,11 @@ public partial class RyoukenPlayer
             _ui.MoveChild(_text, _name.GetIndex() + 1);
             PlaceText();
         }
+        if (_shakadou && _wasReading != reading)
+        {
+            _wasReading = reading;
+            Callable.From(ShowChoices).CallDeferred();
+        }
         bool compact = !wide && !tall;
         if (!compact) _touchOpen = false;
         _touchBar.Position = area.Position;
@@ -184,10 +189,11 @@ public partial class RyoukenPlayer
         var owner = Screen(_screen, false);
         var root = new Control { MouseFilter = MouseFilterEnum.Stop };
         _touch!.AddChild(root);
-        var background = Sprite(root, _shakadou ? "sys/wall0" : "sys/config/base", 0, 0);
-        float columnWidth = _shakadou ? 492 : 430, columnHeight = _shakadou ? 392 : 418;
+        var background = _shakadou ? Backdrop(root, "sys/config/base", new Rect2(40, 90, 610, 360)) : Sprite(root, "sys/config/base", 0, 0);
+        var extent = new Vector2(430, 836);
+        bool upright = Upright;
         background.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
-        background.StretchMode = TextureRect.StretchModeEnum.Tile;
+        if (!_shakadou) background.StretchMode = TextureRect.StretchModeEnum.Tile;
         var scroll = new ScrollContainer
         {
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
@@ -208,6 +214,11 @@ public partial class RyoukenPlayer
             float w = safe.Size.X, h = safe.Size.Y;
             if (w <= 18 || h <= 0) return;
             bool portrait = h > w;
+            if (_shakadou && portrait != upright)
+            {
+                Fill();
+                return;
+            }
             float bar = Math.Min(w * 0.074f, h * 0.115f);
             float gap = bar * 0.12f;
             int count = portrait ? 3 : 6;
@@ -219,13 +230,14 @@ public partial class RyoukenPlayer
                     w / count - gap * 2, bar - gap * 2);
             scroll.Position = safe.Position + new Vector2(0, bar);
             scroll.Size = new Vector2(w, bottom - scroll.Position.Y);
-            float zoom = Math.Min((w - 2 * gap - 18) / columnWidth, h / 302);
-            float x = (w - 18 - columnWidth * zoom) / 2;
-            canvas.CustomMinimumSize = new Vector2(1, 2 * columnHeight * zoom);
+            float zoom = (w - 2 * gap - 18) / extent.X;
+            if (!_shakadou) zoom = Math.Min(zoom, h / 302);
+            float x = (w - 18 - extent.X * zoom) / 2;
+            canvas.CustomMinimumSize = new Vector2(1, extent.Y * zoom);
             for (int i = 0; i < columns.Length; i++)
             {
                 columns[i].Scale = Vector2.One * zoom;
-                columns[i].Position = new Vector2(x, i * columnHeight * zoom);
+                columns[i].Position = new Vector2(x, i * 418 * zoom);
             }
         }
         void Fill()
@@ -238,16 +250,24 @@ public partial class RyoukenPlayer
                 columns[i] = new Control { MouseFilter = MouseFilterEnum.Ignore };
                 canvas.AddChild(columns[i]);
             }
+            if (_shakadou)
+            {
+                upright = Upright;
+                extent = ShakadouPage(columns[0], tab, !upright, back);
+                ScrollThrough(canvas);
+                scroll.ScrollVertical = 0;
+                Layout();
+                return;
+            }
             var source = new Control { Size = _stage.Size };
             canvas.AddChild(source);
             FillConfigPage(source, tab, back);
             foreach (Control item in source.GetChildren())
             {
-                int i = item.Position.X >= (_shakadou ? ShakadouSplit[tab] : 480) ? 1 : 0;
-                if (_shakadou) item.Position -= new Vector2(ShakadouShift[tab, i], tab == 3 ? 125 : 80);
-                else if (tab == 3 && item is not TextureRect { Texture: AtlasTexture })
+                int i = item.Position.X >= 480 ? 1 : 0;
+                if (tab == 3 && item is not TextureRect { Texture: AtlasTexture })
                     item.Position += new Vector2(i == 0 ? -22 : 10, 0);
-                if (!_shakadou) item.Position -= new Vector2(i == 0 ? 53 : 480, 80);
+                item.Position -= new Vector2(i == 0 ? 53 : 480, 80);
                 item.Reparent(columns[i], false);
                 if (item is TextureButton button)
                 {

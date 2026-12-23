@@ -529,7 +529,7 @@ public partial class RyoukenPlayer : Control
             }
             return;
         }
-        if (_mode == Mode.Game && GameInput(e)) GetViewport().SetInputAsHandled();
+        if (_mode == Mode.Game && GameInput(e)) GetViewport()?.SetInputAsHandled();
     }
 
     private void SetPaused(bool on)
