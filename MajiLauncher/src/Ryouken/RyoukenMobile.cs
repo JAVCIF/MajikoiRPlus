@@ -119,6 +119,7 @@ public partial class RyoukenPlayer
         _stage.Position = reading ? area.Position : area.GetCenter() - _stage.Size * _stage.Scale / 2;
         _touchStory.Visible = reading;
         _window.Visible = !reading;
+        if (_shakadou) foreach (var part in new[] { _frame, _plateFrame, _plate }) part.SelfModulate = part.SelfModulate with { A = reading ? 0 : 1 };
         if (reading)
         {
             float zoom = w / 510;
@@ -126,13 +127,14 @@ public partial class RyoukenPlayer
             _touchStory.Position = new Vector2(0, top);
             _touchStory.Size = new Vector2(w, h - top - w * 0.44f) / zoom;
             _touchStory.Scale = Vector2.One * zoom;
-            _touchStory.Color = new Color("132e56").Darkened((100 - _sys.WindowAlpha) / 200f);
+            _touchStory.Color = new Color(_shakadou ? "5a1840" : "132e56").Darkened((100 - _sys.WindowAlpha) / 200f);
             if (_text.GetParent() != _touchStory)
             {
                 _name.Reparent(_touchStory, false);
                 _text.Reparent(_touchStory, false);
             }
             _name.Position = new Vector2(18, 8);
+            if (_shakadou) _name.HorizontalAlignment = HorizontalAlignment.Left;
             _text.Position = new Vector2(18, 42);
             _text.Size = _touchStory.Size - new Vector2(36, 48);
         }
@@ -140,11 +142,14 @@ public partial class RyoukenPlayer
         {
             _name.Reparent(_ui, false);
             _text.Reparent(_ui, false);
-            _ui.MoveChild(_name, 1);
-            _ui.MoveChild(_text, 2);
-            _name.Position = new Vector2(200, Px(402, 404));
-            _text.Position = new Vector2(180, Px(430, 429));
-            _text.Size = new Vector2(Px(720, 693), 100);
+            _ui.MoveChild(_name, _window.GetIndex() + (_shakadou ? 4 : 1));
+            _ui.MoveChild(_text, _name.GetIndex() + 1);
+            PlaceText();
+        }
+        if (_shakadou && _wasReading != reading)
+        {
+            _wasReading = reading;
+            Callable.From(ShowChoices).CallDeferred();
         }
         bool compact = !wide && !tall;
         if (!compact) _touchOpen = false;
@@ -184,9 +189,11 @@ public partial class RyoukenPlayer
         var owner = Screen(_screen, false);
         var root = new Control { MouseFilter = MouseFilterEnum.Stop };
         _touch!.AddChild(root);
-        var background = Sprite(root, "sys/config/base", 0, 0);
+        var background = _shakadou ? Backdrop(root, "sys/config/base", new Rect2(40, 90, 610, 360)) : Sprite(root, "sys/config/base", 0, 0);
+        var extent = new Vector2(430, 836);
+        bool upright = Upright;
         background.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
-        background.StretchMode = TextureRect.StretchModeEnum.Tile;
+        if (!_shakadou) background.StretchMode = TextureRect.StretchModeEnum.Tile;
         var scroll = new ScrollContainer
         {
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
@@ -207,6 +214,11 @@ public partial class RyoukenPlayer
             float w = safe.Size.X, h = safe.Size.Y;
             if (w <= 18 || h <= 0) return;
             bool portrait = h > w;
+            if (_shakadou && portrait != upright)
+            {
+                Fill();
+                return;
+            }
             float bar = Math.Min(w * 0.074f, h * 0.115f);
             float gap = bar * 0.12f;
             int count = portrait ? 3 : 6;
@@ -218,9 +230,10 @@ public partial class RyoukenPlayer
                     w / count - gap * 2, bar - gap * 2);
             scroll.Position = safe.Position + new Vector2(0, bar);
             scroll.Size = new Vector2(w, bottom - scroll.Position.Y);
-            float zoom = Math.Min((w - 2 * gap - 18) / 430, h / 302);
-            float x = (w - 18 - 430 * zoom) / 2;
-            canvas.CustomMinimumSize = new Vector2(1, 836 * zoom);
+            float zoom = (w - 2 * gap - 18) / extent.X;
+            if (!_shakadou) zoom = Math.Min(zoom, h / 302);
+            float x = (w - 18 - extent.X * zoom) / 2;
+            canvas.CustomMinimumSize = new Vector2(1, extent.Y * zoom);
             for (int i = 0; i < columns.Length; i++)
             {
                 columns[i].Scale = Vector2.One * zoom;
@@ -236,6 +249,15 @@ public partial class RyoukenPlayer
             {
                 columns[i] = new Control { MouseFilter = MouseFilterEnum.Ignore };
                 canvas.AddChild(columns[i]);
+            }
+            if (_shakadou)
+            {
+                upright = Upright;
+                extent = ShakadouPage(columns[0], tab, !upright, back);
+                ScrollThrough(canvas);
+                scroll.ScrollVertical = 0;
+                Layout();
+                return;
             }
             var source = new Control { Size = _stage.Size };
             canvas.AddChild(source);

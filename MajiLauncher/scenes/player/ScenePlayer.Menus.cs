@@ -44,9 +44,10 @@ public partial class ScenePlayer
     private static bool _a4Game;
     private static bool _a5Game;
     private static bool _plusGame;
+    private static bool _sparkGame;
 
-    private static string SystemFile => _originalGame ? "user://original/system.json" : _plusGame ? "user://plus/system.json" : _a5Game ? "user://a5/system.json" : _a4Game ? "user://a4/system.json" : _a3Game ? "user://a3/system.json" : _a2Game ? "user://a2/system.json" : _a1Game ? "user://a1/system.json" : "user://system.json";
-    private static string SaveDir => _originalGame ? "user://original/save" : _plusGame ? "user://plus/save" : _a5Game ? "user://a5/save" : _a4Game ? "user://a4/save" : _a3Game ? "user://a3/save" : _a2Game ? "user://a2/save" : _a1Game ? "user://a1/save" : "user://save";
+    private static string SystemFile => _originalGame ? "user://original/system.json" : _plusGame ? "user://plus/system.json" : _sparkGame ? "user://spark/system.json" : _a5Game ? "user://a5/system.json" : _a4Game ? "user://a4/system.json" : _a3Game ? "user://a3/system.json" : _a2Game ? "user://a2/system.json" : _a1Game ? "user://a1/system.json" : "user://system.json";
+    private static string SaveDir => _originalGame ? "user://original/save" : _plusGame ? "user://plus/save" : _sparkGame ? "user://spark/save" : _a5Game ? "user://a5/save" : _a4Game ? "user://a4/save" : _a3Game ? "user://a3/save" : _a2Game ? "user://a2/save" : _a1Game ? "user://a1/save" : "user://save";
     private SystemData _system = new();
     private bool _systemDirty;
     private double _systemSaveTimer;
@@ -729,6 +730,7 @@ public partial class ScenePlayer
 
     private void RestoreSave(SaveData data)
     {
+        _exitSkitReturn = null; // a pending call to another script does not survive a load
         if (data.OgFile.Length > 0)
         {
             RestoreOriginalSlot(data.OgFile);

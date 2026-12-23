@@ -265,6 +265,7 @@ public partial class ScenePlayer
         _originalGame && GameData.DramaCdNumber(_gameDirectory) is > 0 and var cd ? GameId.DramaCd1 + cd - 1
         : _originalGame ? GameId.Original
         : _plusGame ? GameId.Plus
+        : _sparkGame ? GameId.Spark
         : _a5Game ? GameId.A5
         : _a4Game ? GameId.A4
         : _a3Game ? GameId.A3

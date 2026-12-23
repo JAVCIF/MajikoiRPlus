@@ -11,7 +11,9 @@ namespace MajiRemake.Ryouken;
 public partial class RyoukenPlayer : Control
 {
     public const string ScenePath = "res://src/Ryouken/RyoukenPlayer.tscn";
-    public const string SaveDirectory = "user://ryouken";
+    public static GameId Game { get; set; } = GameId.Ryouken;
+    public static string SaveFolder(GameId game) => game == GameId.Shakadou ? "user://shakadou" : "user://ryouken";
+    private readonly string SaveDirectory = SaveFolder(Game);
     public static string? Directory { get; set; }
 
     private const int Width = 960, Height = 540;
@@ -95,6 +97,7 @@ public partial class RyoukenPlayer : Control
         image ??= Picture(_data, path);
         using var owned = image;
         if (image == null) return null;
+        if (_shakadou && _english && system) CoverJapanese(path, image);
         if (!system)
         {
             while (_textureOrder.Count >= 48)
@@ -114,7 +117,8 @@ public partial class RyoukenPlayer : Control
     private void Prefetch(IEnumerable<string> paths)
     {
         var data = _data;
-        var wanted = paths.Distinct().Where(p => !_textures.ContainsKey(p)).Take(6).ToHashSet();
+        if (_shakadou) foreach (string movie in paths.Where(p => p.StartsWith("an/")).Take(2)) PrefetchMovie(movie[3..^4]);
+        var wanted = paths.Distinct().Where(p => !p.StartsWith("an/")).Where(p => !_textures.ContainsKey(p)).Take(6).ToHashSet();
         foreach (string stale in _prefetch.Keys.Where(k => !wanted.Contains(k)).ToArray())
             if (_prefetch.TryRemove(stale, out var task))
                 task.ContinueWith(t => t.Result?.Dispose(), System.Threading.Tasks.TaskContinuationOptions.OnlyOnRanToCompletion);
@@ -151,6 +155,7 @@ public partial class RyoukenPlayer : Control
             _top.Reparent(this, false);
             ResizeStage();
         }
+        if (_shakadou) BuildScene();
         AddChild(_music);
         _music.Finished += () =>
         {
@@ -178,18 +183,18 @@ public partial class RyoukenPlayer : Control
 
     private void LoadLanguage(bool english)
     {
-        string? patch = english ? EnglishPatch() : null;
-        _data = new RyoukenData(Directory ?? GameIdentity.ChosenDirectory(GameId.Ryouken) ?? "", false, patch);
-        _english = _data.Patch != null;
+        string? patch = english && !_shakadou ? EnglishPatch() : null;
+        _data = new RyoukenData(Directory ?? GameIdentity.ChosenDirectory(Game) ?? "", false, patch);
+        _english = _shakadou ? english : _data.Patch != null;
         _font = LoadFont("sys/font/MTLc3m.ttf");
         _gothic = FontFallback.Cjk(new SystemFont { FontNames = new[] { "MS Gothic", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP" } });
-        if (_english && ResourceLoader.Exists(PatchFolder + "/VL Gothic.ttf") && GD.Load<Font>(PatchFolder + "/VL Gothic.ttf") is Font vl)
+        if ((_english || _shakadou) && ResourceLoader.Exists(PatchFolder + "/VL Gothic.ttf") && GD.Load<Font>(PatchFolder + "/VL Gothic.ttf") is Font vl)
         {
             _font = new FontVariation { BaseFont = vl, Fallbacks = new Godot.Collections.Array<Font> { _font } };
             _gothic = new FontVariation { BaseFont = vl, Fallbacks = new Godot.Collections.Array<Font> { _gothic } };
         }
         _stage.Theme = new Theme { DefaultFont = _font };
-        _route = new Route(_data) { Unlock = Unlocked };
+        _route = new Route(_data) { Unlock = Unlocked, Command = _shakadou ? Command : null };
     }
 
     public const string PatchFolder = "res://lang/ryouken/en";
@@ -260,7 +265,7 @@ public partial class RyoukenPlayer : Control
         var label = new Label
         {
             Position = new Vector2(80, 180), Size = new Vector2(800, 120), AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = "Could not read the Ryouken Route After data. / ルートのデータにアクセスできません。\n" + error.Message,
+            Text = $"Could not read the {GameIdentity.Name(Game)} data. / ルートのデータにアクセスできません。\n" + error.Message,
         };
         label.AddThemeFontSizeOverride("font_size", 20);
         _top.AddChild(label);
@@ -349,8 +354,8 @@ public partial class RyoukenPlayer : Control
     {
         bool speaking = _voices.Any(v => v.Playing);
         float player = _playerTrack >= 0 ? _playerVolume / 100f : 1;
-        _music.VolumeDb = Db(Volume(1) * player * (speaking && _sys.BgmDown ? 0.5f : 1) * 0.6f);
-        foreach (var e in _effects) e.VolumeDb = Db(Volume(2) * (speaking && _sys.SeDown ? 0.5f : 1));
+        _music.VolumeDb = Db(Volume(1) * player * (speaking && _sys.BgmDown ? 0.5f : 1) * 0.6f * Gain(_musicFade));
+        for (int i = 0; i < _effects.Length; i++) _effects[i].VolumeDb = Db(Volume(2) * Gain(_effectFades[i]) * (speaking && _sys.SeDown ? 0.5f : 1));
         foreach (var e in _sysSe) e.VolumeDb = Db(Volume(3));
         for (int i = 0; i < _voices.Length; i++) _voices[i].VolumeDb = Db(Volume(4, _voiceGroups[i] ?? ""));
         _sysVoice.VolumeDb = Db(_testGroup.Length > 0 ? Volume(4, _testGroup) : Volume(5));
@@ -391,6 +396,13 @@ public partial class RyoukenPlayer : Control
     private void SystemVoice(int call, string chara = "")
     {
         _testGroup = "";
+        if (_shakadou)
+        {
+            if (chara.Length == 0) chara = Random.Shared.Next(2) == 0 ? "043" : "000";
+            Play(_sysVoice, $"vo/{chara}/S{chara}_W3_{call:0000}.ogg");
+            ApplyVolumes();
+            return;
+        }
         if (chara.Length == 0) chara = $"{Random.Shared.Next(1, 7):000}";
         string basis = $"vo/{chara}/S{chara}_Z1_{call:0000}";
         var takes = new List<string> { basis + ".ogg" };
@@ -411,6 +423,9 @@ public partial class RyoukenPlayer : Control
     public override void _ExitTree()
     {
         Input.SetCustomMouseCursor(null);
+        var loading = _prefetch.Values.Cast<System.Threading.Tasks.Task>().Concat(_movies.Values).ToArray();
+        try { System.Threading.Tasks.Task.WaitAll(loading, 2000); }
+        catch (AggregateException error) { GD.PushWarning(error.GetBaseException().Message); }
     }
 
     private void PushCancel(Action action) => _cancel.Push(action);
@@ -514,7 +529,7 @@ public partial class RyoukenPlayer : Control
             }
             return;
         }
-        if (_mode == Mode.Game && GameInput(e)) GetViewport().SetInputAsHandled();
+        if (_mode == Mode.Game && GameInput(e)) GetViewport()?.SetInputAsHandled();
     }
 
     private void SetPaused(bool on)
@@ -552,6 +567,7 @@ public partial class RyoukenPlayer : Control
             }
         }
         if (_pause != null) return;
+        if (_shakadou) ShakadouProcess(delta);
         if (_mode == Mode.Game && !_touchOpen) GameProcess(delta);
         else if (_mode == Mode.Credits) CreditsProcess(delta);
         if (_playerRoot != null) PlayerProcess();

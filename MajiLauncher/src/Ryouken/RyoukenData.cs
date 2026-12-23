@@ -11,24 +11,27 @@ public sealed class RyoukenData
 {
     public const string Title = "真剣で私に恋しなさい！Ａ猟犬ルートアフター";
     public const string Portrait = "st/001M/S001_1AA1AA_000_M.tlg";
-    private const uint Mask = 0x8b6a4e5f;
+    public const string ShakadouTitle = "釈迦堂さんの純愛ロード";
+    private const uint Mask = 0x8b6a4e5f, OldMask = 0x26aca46e;
     private readonly record struct Entry(string File, ulong Hash, byte Flags, uint Offset, uint Size, uint Raw);
     private readonly Dictionary<ulong, Entry> _files = new();
     private readonly string _directory;
 
     public string? Patch { get; }
+    public bool Shakadou { get; }
     private readonly string? _patchArchive;
 
     public RyoukenData(string directory, bool portraitOnly = false, string? patch = null)
     {
         _directory = directory;
+        Shakadou = Old(Path.Combine(directory, "arc0.dat"));
         if (!portraitOnly && patch != null && File.Exists(Path.Combine(patch, "arc3.dat")))
         {
             Patch = patch;
             _patchArchive = Path.Combine(patch, "arc3.dat");
             foreach (var e in Index(_patchArchive)) _files.TryAdd(e.Hash, e);
         }
-        for (int i = 0; i < (portraitOnly ? 1 : 3); i++)
+        for (int i = 0; i < (portraitOnly || Shakadou ? 1 : 3); i++)
             foreach (var e in Index(Path.Combine(directory, $"arc{i}.dat"))) _files.TryAdd(e.Hash, e);
     }
 
@@ -48,15 +51,39 @@ public sealed class RyoukenData
     {
         string name = Path.GetFileName(file);
         using var reader = new BinaryReader(File.OpenRead(file));
-        if (reader.ReadUInt32() != 0x31564341) throw new InvalidDataException(name);
-        uint count = reader.ReadUInt32() ^ Mask;
+        uint first = reader.ReadUInt32();
+        bool old = first != 0x31564341;
+        uint count = old ? first ^ OldMask : reader.ReadUInt32() ^ Mask, mask = old ? 0 : Mask;
         if (count > 100000 || count * 21L + 8 > reader.BaseStream.Length) throw new InvalidDataException(name);
         for (int i = 0; i < count; i++)
         {
             ulong hash = reader.ReadUInt64();
             uint key = (uint)hash;
             yield return new Entry(file, hash, (byte)(reader.ReadByte() ^ key),
-                reader.ReadUInt32() ^ key ^ Mask, reader.ReadUInt32() ^ key, reader.ReadUInt32() ^ key);
+                reader.ReadUInt32() ^ key ^ mask, reader.ReadUInt32() ^ key, reader.ReadUInt32() ^ key);
+        }
+    }
+
+    public static bool Old(string file)
+    {
+        using var stream = File.OpenRead(file);
+        var head = new byte[4];
+        return stream.ReadAtLeast(head, 4, false) == 4 && !head.AsSpan().SequenceEqual("ACV1"u8);
+    }
+
+    public static bool IsShakadou(string directory)
+    {
+        try
+        {
+            string script = Path.Combine(directory, "script.dat"), archive = Path.Combine(directory, "arc0.dat");
+            if (!Old(script) || !Old(archive) || !new RyoukenData(directory, true)._files.ContainsKey(Checksum(ShiftJis.Instance.GetBytes("ev/EV_000_01_00.tlg")))) return false;
+            foreach (string text in Scripts(script))
+                if (text.Contains("*W1_0000_0")) return true;
+            return false;
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException)
+        {
+            return false;
         }
     }
 
@@ -102,10 +129,11 @@ public sealed class RyoukenData
 
     public static IEnumerable<string> Scripts(string file)
     {
-        uint title = (uint)Checksum(ShiftJis.Instance.GetBytes(Title));
+        bool old = Old(file);
+        uint title = (uint)Checksum(ShiftJis.Instance.GetBytes(old ? ShakadouTitle : Title));
         foreach (var e in Index(file))
         {
-            if ((e.Flags & 4) == 0 || e.Raw > 4 << 20) throw new InvalidDataException(Path.GetFileName(file));
+            if ((e.Flags & (old ? 2 : 4)) == 0 || e.Raw > 4 << 20) throw new InvalidDataException(Path.GetFileName(file));
             var data = Bytes(e, e.Offset, e.Size);
             uint key = (uint)e.Hash ^ title;
             for (int i = 0; i + 4 <= data.Length; i += 4)

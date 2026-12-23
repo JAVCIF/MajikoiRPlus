@@ -283,7 +283,7 @@ public partial class ScenePlayer
 
     private const int A1VoiceFirst = 335;
 
-    private static int A1VoiceLast => _plusGame ? 395 : _a5Game ? 397 : _a4Game ? 395 : _a3Game ? 403 : _a2Game ? 401 : 393;
+    private static int A1VoiceLast => _sparkGame ? 354 : _plusGame ? 395 : _a5Game ? 397 : _a4Game ? 395 : _a3Game ? 403 : _a2Game ? 401 : 393;
 
     private static (int First, int Last)[][] A1ConfigRanges => new[]
     {
@@ -300,7 +300,7 @@ public partial class ScenePlayer
         >= 111 and <= 166 => s + 9,
         >= 167 and <= 208 => s + 13,
         >= 209 and <= 308 => s + 14,
-        >= 385 and <= 441 => s + (_plusGame ? 11 : _a5Game ? 13 : _a4Game ? 11 : _a3Game ? 19 : _a2Game ? 17 : 9),
+        >= 385 and <= 441 => s + (_sparkGame ? -30 : _plusGame ? 11 : _a5Game ? 13 : _a4Game ? 11 : _a3Game ? 19 : _a2Game ? 17 : 9),
         _ => -1,
     };
 

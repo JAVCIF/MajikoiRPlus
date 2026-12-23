@@ -5880,6 +5880,800 @@
           }
         }
       ]
+    },
+    {
+      "id": "majikoi-spark",
+      "category": "extras",
+      "title": {
+        "en": "Majikoi! Spark",
+        "ja": "まじこい！ＳＰＡＲＫ！"
+      },
+      "subtitle": "真剣で私に恋しなさい！番外編 ―ＳＰＡＲＫ！―",
+      "colors": [
+        "#3d2a05",
+        "#e0a020"
+      ],
+      "cover": null,
+      "achievements": [
+        {
+          "id": "mjsp_000",
+          "icon": [
+            {
+              "source": "Spark/Visual.pac/ev_151_00_13.png",
+              "crop": [
+                230,
+                90,
+                330,
+                330
+              ],
+              "dest": [
+                10,
+                10,
+                109,
+                109
+              ]
+            },
+            {
+              "source": "Spark/Visual.pac/ウルラ初登場効果演出.png",
+              "crop": [
+                125,
+                185,
+                250,
+                250
+              ],
+              "dest": [
+                121,
+                10,
+                109,
+                109
+              ]
+            },
+            {
+              "source": "Spark/Face.pac/f_s021_1ba1aa_070_n.png",
+              "crop": [
+                8,
+                20,
+                150,
+                150
+              ],
+              "dest": [
+                10,
+                121,
+                109,
+                109
+              ]
+            },
+            {
+              "source": "Spark/Face.pac/f_s023_1ba2aa_020_n.png",
+              "crop": [
+                0,
+                18,
+                150,
+                150
+              ],
+              "dest": [
+                121,
+                121,
+                109,
+                109
+              ]
+            }
+          ],
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Majikoi! Spark achievement.",
+            "ja": "まじこい！ＳＰＡＲＫ！の実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "mjsp_001",
+          "icon": [
+            {
+              "source": "Spark/Visual.pac/ev_151_00_13.png",
+              "crop": [
+                230,
+                90,
+                330,
+                330
+              ]
+            }
+          ],
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Majikoi! Spark END",
+            "ja": "本編 END"
+          },
+          "description": {
+            "en": "Finish the story.",
+            "ja": "本編を最後まで見た"
+          }
+        },
+        {
+          "id": "mjsp_002",
+          "icon": [
+            {
+              "source": "Spark/Visual.pac/ウルラ初登場効果演出.png",
+              "crop": [
+                125,
+                185,
+                250,
+                250
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "A Name Like a Bird",
+            "ja": "鳥みたいな名前"
+          },
+          "description": {
+            "en": "Meet Urura on the bridge.",
+            "ja": "橋でウルラと出会った"
+          }
+        },
+        {
+          "id": "mjsp_003",
+          "icon": [
+            {
+              "source": "Spark/Visual.pac/久喜餅.png",
+              "crop": [
+                25,
+                0,
+                250,
+                250
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Pretty... Good",
+            "ja": "なかなか…いい"
+          },
+          "description": {
+            "en": "Treat Urura to some Kuki mochi.",
+            "ja": "ウルラに久喜餅をごちそうした"
+          }
+        },
+        {
+          "id": "mjsp_004",
+          "icon": [
+            {
+              "source": "Spark/Face.pac/f_s021_1ba1aa_010_n.png",
+              "crop": [
+                8,
+                20,
+                150,
+                150
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Homemade Lunch",
+            "ja": "手作り弁当"
+          },
+          "description": {
+            "en": "Share a homemade lunch with Urura by the river.",
+            "ja": "河原でウルラと手作り弁当を食べた"
+          }
+        },
+        {
+          "id": "mjsp_005",
+          "icon": [
+            {
+              "source": "Spark/Visual.pac/戦闘装甲顔.png",
+              "crop": [
+                330,
+                40,
+                400,
+                400
+              ]
+            }
+          ],
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "One Second Is Enough",
+            "ja": "一秒で充分"
+          },
+          "description": {
+            "en": "See Yukie break through the combat armor.",
+            "ja": "由紀江が戦闘装甲を打ち破った"
+          }
+        },
+        {
+          "id": "mjsp_006",
+          "icon": [
+            {
+              "source": "Spark/Face.pac/f_s021_1ba1aa_070_n.png",
+              "crop": [
+                8,
+                20,
+                150,
+                150
+              ]
+            }
+          ],
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "This One's for Urura",
+            "ja": "ウルラちゃんの分"
+          },
+          "description": {
+            "en": "Settle things with Daemon.",
+            "ja": "ダエモンと決着をつけた"
+          }
+        },
+        {
+          "id": "mjsp_007",
+          "icon": [
+            {
+              "source": "Spark/Face.pac/f_s023_1ba2aa_020_n.png",
+              "crop": [
+                0,
+                18,
+                150,
+                150
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Tenth Dan in Junology",
+            "ja": "準検定１０段"
+          },
+          "description": {
+            "en": "Hear what Koyuki really thinks of Jun's brave face.",
+            "ja": "小雪が準の強がりを見抜いた"
+          }
+        },
+        {
+          "id": "mjsp_008",
+          "icon": [
+            {
+              "source": "Spark/Visual.pac/記念イラスト.png",
+              "crop": [
+                588,
+                8,
+                185,
+                185
+              ]
+            }
+          ],
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "10th Anniversary",
+            "ja": "１０周年"
+          },
+          "description": {
+            "en": "Watch the announcements from start to finish.",
+            "ja": "お知らせを最後まで見た"
+          }
+        },
+        {
+          "id": "mjsp_009",
+          "icon": [
+            {
+              "source": "Spark/Face.pac/f_s005_1ba1aa_030_n.png",
+              "crop": [
+                2,
+                18,
+                150,
+                150
+              ]
+            }
+          ],
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Good Work Today",
+            "ja": "お疲れ様"
+          },
+          "description": {
+            "en": "See all seven exit skits.",
+            "ja": "終了時の掛け合いを全て見た"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shakadou",
+      "category": "extras",
+      "title": {
+        "en": "Shakadou-san no Jun'ai Road",
+        "ja": "釈迦堂さんの純愛ロード"
+      },
+      "subtitle": "釈迦堂さんの純愛ロード",
+      "colors": [
+        "#4a1238",
+        "#e0559c"
+      ],
+      "cover": null,
+      "achievements": [
+        {
+          "id": "mjsk_000",
+          "icon": [
+            {
+              "source": "Shakadou/ev/EV_000_02_00.tlg",
+              "crop": [
+                290,
+                0,
+                400,
+                400
+              ],
+              "dest": [
+                10,
+                10,
+                109,
+                109
+              ]
+            },
+            {
+              "source": "Shakadou/bg/BG_008_00_0.tlg",
+              "crop": [
+                380,
+                120,
+                420,
+                420
+              ],
+              "dest": [
+                121,
+                10,
+                109,
+                109
+              ]
+            },
+            {
+              "source": "Shakadou/st/000M/S000_1AB1CA_000_M.tlg",
+              "crop": [
+                10,
+                10,
+                300,
+                300
+              ],
+              "dest": [
+                121,
+                10,
+                109,
+                109
+              ]
+            },
+            {
+              "source": "Shakadou/bg/BG_012_02_0.tlg",
+              "crop": [
+                380,
+                120,
+                420,
+                420
+              ],
+              "dest": [
+                10,
+                121,
+                109,
+                109
+              ]
+            },
+            {
+              "source": "Shakadou/st/043L/S043_1AB2AA_040_L.tlg",
+              "crop": [
+                765,
+                355,
+                280,
+                280
+              ],
+              "dest": [
+                10,
+                121,
+                109,
+                109
+              ]
+            },
+            {
+              "source": "Shakadou/bg/BG_100_00_0.tlg",
+              "crop": [
+                0,
+                60,
+                440,
+                440
+              ],
+              "dest": [
+                121,
+                121,
+                109,
+                109
+              ]
+            },
+            {
+              "source": "Shakadou/st/000M/S000_1AA2AA_000_M.tlg",
+              "crop": [
+                80,
+                -10,
+                210,
+                210
+              ],
+              "dest": [
+                121,
+                121,
+                109,
+                109
+              ]
+            }
+          ],
+          "grade": "platinum",
+          "hidden": false,
+          "name": {
+            "en": "All Achievements",
+            "ja": "全実績解除"
+          },
+          "description": {
+            "en": "Unlock every other Shakadou-san no Jun'ai Road achievement.",
+            "ja": "釈迦堂さんの純愛ロードの実績を全て解除した"
+          },
+          "rule": {
+            "type": "all_in_group"
+          }
+        },
+        {
+          "id": "mjsk_001",
+          "icon": [
+            {
+              "source": "Shakadou/ev/EV_000_02_00.tlg",
+              "crop": [
+                290,
+                0,
+                400,
+                400
+              ]
+            }
+          ],
+          "grade": "gold",
+          "hidden": true,
+          "name": {
+            "en": "Jun'ai Road END",
+            "ja": "純愛ロード END"
+          },
+          "description": {
+            "en": "Finish the story.",
+            "ja": "本編を最後まで見た"
+          }
+        },
+        {
+          "id": "mjsk_002",
+          "icon": [
+            {
+              "source": "Shakadou/bg/BG_008_00_0.tlg",
+              "crop": [
+                380,
+                120,
+                420,
+                420
+              ]
+            },
+            {
+              "source": "Shakadou/st/000M/S000_1AB1CA_000_M.tlg",
+              "crop": [
+                10,
+                10,
+                300,
+                300
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "High Bloody",
+            "ja": "ハイブラッディ"
+          },
+          "description": {
+            "en": "Meet Sakura at the flower shop.",
+            "ja": "花屋で桜と出会った"
+          }
+        },
+        {
+          "id": "mjsk_003",
+          "icon": [
+            {
+              "source": "Shakadou/bg/BG_099_02_0.tlg",
+              "crop": [
+                420,
+                100,
+                420,
+                420
+              ]
+            },
+            {
+              "source": "Shakadou/st/052M/S052_1AA1AA_000_M.tlg",
+              "crop": [
+                110,
+                -10,
+                230,
+                230
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Scouted by Number 0",
+            "ja": "零番からのスカウト"
+          },
+          "description": {
+            "en": "Get a job offer from Hume.",
+            "ja": "ヒュームからスカウトされた"
+          }
+        },
+        {
+          "id": "mjsk_004",
+          "icon": [
+            {
+              "source": "Shakadou/bg/BG_099_04_0.tlg",
+              "crop": [
+                0,
+                100,
+                420,
+                420
+              ]
+            },
+            {
+              "source": "Shakadou/st/043M/S043_1AA1AA_030_M.tlg",
+              "crop": [
+                95,
+                -10,
+                215,
+                215
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Back from the Brink",
+            "ja": "引き際が肝心"
+          },
+          "description": {
+            "en": "Spend the evening at pachinko and lose it all.",
+            "ja": "パチンコで有り金を全て失った"
+          }
+        },
+        {
+          "id": "mjsk_005",
+          "icon": [
+            {
+              "source": "Shakadou/bg/BG_011_03_0.tlg",
+              "crop": [
+                200,
+                60,
+                440,
+                440
+              ]
+            },
+            {
+              "source": "Shakadou/st/043M/S043_1AA2AA_000_M.tlg",
+              "crop": [
+                20,
+                -10,
+                350,
+                350
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Just a Smaaaaall One",
+            "ja": "軽く一杯だけ"
+          },
+          "description": {
+            "en": "Go out for one drink and spend it all.",
+            "ja": "一杯だけのつもりが有り金を全て飲んだ"
+          }
+        },
+        {
+          "id": "mjsk_006",
+          "icon": [
+            {
+              "source": "Shakadou/bg/BG_006_00_0.tlg",
+              "crop": [
+                60,
+                60,
+                440,
+                440
+              ]
+            },
+            {
+              "source": "Shakadou/st/043M/S043_1AA1AA_010_M.tlg",
+              "crop": [
+                95,
+                -10,
+                215,
+                215
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Sparkling Shirasu",
+            "ja": "輝くしらす丼"
+          },
+          "description": {
+            "en": "Work the dragnet for a fresh shirasu bowl.",
+            "ja": "地引き網を手伝ってしらす丼をもらった"
+          }
+        },
+        {
+          "id": "mjsk_007",
+          "icon": [
+            {
+              "source": "Shakadou/bg/BG_100_00_0.tlg",
+              "crop": [
+                0,
+                60,
+                440,
+                440
+              ]
+            },
+            {
+              "source": "Shakadou/st/000M/S000_1AA2AA_000_M.tlg",
+              "crop": [
+                80,
+                -10,
+                210,
+                210
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Mabo Curry Convert",
+            "ja": "麻婆カレーの虜"
+          },
+          "description": {
+            "en": "Introduce Sakura to Umeya.",
+            "ja": "桜に梅屋の味を教えた"
+          }
+        },
+        {
+          "id": "mjsk_008",
+          "icon": [
+            {
+              "source": "Shakadou/ev/EV_000_01_05.tlg",
+              "crop": [
+                110,
+                0,
+                260,
+                260
+              ]
+            }
+          ],
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "That's Public Property!",
+            "ja": "公共物ですよ！"
+          },
+          "description": {
+            "en": "Get scolded by Sakura on Enoshima.",
+            "ja": "江ノ島で桜に叱られた"
+          }
+        },
+        {
+          "id": "mjsk_009",
+          "icon": [
+            {
+              "source": "Shakadou/bg/BG_012_02_0.tlg",
+              "crop": [
+                380,
+                120,
+                420,
+                420
+              ]
+            },
+            {
+              "source": "Shakadou/st/043L/S043_1AB2AA_040_L.tlg",
+              "crop": [
+                765,
+                355,
+                280,
+                280
+              ]
+            }
+          ],
+          "grade": "silver",
+          "hidden": true,
+          "name": {
+            "en": "Settled in a Minute",
+            "ja": "一分で決着"
+          },
+          "description": {
+            "en": "Rescue Sakura and beat Kumakichi.",
+            "ja": "桜を助け出し、熊吉を倒した"
+          }
+        },
+        {
+          "id": "mjsk_010",
+          "icon": [
+            {
+              "source": "Shakadou/bg/BG_012_02_0.tlg",
+              "crop": [
+                0,
+                60,
+                420,
+                420
+              ]
+            },
+            {
+              "source": "Shakadou/st/000M/S000_1AA1BA_000_M.tlg",
+              "crop": [
+                0,
+                -10,
+                250,
+                250
+              ]
+            }
+          ],
+          "grade": "bronze",
+          "hidden": true,
+          "name": {
+            "en": "Ultra Doctor K",
+            "ja": "ウルトラドクターＫ"
+          },
+          "description": {
+            "en": "Have your injuries treated by Sakura.",
+            "ja": "桜に傷の手当てをしてもらった"
+          }
+        },
+        {
+          "id": "mjsk_011",
+          "icon": [
+            {
+              "source": "Shakadou/bg/BG_005_00_0.tlg",
+              "crop": [
+                380,
+                60,
+                440,
+                440
+              ]
+            },
+            {
+              "source": "Shakadou/st/021M/S021_1BA1BA_000_M.tlg",
+              "crop": [
+                80,
+                -10,
+                320,
+                320
+              ]
+            }
+          ],
+          "grade": "silver",
+          "hidden": false,
+          "name": {
+            "en": "Let Sleeping Children Lie",
+            "ja": "寝た子を起こすな"
+          },
+          "description": {
+            "en": "See all six exit skits.",
+            "ja": "終了時の掛け合いを全て見た"
+          }
+        }
+      ]
     }
   ]
 }
