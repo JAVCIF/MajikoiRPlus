@@ -19,7 +19,7 @@ namespace MajikoiRPlus.Player;
 public partial class ScenePlayer
 {
     // Versión del fork: sale en la primera línea del trace para saber con qué build se generó.
-    private const string ForkBuild = "2026-12-21 #163 (créditos de A-1 vuelven al epílogo)";
+    private const string ForkBuild = "2026-12-21 #164 (al día con upstream: guardados sin límite, Spark y Shakadou)";
 
     private const int FreeTextMode = 112;
     private const float ATextWidth = 576f;

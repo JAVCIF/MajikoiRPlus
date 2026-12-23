@@ -106,7 +106,7 @@ public partial class ScenePlayer
             return WriteSSlot(slot, thumbnail);
         }
 
-        if (!_originalGame || _vm == null || _game == null || slot >= OgAutosaveFirst + OgAutosaveCount)
+        if (!_originalGame || _vm == null || _game == null || slot < ExtraSlotFirst && slot >= OgAutosaveFirst + OgAutosaveCount)
         {
             return false;
         }
@@ -265,6 +265,7 @@ public partial class ScenePlayer
         _originalGame && GameData.DramaCdNumber(_gameDirectory) is > 0 and var cd ? GameId.DramaCd1 + cd - 1
         : _originalGame ? GameId.Original
         : _plusGame ? GameId.Plus
+        : _sparkGame ? GameId.Spark
         : _a5Game ? GameId.A5
         : _a4Game ? GameId.A4
         : _a3Game ? GameId.A3
@@ -272,12 +273,18 @@ public partial class ScenePlayer
         : _a1Game ? GameId.A1
         : GameId.S;
 
-    private string? OriginalSlotPath(int slot)
+    private string? OriginalSlotPath(int slot) => OriginalSlotPath(slot, OriginalSaveFolder());
+
+    private string? OriginalSlotPath(int slot, string? folder)
     {
-        string? folder = OriginalSaveFolder();
         if (folder == null || slot < 0)
         {
             return null;
+        }
+
+        if (slot >= ExtraSlotFirst)
+        {
+            return Path.Combine(ProjectSettings.GlobalizePath(SaveDir), $"Save{slot}.dat");
         }
 
         if (_originalGame)

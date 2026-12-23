@@ -281,6 +281,11 @@ public partial class ScenePlayer
         ["a4"] = A4Endings,
         ["a5"] = A5Endings,
         ["aplus"] = APlusEndings,
+        ["spark"] = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["*:S021_A_0197"] = "mjsp_001",
+            ["*:S153_W_0007"] = "mjsp_008",
+        },
     };
 
     private static readonly Dictionary<string, Dictionary<string, string>> GameVoices = new()
@@ -291,13 +296,43 @@ public partial class ScenePlayer
         ["a4"] = new(StringComparer.OrdinalIgnoreCase) { ["S044_X4_0022"] = "mja4_006", ["S066_X4A_0036"] = "mja4_007" },
         ["a5"] = new(StringComparer.OrdinalIgnoreCase) { ["S044_X5_0031"] = "mja5_010" },
         ["aplus"] = new(StringComparer.OrdinalIgnoreCase) { ["S071_X6_0018"] = "mjap_006" },
+        ["spark"] = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["S151_A_0014"] = "mjsp_002",
+            ["S151_A_0050"] = "mjsp_003",
+            ["S021_A_0137"] = "mjsp_004",
+            ["S004_A_0006"] = "mjsp_005",
+            ["S021_A_0169"] = "mjsp_006",
+            ["S023_A_0054"] = "mjsp_007",
+        },
     };
+
+    private static readonly HashSet<string> SparkExitSkits = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "S011_Y_0001", "S011_Y_0004", "S159_Y_0001", "S021_Y_0002", "S154_Y_0001", "S156_Y_0001", "S031_Y_0001",
+    };
+
+    private bool SparkExitSkit(string voice, bool popup)
+    {
+        if (!_sparkGame || !SparkExitSkits.Contains(voice))
+        {
+            return false;
+        }
+
+        if (_system.PlayedScripts.Add("skit:" + voice.ToLowerInvariant()))
+        {
+            MarkSystemDirty();
+        }
+
+        return SparkExitSkits.All(skit => _system.PlayedScripts.Contains("skit:" + skit.ToLowerInvariant())) &&
+               AchievementService.Instance.Unlock("mjsp_009", popup, this);
+    }
 
     private string _sLastVoice = "";
 
     private string? AchievementGame =>
         _originalGame || AchievementService.Instance == null || GameData.DramaCdNumber(_gameDirectory) != 0 ? null :
-        _plusGame ? "aplus" : _a5Game ? "a5" : _a4Game ? "a4" : _a3Game ? "a3" : _a2Game ? "a2" : _a1Game ? "a1" : "s";
+        _plusGame ? "aplus" : _sparkGame ? "spark" : _a5Game ? "a5" : _a4Game ? "a4" : _a3Game ? "a3" : _a2Game ? "a2" : _a1Game ? "a1" : "s";
 
     private bool SGameActive => AchievementGame != null;
 
@@ -315,6 +350,7 @@ public partial class ScenePlayer
         }
 
         _sLastVoice = voice.Groups[1].Value;
+        SparkExitSkit(_sLastVoice, true);
         if (GameVoices.TryGetValue(game, out var voices) && voices.TryGetValue(_sLastVoice, out string? id))
         {
             AchievementService.Instance.Unlock(id, true, this);

@@ -77,12 +77,9 @@ public partial class ScenePlayer
         _noticeTween.TweenCallback(Callable.From(() => shown.Visible = false));
     }
 
-    // Número que ve el jugador: No.001.., AUTO 01.., y 1.. en la barra rápida.
-    private static int SlotNumber(int slot) => slot >= 200 ? slot - 199 : slot >= 100 ? slot - 99 : slot + 1;
-
     private void SavedNotice(int slot)
     {
-        if (slot is >= 100 and < 200)
+        if (IsAutoSlot(slot))
         {
             Notice("オートセーブしました", NoticeKind.Save);
         }

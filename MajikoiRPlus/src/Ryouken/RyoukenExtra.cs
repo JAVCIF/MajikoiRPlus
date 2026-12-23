@@ -21,7 +21,8 @@ public partial class RyoukenPlayer
         root.AddChild(rows);
         var history = _route.State.History;
         int newest = history.Count - 1;
-        const int lines = 4, barX = 897, barY = 48;
+        const int lines = 4;
+        int barX = _shakadou ? 889 : 897, barY = _shakadou ? 54 : 48;
         var bar = Sprite(root, "sys/backlog/bar", barX, barY);
         var knob = Sprite(root, "sys/backlog/btn", barX, barY, false, 3);
         float travel = bar.Size.Y - knob.Size.Y;
@@ -39,18 +40,18 @@ public partial class RyoukenPlayer
             for (int k = 0; k < lines && newest - k >= 0; k++)
             {
                 var line = history[newest - k];
-                float y = 122 * (lines - 1 - k);
+                float y = (_shakadou ? 120 : 122) * (lines - 1 - k), textX = _shakadou ? 205 : 160;
                 if (line.Voices.Length > 0)
                 {
-                    var light = Button(rows, "sys/backlog/light", 36, 32 + y, () => Speak(line), 3, "");
+                    var light = Button(rows, "sys/backlog/light", _shakadou ? 50 : 36, (_shakadou ? 30 : 32) + y, () => Speak(line), 3, "");
                     light.Modulate = new Color(1, 1, 1, 0.6f);
                     light.FocusMode = FocusModeEnum.None;
-                    Button(rows, "sys/backlog/voice", 96, 46 + y, () => Speak(line), 3, "");
+                    Button(rows, "sys/backlog/voice", _shakadou ? 150 : 96, (_shakadou ? 80 : 46) + y, () => Speak(line), 3, "");
                 }
                 int size = Px(24, 19);
-                if (line.Speaker.Length > 0) Text(rows, line.Speaker, 160, 30 + y, size, Colors.White, Colors.Black);
-                var text = Text(rows, line.Text, 160, 56 + y, size, Colors.White, Colors.Black);
-                text.Size = new Vector2(720, 90);
+                if (line.Speaker.Length > 0) Text(rows, line.Speaker, textX, 34 + y - (_shakadou ? 0 : 4), size, _shakadou ? LineColor(line) : Colors.White, Colors.Black);
+                var text = Text(rows, line.Text, textX, 56 + y + (_shakadou ? 6 : 0), size, Colors.White, Colors.Black);
+                text.Size = new Vector2(_shakadou ? 650 : 720, 90);
                 text.AutowrapMode = _english ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Arbitrary;
             }
             int span = Math.Max(1, count - lines);
@@ -67,9 +68,9 @@ public partial class RyoukenPlayer
             newest += step;
             Fill();
         }
-        Button(root, "sys/backlog/prev", barX + 1, barY - 22, () => Move(-1));
-        Button(root, "sys/backlog/next", barX + 1, barY + bar.Size.Y, () => Move(1));
-        Button(root, "sys/backlog/back", 894, 487, Close, 3, "3");
+        Button(root, "sys/backlog/prev", _shakadou ? barX : barX + 1, barY - (_shakadou ? 24 : 22), () => Move(-1));
+        Button(root, "sys/backlog/next", _shakadou ? barX : barX + 1, barY + bar.Size.Y, () => Move(1));
+        Button(root, "sys/backlog/back", _shakadou ? 887 : 894, _shakadou ? 492 : 487, Close, 3, "3");
         bar.MouseFilter = MouseFilterEnum.Stop;
         bar.GuiInput += e =>
         {
@@ -82,6 +83,7 @@ public partial class RyoukenPlayer
         PushCancel(Close);
         _scroll = Move;
         Fill();
+        if (_shakadou && _touch != null) UprightBacklog(root, Close);
     }
 
     private sealed record Track(string Name, string Title);

@@ -40,7 +40,9 @@ public partial class ScenePlayer
         return oldest;
     }
 
-    private DateTime AutoSlotTime(int slot)
+    private DateTime AutoSlotTime(int slot) => SlotTime(slot, OriginalSaveFolder());
+
+    private DateTime SlotTime(int slot, string? folder)
     {
         DateTime time = DateTime.MinValue;
         string own = ProjectSettings.GlobalizePath(SlotPath(slot, "json"));
@@ -49,7 +51,7 @@ public partial class ScenePlayer
             time = System.IO.File.GetLastWriteTimeUtc(own);
         }
 
-        if (OriginalSlotPath(slot) is string original && System.IO.File.Exists(original))
+        if (OriginalSlotPath(slot, folder) is string original && System.IO.File.Exists(original))
         {
             DateTime other = System.IO.File.GetLastWriteTimeUtc(original);
             time = other > time ? other : time;

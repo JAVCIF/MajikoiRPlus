@@ -71,7 +71,9 @@ internal sealed class AchievementIcons
         return greys[layers] = ImageTexture.CreateFromImage(copy);
     }
 
-    const string RyoukenPrefix = "Ryouken/";
+    const string RyoukenPrefix = "Ryouken/", ShakadouPrefix = "Shakadou/";
+
+    string? NvlFolder(string prefix) => prefix == ShakadouPrefix ? directory(GameId.Shakadou) : RyoukenFolder();
 
     string? ryoukenFolder;
 
@@ -113,10 +115,11 @@ internal sealed class AchievementIcons
         string key = "v1" + JsonSerializer.Serialize(layers);
         foreach (var layer in layers)
         {
-            if (layer.Source.StartsWith(RyoukenPrefix))
+            string? prefix = new[] { RyoukenPrefix, ShakadouPrefix }.FirstOrDefault(layer.Source.StartsWith);
+            if (prefix != null)
             {
-                if (RyoukenFolder() is not string ryouken) return null;
-                sources.Add((layer, RyoukenPrefix, layer.Source[RyoukenPrefix.Length..]));
+                if (NvlFolder(prefix) is not string ryouken) return null;
+                sources.Add((layer, prefix, layer.Source[prefix.Length..]));
                 foreach (string arc in new[] { "arc0.dat", "arc1.dat", "arc2.dat" })
                 {
                     var info = new FileInfo(Path.Combine(ryouken, arc));
@@ -142,9 +145,9 @@ internal sealed class AchievementIcons
         canvas.Fill(new Color("efe6d5"));
         foreach (var group in sources.GroupBy(s => s.Archive))
         {
-            if (group.Key == RyoukenPrefix)
+            if (group.Key is RyoukenPrefix or ShakadouPrefix)
             {
-                var data = new MajikoiRPlus.Ryouken.RyoukenData(RyoukenFolder()!);
+                var data = new MajikoiRPlus.Ryouken.RyoukenData(NvlFolder(group.Key)!);
                 foreach (var (layer, _, name) in group)
                 {
                     using var picture = MajikoiRPlus.Ryouken.RyoukenPlayer.Picture(data, name);

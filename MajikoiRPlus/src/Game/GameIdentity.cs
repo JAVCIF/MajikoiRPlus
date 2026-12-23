@@ -26,6 +26,8 @@ public enum GameId
     DramaCd5,
     MajikoiR,
     Ryouken,
+    Spark,
+    Shakadou,
 }
 
 public static class GameIdentity
@@ -59,6 +61,9 @@ public static class GameIdentity
         (GameId.DramaCd5, "まじこいドラマＣＤ Vol.5.exe", 1844224, "e376290f4ff903d5b97cf67452b4c50dc9abf2480c7276f3d43b72e63242eacf"),
     };
 
+    private const long SparkExeSize = 2861056;
+    private const string SparkExeSha256 = "8e393ea81153a503ab80b484894ea0c4463fd3ba225bc57b5f463d71c2c99edb";
+
     public readonly record struct Result(GameId Game, string Directory, bool ByHash, string? Problem = null);
 
     public static string Name(GameId game) => game switch
@@ -72,6 +77,8 @@ public static class GameIdentity
         GameId.A5 => "Majikoi! A-5",
         GameId.Plus => "Majikoi! Plus",
         GameId.Ryouken => "Ryouken Route After",
+        GameId.Spark => "Majikoi! Spark",
+        GameId.Shakadou => "Shakadou-san no Jun'ai Road",
         GameId.MajikoiR => "Majikoi! R",
         >= GameId.DramaCd1 and <= GameId.DramaCd5 => $"Majikoi! Drama CD Vol.{game - GameId.DramaCd1 + 1}",
         _ => "an unknown game",
@@ -195,6 +202,9 @@ public static class GameIdentity
             return new Result(GameId.Ryouken, directory, true);
         }
 
+        if (File.Exists(script) && File.Exists(Path.Combine(directory, "arc0.dat")) && Ryouken.RyoukenData.IsShakadou(directory))
+            return new Result(GameId.Shakadou, directory, true);
+
         foreach (var known in Known)
         {
             string path = GamePath.Resolve(directory, known.File);
@@ -202,6 +212,17 @@ public static class GameIdentity
             {
                 return Checked(new Result(known.Game, directory, true));
             }
+        }
+
+        if (GameData.IsSparkGame(directory))
+        {
+            bool verified = false;
+            foreach (string path in Directory.GetFiles(directory, "*.exe", GamePath.AnyCase))
+            {
+                verified |= new FileInfo(path).Length == SparkExeSize && Sha256(path) == SparkExeSha256;
+            }
+
+            return new Result(GameId.Spark, directory, verified);
         }
 
         if (GameData.IsSpecialEdition(directory))

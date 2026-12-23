@@ -9,9 +9,9 @@ namespace MajikoiRPlus.Ryouken;
 internal sealed record Layer(string Path, int X, int Y, int AX = 1, int AY = 1, int W = 100, int H = 100,
     int Cols = 1, int Rows = 1, int Blend = 1, int Frames = 0, int FrameMs = 16, bool Loop = true, int Order = 5);
 internal sealed record Option(string Text, string Label, string Image = "", int X = 0, int Y = 0);
-internal sealed record Line(string Speaker, string Text, string[] Voices, int Index = -1);
+internal sealed record Line(string Speaker, string Text, string[] Voices, int Index = -1, string Who = "");
 
-internal enum Stop { Text, Choice, Credits, Title, Exit, ReplayEnd }
+internal enum Stop { Text, Choice, Credits, Title, Exit, ReplayEnd, Wait }
 
 internal sealed class RouteState
 {
@@ -24,12 +24,13 @@ internal sealed class RouteState
     public Dictionary<int, Layer> Layers { get; set; } = new();
     public List<Option> Choices { get; set; } = new();
     public List<Line> History { get; set; } = new();
+    public SceneState? Scene { get; set; }
 
     public RouteState Snapshot() => new()
     {
         Position = Position, Key = Key, Music = Music, Chapter = Chapter,
         Flags = new Dictionary<string, int>(Flags), Layers = new Dictionary<int, Layer>(Layers),
-        Choices = new List<Option>(Choices), History = History,
+        Choices = new List<Option>(Choices), History = History, Scene = Scene,
     };
 }
 
@@ -46,11 +47,21 @@ internal sealed class Route
 
     public int LastLine { get; private set; } = -1;
 
+    public Func<string, string[], bool>? Command { get; set; }
+
+    private readonly bool _pages;
+
     public Route(RyoukenData data)
     {
+        _pages = data.Shakadou;
         foreach (string script in data.Scripts())
         {
             string text = script.Trim();
+            if (data.Shakadou)
+            {
+                if (text.StartsWith("*W") || text.StartsWith("*start")) AddPages(text);
+                continue;
+            }
             if (!text.StartsWith("*A1_") && !text.StartsWith("*Y1_") && !text.StartsWith("*start")) continue;
             foreach (string line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
@@ -58,6 +69,27 @@ internal sealed class Route
                 if (line[0] == '*') _labels.TryAdd(line, _lines.Count);
                 else _lines.Add(line);
             }
+        }
+    }
+
+    private static bool Latin(char c) => c is < '\u0250' or >= '\u2000' and < '\u2070';
+
+    private void AddPages(string text)
+    {
+        bool open = false;
+        foreach (string raw in text.Split('\n'))
+        {
+            string line = raw.TrimEnd().TrimStart(' ', '\t');
+            bool spoken = line.Length > 0 && line[0] is '【' or '　';
+            if (spoken && open && line[0] == '　')
+            {
+                string more = line.TrimStart('　');
+                bool words = more.Length > 0 && Latin(more[0]) && Latin(_lines[^1][^1]);
+                _lines[^1] += (words ? " " : "[n]") + more;
+            }
+            else if (line.Length > 0 && line[0] == '*') _labels.TryAdd(line, _lines.Count);
+            else if (line.Length > 0 && !line.StartsWith("//")) _lines.Add(line);
+            open = spoken;
         }
     }
 
@@ -142,15 +174,17 @@ internal sealed class Route
         return list;
     }
 
-    private static Line Dialogue(string line, int key)
+    private Line Dialogue(string line, int key)
     {
         int end = line.StartsWith('【') ? line.IndexOf('】') : -1;
         string[] names = end < 0 ? new[] { "" } : line[1..end].Split(',');
-        string speaker = names[0];
+        string speaker = _pages ? names[0].Replace('　', ' ') : names[0];
         int at = speaker.IndexOf('@');
+        string who = at >= 0 ? speaker[..at] : speaker;
         if (at >= 0) speaker = speaker[(at + 1)..];
         string[] voices = names.Skip(1).Where(v => v.Length >= 4).Select(v => $"vo/{v[1..4]}/{v}.ogg").ToArray();
-        return new Line(speaker, line[(end + 1)..].Replace("[n]", "\n"), voices, key);
+        string text = line[(end + 1)..].Replace("[n]", "\n");
+        return _pages ? new Line(speaker, text.TrimStart('　'), voices, key, who) : new Line(speaker, text, voices, key);
     }
 
     public void Localize(RouteState state)
@@ -192,12 +226,15 @@ internal sealed class Route
                     paths.Add($"{(op == "BG" && !name.StartsWith("EV_") ? "bg" : "ev")}/{name}.tlg");
                     break;
                 }
-                case "ST": case "ST0":
+                case "ST": case "ST0": case "ST2":
                 {
-                    string name = Part(op == "ST" ? 0 : 1);
+                    string name = Part(op == "ST0" ? 1 : 0);
                     if (name.Length >= 5) paths.Add($"st/{name[1..4]}{name[^1]}/{name}.tlg");
                     break;
                 }
+                case "CG.AN":
+                    paths.Add($"an/{Part(1)}.dat");
+                    break;
                 case "CG": case "CGS":
                     if (Part(1).Length > 0) paths.Add(Part(1) + ".tlg");
                     break;
@@ -269,6 +306,10 @@ internal sealed class Route
                 case "BGM":
                     State.Music = Part(0) == "" ? "" : $"bgm/{Part(0)}.ogg";
                     if (Part(0) != "") Unlock?.Invoke(Part(0));
+                    Command?.Invoke(op, fields);
+                    break;
+                case var _ when Command != null:
+                    if (Command(op, fields)) return Stop.Wait;
                     break;
                 case "SE0": case "SE1": case "SE2":
                     Sounds[op[2] - '0'] = (Part(0) == "" ? "" : $"se/{Part(0)}.ogg", Number(3, 1) == 0);

@@ -234,6 +234,7 @@ public partial class ScenePlayer : Control, INexasHost
         string? a4Directory = GameData.FindA4Directory();
         string? a5Directory = GameData.FindA5Directory();
         string? plusDirectory = GameData.FindPlusDirectory();
+        string? sparkDirectory = GameData.FindSparkDirectory();
         var games = new List<(string Name, string Directory)>();
         if (sDirectory != null)
         {
@@ -275,6 +276,11 @@ public partial class ScenePlayer : Control, INexasHost
             games.Add(("Majikoi! Plus", plusDirectory));
         }
 
+        if (sparkDirectory != null)
+        {
+            games.Add(("Majikoi! Spark", sparkDirectory));
+        }
+
         string? launch = LaunchDirectory;
         LaunchDirectory = null;
         string[] lastLines = FileAccess.FileExists(LastGameFile) ? FileAccess.GetFileAsString(LastGameFile).Trim().Split('\n') : System.Array.Empty<string>();
@@ -292,7 +298,7 @@ public partial class ScenePlayer : Control, INexasHost
         }
         else
         {
-            BeginGame(sDirectory ?? originalDirectory ?? a1Directory ?? a2Directory ?? a3Directory ?? a4Directory ?? a5Directory ?? plusDirectory);
+            BeginGame(sDirectory ?? originalDirectory ?? a1Directory ?? a2Directory ?? a3Directory ?? a4Directory ?? a5Directory ?? plusDirectory ?? sparkDirectory);
         }
     }
 
@@ -343,7 +349,8 @@ public partial class ScenePlayer : Control, INexasHost
         }
 
         _plusGame = !_originalGame && directory != null && GameData.IsPlusGame(directory);
-        _a5Game = !_originalGame && directory != null && (GameData.IsA5Game(directory) || _plusGame);
+        _sparkGame = !_originalGame && GameData.IsSparkGame(directory);
+        _a5Game = !_originalGame && directory != null && (GameData.IsA5Game(directory) || _plusGame || _sparkGame);
         _seEngine = !_originalGame && GameData.SeGame > 0 && GameData.IsSpecialEdition(directory);
         _a4Game = !_originalGame && directory != null && (GameData.IsA4Game(directory) || _a5Game);
         _a3Game = !_originalGame && directory != null && (GameData.IsA3Game(directory) || _a4Game);
@@ -459,6 +466,7 @@ public partial class ScenePlayer : Control, INexasHost
             ImportAchievementProgress();
         }
 
+        MoveOldQuickSaves();
         BuildBars();
         _bgm.Bus = "BGM";
         _voice.Bus = "Voice";
@@ -880,12 +888,10 @@ public partial class ScenePlayer : Control, INexasHost
                     SetSpeakerName(Str(a, 2));
                 }
 
-                // Fork: en A-4/A-5 el primer argumento arrastra valores del script (112 aparece también en
-                // diálogo normal); el texto en pantalla es el mensaje sin BeginMessage previo. Con el estilo
-                // serie A lo dibuja el modo de texto libre; si no, la pantalla de texto de upstream.
-                // Fork: en el Majikoi original el primer argumento es el personaje que habla (476 = el de
-                // sistema, "Skip the prologue?"), no un tipo de mensaje: ahí va siempre en el cuadro.
-                _messageKind = AStyleText || _originalGame ? 0 : _a4Game || _seEngine ? (!_messageBegun ? 112 : 0) : Int(a, 0);
+                // Fork: en A-4/A-5 el primer argumento arrastra valores del script; el texto en pantalla es el
+                // mensaje sin BeginMessage previo (modo de texto libre con el estilo serie A, si no ScreenText).
+                // En el Majikoi original el primer argumento es el personaje que habla: ahí va siempre en el cuadro.
+                _messageKind = AStyleText || _originalGame || _messageBegun ? 0 : 112;
                 ulong shownFrom = _jumpToChoice ? Time.GetTicksUsec() : 0;
                 ShowMessage(Int(a, 1), Str(a, 3), AStyleText && !_messageBegun ? FreeTextMode : 0);
                 if (_jumpToChoice)
@@ -3501,6 +3507,7 @@ public partial class ScenePlayer : Control, INexasHost
         int dramaCd = GameData.DramaCdNumber(_gameDirectory);
         return _originalGame ? (dramaCd > 0 ? $"dramacd{dramaCd}" : "majikoi")
             : _plusGame ? "a-plus"
+            : _sparkGame ? "spark"
             : _seEngine ? $"se-a{GameData.SeGame}"
             : _a5Game ? "a5" : _a4Game ? "a4" : _a3Game ? "a3" : _a2Game ? "a2" : _a1Game ? "a1" : "s";
     }

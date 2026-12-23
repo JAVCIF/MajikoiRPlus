@@ -80,6 +80,11 @@ public partial class ScenePlayer
                     continue;
                 }
 
+                if (SparkExitSkit(voice, false))
+                {
+                    unlocked++;
+                }
+
                 string? id = null;
                 if (voices != null && voices.TryGetValue(voice, out string? v))
                 {
